@@ -11,6 +11,8 @@ app = FastAPI(title="EchoCare AI API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
+    # Production frontend deployments on Vercel (custom domains + preview URLs).
+    allow_origin_regex=r"https://([a-z0-9-]+\.)*vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

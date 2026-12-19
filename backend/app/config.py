@@ -21,9 +21,17 @@ if not SECRET_KEY:
         SECRET_KEY = secrets.token_urlsafe(48)
         key_file.write_text(SECRET_KEY, encoding="utf-8")
 
-FRONTEND_ORIGINS = [
+_DEFAULT_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+]
+
+# Extra allowed origins for production, comma-separated in FRONTEND_ORIGINS
+# e.g. FRONTEND_ORIGINS=https://echocare.vercel.app
+FRONTEND_ORIGINS = _DEFAULT_ORIGINS + [
+    origin.strip()
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() not in _DEFAULT_ORIGINS
 ]
 
 

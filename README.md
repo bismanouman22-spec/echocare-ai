@@ -61,6 +61,20 @@ The key is only read by the backend — it is never exposed to the browser.
 
 No speech API key is needed — speech-to-text runs in Chrome/Edge via the Web Speech API.
 
+## Deployment (Vercel frontend + Render backend)
+
+- **Backend (Render)**: `render.yaml` describes the web service (`uvicorn`, free plan).
+  Set `GEMINI_API_KEY` in the Render dashboard (it is never committed). Render serves
+  `/api/*` and `/ws/live` over HTTPS/WSS.
+- **Frontend (Vercel)**: deploy the `frontend` directory; `vercel.json` handles SPA
+  routing. Set these build-time environment variables in Vercel:
+  - `VITE_API_URL` = `https://<your-render-service>.onrender.com`
+  - `VITE_WS_URL` = `wss://<your-render-service>.onrender.com`
+- **CORS**: the API allows `*.vercel.app` origins automatically; add custom domains
+  via `FRONTEND_ORIGINS`.
+- **Note**: on the Render free plan the filesystem is ephemeral, so the SQLite
+  database resets when the service restarts or redeploys.
+
 ## Troubleshooting
 
 - **"Gemini key missing" banner** — add `GEMINI_API_KEY` to `backend/.env` and restart the backend.
