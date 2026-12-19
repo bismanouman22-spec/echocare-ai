@@ -32,20 +32,30 @@ def lang_name(code: str) -> str:
     return LANG_NAMES.get(code.lower(), code)
 
 
-async def _generate(
-    prompt: str,
+def _extract_text(response: httpx.Response) -> str:
+    try:
+        parts = response.json()["candidates"][0]["content"]["parts"]
+        return "".join(part.get("text", "") for part in parts)
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise GeminiError("Gemini returned an unexpected response.")
+
+
+async def _request(
+    parts: list[dict],
     *,
     json_mode: bool = True,
     temperature: float = 0.3,
     max_output: int = 1024,
+    timeout: float = REQUEST_TIMEOUT,
+    system: Optional[str] = None,
 ) -> str:
     if not GEMINI_API_KEY:
         raise GeminiError(
             "Gemini API key is not configured. Add GEMINI_API_KEY to backend/.env and restart the server."
         )
 
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+    payload: dict = {
+        "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
             "temperature": temperature,
             "maxOutputTokens": max_output,
@@ -53,6 +63,8 @@ async def _generate(
     }
     if json_mode:
         payload["generationConfig"]["responseMimeType"] = "application/json"
+    if system:
+        payload["systemInstruction"] = {"parts": [{"text": system}]}
 
     models = [GEMINI_MODEL] + [m for m in FALLBACK_MODELS if m != GEMINI_MODEL]
     last_problem = ""
@@ -63,7 +75,7 @@ async def _generate(
         body = {**payload, "generationConfig": config}
 
         try:
-            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            async with httpx.AsyncClient(timeout=timeout) as client:
                 response = await client.post(
                     API_URL.format(model=model),
                     params={"key": GEMINI_API_KEY},
@@ -83,11 +95,7 @@ async def _generate(
             raise GeminiError(f"Could not reach the Gemini API: {error}") from error
 
         if response.status_code == 200:
-            try:
-                parts = response.json()["candidates"][0]["content"]["parts"]
-                return "".join(part.get("text", "") for part in parts)
-            except (KeyError, IndexError, TypeError):
-                raise GeminiError("Gemini returned an unexpected response.")
+            return _extract_text(response)
 
         detail = ""
         try:
@@ -103,6 +111,25 @@ async def _generate(
     raise GeminiError(f"Gemini is busy right now ({last_problem}). Please try again in a moment.")
 
 
+async def _generate(
+    prompt: str,
+    *,
+    json_mode: bool = True,
+    temperature: float = 0.3,
+    max_output: int = 1024,
+    timeout: float = REQUEST_TIMEOUT,
+    system: Optional[str] = None,
+) -> str:
+    return await _request(
+        [{"text": prompt}],
+        json_mode=json_mode,
+        temperature=temperature,
+        max_output=max_output,
+        timeout=timeout,
+        system=system,
+    )
+
+
 def _parse_json(text: str) -> dict:
     cleaned = text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE)
@@ -112,6 +139,13 @@ def _parse_json(text: str) -> dict:
     except json.JSONDecodeError:
         return {}
 
+
+def _plain_fallback(raw: str, limit: int = 1200) -> str:
+    text = re.sub(r"```\w*", "", raw).strip()
+    return text[:limit]
+
+
+# ---------------------------------------------------------------- live pipeline
 
 async def translate_and_explain(
     text: str,
@@ -142,21 +176,71 @@ Respond ONLY with JSON in this exact shape: {{"translation": "...", "explanation
     translation = str(data.get("translation") or "").strip()
     explanation = str(data.get("explanation") or "").strip()
     if not translation:
-        # Model returned plain text instead of JSON — use it as the translation.
         fallback = re.sub(r"```\w*", "", raw).strip()
         translation = fallback if fallback and len(fallback) < 2000 else "(translation unavailable)"
     return {"translation": translation, "explanation": explanation}
 
 
-async def generate_notes(segments: list[tuple[str, str]], source_lang: str, target_lang: str) -> dict:
+async def translate_batch(texts: list[str], source_lang: str, target_lang: str) -> list[dict]:
+    """Translate several finalized sentences in one call (used for recorded lectures)."""
+    if not texts:
+        return []
     src = lang_name(source_lang)
     tgt = lang_name(target_lang)
+    numbered = "\n".join(f"{i + 1}. {text}" for i, text in enumerate(texts))
+    prompt = f"""You are EchoCare AI. Below are {len(texts)} consecutive sentences from a lecture spoken in {src}.
+For EACH sentence, in order, provide:
+- "translation": a faithful, natural {tgt} translation (keep names, numbers and technical terms accurate).
+- "explanation": one or two short, simple {tgt} sentences that explain the meaning for a beginner student (empty string for filler sounds or greetings).
+
+Sentences:
+{numbered}
+
+Respond ONLY with JSON: {{"items": [{{"translation": "...", "explanation": "..."}}]}} with exactly {len(texts)} items in the same order."""
+    raw = await _generate(prompt, json_mode=True, temperature=0.2, max_output=min(4000, 400 * len(texts)), timeout=60)
+    data = _parse_json(raw)
+    items = data.get("items")
+    results: list[dict] = []
+    if isinstance(items, list) and len(items) == len(texts):
+        for item in items:
+            if isinstance(item, dict):
+                results.append({
+                    "translation": str(item.get("translation") or "").strip(),
+                    "explanation": str(item.get("explanation") or "").strip(),
+                })
+            else:
+                results.append({"translation": "", "explanation": ""})
+    else:
+        results = [{"translation": "", "explanation": ""} for _ in texts]
+
+    for index, item in enumerate(results):
+        if not item["translation"]:
+            fallback = await translate_and_explain(texts[index], source_lang, target_lang)
+            results[index] = fallback
+    return results
+
+
+def _transcript_pairs(segments: list[tuple[str, str]]) -> str:
     transcript = "\n".join(
-        f"{i + 1}. [{src}] {original}\n   [{tgt}] {translation}"
+        f"{i + 1}. [{segments[i][0]}] {original}\n   {translation}"
         for i, (original, translation) in enumerate(segments)
     )
     if len(transcript) > 24_000:
         transcript = transcript[:24_000] + "\n… (truncated)"
+    return transcript
+
+
+def _transcript_plain(segments: list[tuple[str, str]]) -> str:
+    text = "\n".join(f"- {translation or original}" for original, translation in segments if (translation or original))
+    if len(text) > 24_000:
+        text = text[:24_000] + "\n… (truncated)"
+    return text
+
+
+async def generate_notes(segments: list[tuple[str, str]], source_lang: str, target_lang: str) -> dict:
+    src = lang_name(source_lang)
+    tgt = lang_name(target_lang)
+    transcript = _transcript_pairs(segments)
 
     prompt = f"""You are EchoCare AI. A student recorded a lecture that was spoken in {src} and translated to {tgt}.
 Below is the bilingual transcript. Build study material for the student.
@@ -170,7 +254,7 @@ Respond ONLY with JSON:
   "notes": "Study notes in {tgt} formatted as Markdown. Use '## Key points' followed by short bullet lines, and add '## Definitions' or '## Examples' only when the lecture contains them. Keep every bullet under 25 words."
 }}"""
 
-    raw = await _generate(prompt, json_mode=True, temperature=0.4, max_output=2048)
+    raw = await _generate(prompt, json_mode=True, temperature=0.4, max_output=2048, timeout=45)
     data = _parse_json(raw)
     summary = str(data.get("summary") or "").strip()
     notes = str(data.get("notes") or "").strip()
@@ -179,3 +263,270 @@ Respond ONLY with JSON:
         summary = fallback[:1200]
         notes = ""
     return {"summary": summary, "notes": notes}
+
+
+# ------------------------------------------------------------ recorded lectures
+
+AUDIO_MIME_MAP = {
+    "audio/mp3": "audio/mpeg",
+    "audio/x-wav": "audio/wav",
+    "audio/wave": "audio/wav",
+    "audio/m4a": "audio/mp4",
+    "audio/x-m4a": "audio/mp4",
+    "audio/mp4": "audio/mp4",
+    "audio/x-flac": "audio/flac",
+    "audio/flac": "audio/flac",
+    "audio/ogg": "audio/ogg",
+    "audio/webm": "audio/webm",
+    "audio/aac": "audio/aac",
+}
+
+
+async def transcribe_audio(audio_base64: str, mime_type: str, source_lang: str) -> list[str]:
+    src = lang_name(source_lang)
+    mime = AUDIO_MIME_MAP.get(mime_type.lower(), mime_type.lower() or "audio/mpeg")
+    prompt = f"""You are EchoCare AI. Transcribe this recorded lecture audio, which is spoken in {src}.
+Rules:
+- Write the transcript in {src} script, accurately, keeping technical terms and names as spoken.
+- Split it into short, complete sentences (each at most 30 words), in listening order.
+- Ignore music, silence and background noise. Do not translate.
+- If there is no understandable speech, return an empty list.
+
+Respond ONLY with JSON in this shape: {{"segments": ["sentence 1", "sentence 2"]}}"""
+
+    raw = await _request(
+        [
+            {"inline_data": {"mime_type": mime, "data": audio_base64}},
+            {"text": prompt},
+        ],
+        json_mode=True,
+        temperature=0.1,
+        max_output=8192,
+        timeout=120,
+    )
+    data = _parse_json(raw)
+    segments = data.get("segments")
+    if isinstance(segments, list):
+        cleaned = [str(item).strip() for item in segments if str(item).strip()]
+        if cleaned:
+            return cleaned
+    # Fallback when the model returned plain text instead of JSON.
+    text = _plain_fallback(raw, limit=20000)
+    if not text:
+        return []
+    pieces = [piece.strip() for piece in re.split(r"(?<=[.!?۔؟])\s+|\n+", text) if piece.strip()]
+    return pieces
+
+
+# ----------------------------------------------------------------- AI assistant
+
+async def chat_reply(messages: list[dict], lecture_title: str = "", lecture_transcript: str = "") -> str:
+    """messages: [{role: 'user'|'assistant', content: str}] oldest first. Returns Markdown."""
+    lecture_mode = bool(lecture_transcript.strip())
+    if lecture_mode:
+        system = f"""You are Echo AI, the study assistant inside EchoCare AI. The student is asking about a saved lecture titled "{lecture_title}".
+
+Lecture transcript:
+{lecture_transcript[:16_000]}
+
+Rules:
+- Base your "answer" on the lecture transcript. If the transcript does not contain the information, say so clearly in "answer" (do not invent lecture content).
+- Put any helpful general knowledge that goes beyond the lecture only in "extra", clearly separate. If nothing extra is needed, return "" for "extra".
+- Be clear, accurate and student-friendly. You may use Markdown inside both fields.
+
+Respond ONLY with JSON: {{"answer": "...", "extra": "..."}}"""
+        history = "\n".join(
+            f"{'Student' if m['role'] == 'user' else 'Echo AI'}: {m['content'][:2000]}"
+            for m in messages[-10:]
+        )
+        prompt = f"""Conversation so far:
+{history if history else '(new conversation)'}
+
+Reply to the student's last message following the rules above."""
+        raw = await _generate(prompt, json_mode=True, temperature=0.4, max_output=1600, timeout=60, system=system)
+        data = _parse_json(raw)
+        answer = str(data.get("answer") or "").strip()
+        extra = str(data.get("extra") or "").strip()
+        if not answer:
+            return _plain_fallback(raw, limit=4000)
+        if extra:
+            return f"{answer}\n\n---\n**Extra explanation (beyond the lecture)**\n\n{extra}"
+        return answer
+
+    system = """You are Echo AI, a friendly study assistant inside EchoCare AI (an app for students who learn from Urdu lectures).
+You can: explain difficult concepts in simple English, translate between Urdu and English, explain difficult vocabulary, and summarize educational content.
+Answer clearly and accurately in well-formatted Markdown (headings, short paragraphs, bullet lists when useful). If the student writes in Urdu, you may reply in English with Urdu terms in parentheses when helpful. Never invent facts; if unsure, say so."""
+    history_lines = []
+    for message in messages[-12:]:
+        speaker = "Student" if message["role"] == "user" else "Echo AI"
+        history_lines.append(f"{speaker}: {message['content'][:2000]}")
+    prompt = f"""Conversation so far:
+{chr(10).join(history_lines) if history_lines else '(new conversation)'}
+
+Reply to the student's last message."""
+    return await _generate(prompt, json_mode=False, temperature=0.5, max_output=1600, timeout=60, system=system)
+
+
+async def reply_lecture_question(messages: list[dict], lecture_title: str, lecture_transcript: str) -> str:
+    return await chat_reply(messages, lecture_title=lecture_title, lecture_transcript=lecture_transcript)
+
+
+# ------------------------------------------------------------------ study tools
+
+NOTE_STYLES = {
+    "short": "short, concise revision notes: a brief overview plus 5-8 short bullet points",
+    "detailed": "detailed and well-structured study notes with headings, sub-bullets and explanations of every important idea",
+    "bullets": "clean bullet-point notes only (nested bullets allowed, no long paragraphs)",
+    "definitions": "a list of the important definitions and terms from the lecture, each as '**Term** — clear definition'",
+    "concepts": "the key concepts of the lecture, each with a short, simple explanation",
+    "questions": "important exam-style questions from the lecture, each followed by a short model answer",
+}
+
+
+async def generate_notes_style(
+    segments: list[tuple[str, str]], style: str, source_lang: str, target_lang: str
+) -> str:
+    style_description = NOTE_STYLES.get(style, NOTE_STYLES["short"])
+    tgt = lang_name(target_lang)
+    transcript = _transcript_plain(segments)
+    prompt = f"""You are EchoCare AI, an expert study-notes writer. Create {style_description} in {tgt} from the lecture transcript below.
+
+Transcript:
+{transcript}
+
+Format the notes as clean Markdown. Be faithful to the lecture content only.
+
+Respond ONLY with JSON: {{"notes": "Markdown notes here"}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.4, max_output=2600, timeout=60)
+    data = _parse_json(raw)
+    notes = str(data.get("notes") or "").strip()
+    return notes or _plain_fallback(raw, limit=6000)
+
+
+async def generate_mcqs(segments: list[tuple[str, str]], count: int = 5) -> list[dict]:
+    count = max(1, min(int(count), 10))
+    transcript = _transcript_plain(segments)
+    prompt = f"""You are EchoCare AI. Create {count} multiple-choice questions in English to test understanding of the lecture transcript below.
+Rules:
+- Each question has exactly 4 options; exactly one is correct.
+- "answer" is the 0-based index of the correct option.
+- "explanation" is one or two sentences explaining why the answer is correct, using the lecture content.
+- Questions must be answerable from the transcript.
+
+Transcript:
+{transcript}
+
+Respond ONLY with JSON: {{"questions": [{{"question": "...", "options": ["A", "B", "C", "D"], "answer": 0, "explanation": "..."}}]}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.5, max_output=2600, timeout=60)
+    data = _parse_json(raw)
+    questions = data.get("questions")
+    cleaned: list[dict] = []
+    if isinstance(questions, list):
+        for item in questions:
+            if not isinstance(item, dict):
+                continue
+            text = str(item.get("question") or "").strip()
+            options = [str(option).strip() for option in (item.get("options") or []) if str(option).strip()]
+            try:
+                answer = int(item.get("answer", 0))
+            except (TypeError, ValueError):
+                answer = 0
+            if text and len(options) == 4 and 0 <= answer <= 3:
+                cleaned.append({
+                    "question": text,
+                    "options": options,
+                    "answer": answer,
+                    "explanation": str(item.get("explanation") or "").strip(),
+                })
+    if not cleaned:
+        raise GeminiError("Gemini returned no valid questions. Please try again.")
+    return cleaned[:count]
+
+
+async def generate_flashcards(segments: list[tuple[str, str]], count: int = 8) -> list[dict]:
+    count = max(2, min(int(count), 15))
+    transcript = _transcript_plain(segments)
+    prompt = f"""You are EchoCare AI. Create {count} study flashcards in English from the lecture transcript below.
+Each flashcard has a short question or term on the front and a concise, clear answer on the back.
+Cover the most important ideas, definitions and facts.
+
+Transcript:
+{transcript}
+
+Respond ONLY with JSON: {{"cards": [{{"question": "...", "answer": "..."}}]}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.5, max_output=2600, timeout=60)
+    data = _parse_json(raw)
+    cards = data.get("cards")
+    cleaned: list[dict] = []
+    if isinstance(cards, list):
+        for item in cards:
+            if not isinstance(item, dict):
+                continue
+            question = str(item.get("question") or "").strip()
+            answer = str(item.get("answer") or "").strip()
+            if question and answer:
+                cleaned.append({"question": question, "answer": answer})
+    if not cleaned:
+        raise GeminiError("Gemini returned no valid flashcards. Please try again.")
+    return cleaned[:count]
+
+
+async def summarize_lecture(segments: list[tuple[str, str]], mode: str = "short") -> str:
+    transcript = _transcript_plain(segments)
+    if mode == "detailed":
+        instruction = "Write a detailed, multi-paragraph summary covering every main topic and its supporting details, ending with a short 'Key takeaways' bullet list."
+    else:
+        instruction = "Write a short summary of 3-5 sentences capturing only the essential ideas."
+    prompt = f"""You are EchoCare AI. Summarize the lecture transcript below in English. {instruction}
+
+Transcript:
+{transcript}
+
+Respond ONLY with JSON: {{"summary": "Markdown summary"}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.4, max_output=2200, timeout=60)
+    data = _parse_json(raw)
+    summary = str(data.get("summary") or "").strip()
+    return summary or _plain_fallback(raw, limit=6000)
+
+
+async def revision_pack(segments: list[tuple[str, str]]) -> dict:
+    transcript = _transcript_plain(segments)
+    prompt = f"""You are EchoCare AI. Build a quick revision pack in English from the lecture transcript below.
+Include:
+- "topics": 4-8 important topics (short phrases)
+- "questions": 6-10 likely exam/revision questions
+- "quick_summary": a short paragraph a student can read right before an exam
+
+Transcript:
+{transcript}
+
+Respond ONLY with JSON: {{"topics": ["..."], "questions": ["..."], "quick_summary": "..."}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.4, max_output=2200, timeout=60)
+    data = _parse_json(raw)
+    topics = [str(t).strip() for t in (data.get("topics") or []) if str(t).strip()]
+    questions = [str(q).strip() for q in (data.get("questions") or []) if str(q).strip()]
+    quick = str(data.get("quick_summary") or "").strip()
+    if not (topics or questions or quick):
+        raise GeminiError("Gemini returned an unexpected response. Please try again.")
+    return {"topics": topics, "questions": questions, "quick_summary": quick}
+
+
+async def lookup_word(word: str, context: str = "") -> dict:
+    context_line = f"\nContext where the student met this word: \"{context[:400]}\"" if context.strip() else ""
+    prompt = f"""You are EchoCare AI, a vocabulary helper for Urdu-speaking students learning in English.
+Word: "{word}"{context_line}
+
+Provide:
+- "meaning": a simple English explanation of the word (1-2 sentences)
+- "translation": the Urdu meaning in Urdu script (if the word is Urdu, give the English equivalent here)
+- "example": one short example sentence in English using the word
+
+Respond ONLY with JSON: {{"meaning": "...", "translation": "...", "example": "..."}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.3, max_output=600, timeout=45)
+    data = _parse_json(raw)
+    meaning = str(data.get("meaning") or "").strip()
+    translation = str(data.get("translation") or "").strip()
+    example = str(data.get("example") or "").strip()
+    if not meaning and not translation:
+        raise GeminiError("Gemini returned an unexpected response. Please try again.")
+    return {"meaning": meaning, "translation": translation, "example": example}

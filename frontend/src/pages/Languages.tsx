@@ -1,9 +1,10 @@
-import { Check, Info, Languages as LanguagesIcon, Loader2, Mic, Sparkles } from 'lucide-react'
+import { Check, Info, Languages as LanguagesIcon, Mic, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PageHeader } from '../components/PageHeader'
+import { Alert, Spinner } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
-import { LANGUAGES, canonicalLanguage, SPEECH_LANGUAGES } from '../lib/languages'
+import { LANGUAGES, SPEECH_LANGUAGES, canonicalLanguage } from '../lib/languages'
 import type { User } from '../lib/types'
 
 export default function Languages() {
@@ -50,34 +51,36 @@ export default function Languages() {
         subtitle="Choose the language your lectures are spoken in and the language you want to learn in."
         actions={
           <button className="btn-primary" onClick={save} disabled={saving || !dirty || sameLanguage}>
-            {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+            {saving ? <Spinner size={15} /> : <Check size={15} />}
             {dirty ? 'Save preferences' : 'Saved'}
           </button>
         }
       />
 
       {message && (
-        <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">
+        <Alert tone="ok" className="mb-4" onDismiss={() => setMessage('')}>
           {message}
-        </div>
+        </Alert>
       )}
       {error && (
-        <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-sm text-red-600">{error}</div>
+        <Alert tone="bad" className="mb-4" onDismiss={() => setError('')}>
+          {error}
+        </Alert>
       )}
       {sameLanguage && (
-        <div className="mb-4 rounded-xl border border-amber-100 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
+        <Alert tone="warn" className="mb-4">
           Source and target languages are the same — choose two different languages for translation.
-        </div>
+        </Alert>
       )}
 
-      <div className="mb-5 flex flex-col gap-2 rounded-xl border border-soft bg-white px-4 py-3 text-xs text-muted sm:flex-row sm:items-center sm:gap-6">
+      <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-soft bg-surface-solid px-4 py-3 text-xs text-muted shadow-sm sm:flex-row sm:items-center sm:gap-6">
         <span className="flex items-center gap-2">
           <Mic size={14} className="text-primary" />
           Spoken in: <span className="font-semibold text-ink">{LANGUAGES.find((l) => l.code === source)?.name}</span>
         </span>
         <span className="flex items-center gap-2">
           <Sparkles size={14} className="text-primary" />
-          Translated & explained in:{' '}
+          Translated &amp; explained in:{' '}
           <span className="font-semibold text-ink">{LANGUAGES.find((l) => l.code === target)?.name}</span>
         </span>
       </div>
@@ -85,10 +88,12 @@ export default function Languages() {
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="card p-5">
           <div className="mb-1 flex items-center gap-2">
-            <Mic size={16} className="text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <Mic size={15} />
+            </div>
             <h2 className="text-sm font-bold text-ink">Lecture language (spoken)</h2>
           </div>
-          <p className="mb-4 text-xs text-muted">
+          <p className="mb-4 text-xs leading-5 text-muted">
             Recognized live from your microphone. Urdu is fully supported by the browser speech engine.
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -97,11 +102,12 @@ export default function Languages() {
               return (
                 <button
                   key={language.code}
+                  type="button"
                   onClick={() => setSource(language.code)}
-                  className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
+                  className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
                     active
-                      ? 'border-primary bg-primary-soft/70'
-                      : 'border-soft bg-white hover:border-lilac hover:bg-lavender/60'
+                      ? 'border-primary bg-primary-soft/70 shadow-sm'
+                      : 'border-soft bg-surface-solid hover:border-primary/40 hover:bg-lavender/60'
                   }`}
                 >
                   <div>
@@ -111,7 +117,7 @@ export default function Languages() {
                     <p className="text-[11px] text-muted">{language.native}</p>
                   </div>
                   {active && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white shadow-sm">
                       <Check size={12} />
                     </span>
                   )}
@@ -123,10 +129,12 @@ export default function Languages() {
 
         <section className="card p-5">
           <div className="mb-1 flex items-center gap-2">
-            <LanguagesIcon size={16} className="text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <LanguagesIcon size={15} />
+            </div>
             <h2 className="text-sm font-bold text-ink">Translation language</h2>
           </div>
-          <p className="mb-4 text-xs text-muted">
+          <p className="mb-4 text-xs leading-5 text-muted">
             The language for translations, explanations, summaries and AI notes.
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -135,11 +143,12 @@ export default function Languages() {
               return (
                 <button
                   key={language.code}
+                  type="button"
                   onClick={() => setTarget(language.code)}
-                  className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
+                  className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
                     active
-                      ? 'border-primary bg-primary-soft/70'
-                      : 'border-soft bg-white hover:border-lilac hover:bg-lavender/60'
+                      ? 'border-primary bg-primary-soft/70 shadow-sm'
+                      : 'border-soft bg-surface-solid hover:border-primary/40 hover:bg-lavender/60'
                   }`}
                 >
                   <div>
@@ -149,7 +158,7 @@ export default function Languages() {
                     <p className="text-[11px] text-muted">{language.native}</p>
                   </div>
                   {active && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white shadow-sm">
                       <Check size={12} />
                     </span>
                   )}
@@ -160,7 +169,7 @@ export default function Languages() {
         </section>
       </div>
 
-      <div className="mt-5 flex items-start gap-3 rounded-xl border border-soft bg-white p-4 text-xs leading-6 text-muted">
+      <div className="mt-5 flex items-start gap-3 rounded-2xl border border-soft bg-surface-solid p-4 text-xs leading-6 text-muted shadow-sm">
         <Info size={15} className="mt-0.5 shrink-0 text-primary" />
         <p>
           Live speech recognition uses the Web Speech API built into Google Chrome and Microsoft Edge — Urdu

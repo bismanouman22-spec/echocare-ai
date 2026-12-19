@@ -5,11 +5,14 @@ import {
   CheckCircle2,
   CircleAlert,
   FileText,
-  History as HistoryIcon,
   Languages as LanguagesIcon,
+  Library as LibraryIcon,
   Loader2,
+  MessageSquareText,
   Mic,
   MicOff,
+  Pause,
+  Play,
   RotateCcw,
   Sparkles,
   Square,
@@ -18,8 +21,10 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
+import { Alert } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api, getToken, wsUrl } from '../lib/api'
 import { formatClock, isUrduText, normalizeForDedupe } from '../lib/format'
@@ -27,7 +32,7 @@ import { canonicalLanguage, languageName, SPEECH_LANGUAGES, TARGET_LANGUAGES } f
 import { LiveTranscriber, requestMicrophone, speechSupported, isEmbeddedBrowser } from '../lib/speech'
 import type { LiveSegment, LiveSummary } from '../lib/types'
 
-type Phase = 'idle' | 'connecting' | 'live' | 'stopping' | 'finished'
+type Phase = 'idle' | 'connecting' | 'live' | 'paused' | 'stopping' | 'finished'
 type Connection = 'offline' | 'connecting' | 'online'
 type MicState = 'idle' | 'listening' | 'denied'
 
@@ -49,9 +54,9 @@ function StatusRow({
   tone?: 'neutral' | 'good' | 'warn' | 'bad'
 }) {
   const tones: Record<string, string> = {
-    good: 'text-emerald-600',
-    warn: 'text-amber-600',
-    bad: 'text-red-600',
+    good: 'text-ok',
+    warn: 'text-warn',
+    bad: 'text-bad',
     neutral: 'text-ink',
   }
   return (
@@ -62,9 +67,28 @@ function StatusRow({
   )
 }
 
+function Waveform({ active, bars = 26, className = '' }: { active: boolean; bars?: number; className?: string }) {
+  const heights = Array.from({ length: bars }, (_, index) => 28 + Math.round(72 * Math.abs(Math.sin(index * 1.7 + 0.6))))
+  return (
+    <div className={`flex h-9 items-center gap-[3px] ${active ? 'wave-active' : ''} ${className}`} aria-hidden="true">
+      {heights.map((height, index) => (
+        <span
+          key={index}
+          className="wave-bar"
+          style={{
+            height: `${height}%`,
+            animationDelay: `${(index % 7) * 0.09}s`,
+            animationDuration: `${0.75 + (index % 5) * 0.12}s`,
+            opacity: active ? 1 : 0.4,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
 export default function LiveClassroom() {
   const { user } = useAuth()
-  const navigate = useNavigate()
   const prefs = user?.preferences ?? {}
 
   const [title, setTitle] = useState(defaultTitle())
@@ -91,6 +115,7 @@ export default function LiveClassroom() {
   const stoppingRef = useRef(false)
   const startedRef = useRef(false)
   const startedAtRef = useRef(0)
+  const elapsedBaseRef = useRef(0)
   const timerRef = useRef<number | null>(null)
   const startGuardRef = useRef<number | null>(null)
   const summaryTimeoutRef = useRef<number | null>(null)
@@ -99,7 +124,7 @@ export default function LiveClassroom() {
 
   const showExplanations = prefs.showExplanations !== false
   const fontClass =
-    prefs.fontSize === 'sm' ? 'text-lg' : prefs.fontSize === 'lg' ? 'text-2xl' : 'text-xl'
+    prefs.fontSize === 'sm' ? 'text-base md:text-lg' : prefs.fontSize === 'lg' ? 'text-xl md:text-2xl' : 'text-lg md:text-xl'
   const sourceRtl = isUrduText(sourceLang)
   const targetRtl = isUrduText(targetLang)
 
@@ -115,6 +140,7 @@ export default function LiveClassroom() {
     timerRef.current = null
     startGuardRef.current = null
     summaryTimeoutRef.current = null
+    startedAtRef.current = 0
   }
 
   const teardown = () => {
@@ -183,18 +209,38 @@ export default function LiveClassroom() {
     }
   }, [])
 
-  const startTimer = () => {
+  const runTimer = () => {
     startedAtRef.current = Date.now()
-    setElapsed(0)
+    if (timerRef.current) window.clearInterval(timerRef.current)
     timerRef.current = window.setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000))
+      setElapsed(elapsedBaseRef.current + Math.floor((Date.now() - startedAtRef.current) / 1000))
     }, 1000)
+  }
+
+  const startTimer = () => {
+    elapsedBaseRef.current = 0
+    setElapsed(0)
+    runTimer()
+  }
+
+  const freezeTimer = () => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+    if (startedAtRef.current) {
+      const current = elapsedBaseRef.current + Math.floor((Date.now() - startedAtRef.current) / 1000)
+      elapsedBaseRef.current = current
+      setElapsed(current)
+      startedAtRef.current = 0
+    }
   }
 
   const startTranscriber = (lang: string) => {
     const transcriber = new LiveTranscriber(lang, {
       onInterim: (text) => setInterim(text),
       onFinal: (text) => {
+        if (phaseRef.current !== 'live') return
         const normalized = normalizeForDedupe(text)
         if (!normalized || normalized.length < 2) return
         if (recentFinalsRef.current.includes(normalized)) return
@@ -233,8 +279,7 @@ export default function LiveClassroom() {
     transcriberRef.current?.stop()
     transcriberRef.current = null
     setInterim('')
-    if (timerRef.current) window.clearInterval(timerRef.current)
-    timerRef.current = null
+    freezeTimer()
     const socket = wsRef.current
     if (socket && socket.readyState === WebSocket.OPEN) {
       try {
@@ -332,7 +377,7 @@ export default function LiveClassroom() {
   }
 
   const startSession = async () => {
-    if (phaseRef.current === 'connecting' || phaseRef.current === 'live' || phaseRef.current === 'stopping') {
+    if (phaseRef.current === 'connecting' || phaseRef.current === 'live' || phaseRef.current === 'paused' || phaseRef.current === 'stopping') {
       return
     }
     setError('')
@@ -340,6 +385,7 @@ export default function LiveClassroom() {
     setSegments([])
     setInterim('')
     setElapsed(0)
+    elapsedBaseRef.current = 0
     setTranslationErrorShown(false)
     setGeneratingSummary(false)
     recentFinalsRef.current = []
@@ -425,30 +471,51 @@ export default function LiveClassroom() {
         activeRef.current = false
         transcriberRef.current?.stop()
         transcriberRef.current = null
-        if (timerRef.current) window.clearInterval(timerRef.current)
+        freezeTimer()
         updatePhase('finished')
-        setError('The live connection was lost. What was transcribed so far is saved in Lecture History.')
+        setError('The live connection was lost. What was transcribed so far is saved in your Lecture Library.')
       }
     }
   }
 
+  const pauseSession = () => {
+    if (phaseRef.current !== 'live') return
+    freezeTimer()
+    transcriberRef.current?.stop()
+    transcriberRef.current = null
+    setInterim('')
+    setMic('idle')
+    updatePhase('paused')
+  }
+
+  const resumeSession = () => {
+    if (phaseRef.current !== 'paused') return
+    if (!speechSupported()) {
+      setError('Live speech recognition needs Google Chrome or Microsoft Edge.')
+      return
+    }
+    setError('')
+    updatePhase('live')
+    runTimer()
+    startTranscriber(sourceLang)
+  }
+
   const stopSession = () => {
-    if (phaseRef.current !== 'live' && phaseRef.current !== 'connecting') return
+    if (phaseRef.current !== 'live' && phaseRef.current !== 'connecting' && phaseRef.current !== 'paused') return
     stoppingRef.current = true
     updatePhase('stopping')
     setGeneratingSummary(true)
     transcriberRef.current?.stop()
     transcriberRef.current = null
     setInterim('')
-    if (timerRef.current) window.clearInterval(timerRef.current)
-    timerRef.current = null
+    freezeTimer()
 
     const socket = wsRef.current
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: 'stop' }))
       summaryTimeoutRef.current = window.setTimeout(() => {
         setGeneratingSummary(false)
-        setError('The summary is taking longer than usual. Your transcript is saved — check My Lecture Notes in a moment.')
+        setError('The summary is taking longer than usual. Your transcript is saved — check your AI Notes in a moment.')
         try {
           socket.close()
         } catch {
@@ -465,6 +532,7 @@ export default function LiveClassroom() {
 
   const resetSession = () => {
     teardown()
+    elapsedBaseRef.current = 0
     setSummary(null)
     setSegments([])
     setInterim('')
@@ -477,10 +545,12 @@ export default function LiveClassroom() {
     updatePhase('idle')
   }
 
-  const running = phase === 'live' || phase === 'connecting' || phase === 'stopping'
+  const running = phase === 'live' || phase === 'connecting' || phase === 'stopping' || phase === 'paused'
   const aiReady = geminiReady ?? healthGemini
   const latestExplanation = [...segments].reverse().find((segment) => segment.explanation)
   const lastSegment = segments.length > 0 ? segments[segments.length - 1] : null
+  const savedId = summary?.lecture_id ?? null
+  const waveformActive = phase === 'live' && mic === 'listening'
 
   return (
     <div>
@@ -488,23 +558,22 @@ export default function LiveClassroom() {
         title="Live Classroom"
         subtitle="Speak or play your lecture — Urdu text, English translation and simple explanations appear live."
         actions={
-          <span className="chip bg-white text-muted border border-soft">
+          <span className="chip chip-neutral">
             <LanguagesIcon size={12} /> {languageName(sourceLang)} → {languageName(targetLang)}
           </span>
         }
       />
 
       {isEmbeddedBrowser() && (
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
-          <CircleAlert size={16} className="mt-0.5 shrink-0" />
-          <div>
-            <p className="text-sm font-semibold">Use Edge or Chrome for live transcription</p>
+        <div className="mb-5">
+          <Alert tone="warn">
+            <p className="font-semibold">Use Edge or Chrome for live transcription</p>
             <p className="mt-1 text-xs leading-5">
-              This in-app browser cannot reach the browser speech engine, so the microphone produces no text
-              here. Open <span className="font-semibold">http://localhost:5173</span> in Microsoft Edge or
-              Google Chrome, allow the microphone, and start the lecture there.
+              This in-app browser cannot reach the browser speech engine, so the microphone produces no text here. Open{' '}
+              <span className="font-semibold">http://localhost:5173</span> in Microsoft Edge or Google Chrome, allow the
+              microphone, and start the lecture there.
             </p>
-          </div>
+          </Alert>
         </div>
       )}
 
@@ -560,13 +629,35 @@ export default function LiveClassroom() {
             </select>
           </div>
           <div>
-            {phase === 'live' || phase === 'connecting' ? (
-              <button
-                onClick={stopSession}
-                className="btn w-full bg-[#e11d48] text-white hover:bg-[#be123c] lg:w-auto"
-                disabled={phase === 'connecting'}
-              >
-                <Square size={15} /> Stop lecture
+            {phase === 'live' ? (
+              <div className="flex gap-2">
+                <button type="button" onClick={pauseSession} className="btn-ghost flex-1 lg:flex-none">
+                  <Pause size={15} /> Pause
+                </button>
+                <button
+                  type="button"
+                  onClick={stopSession}
+                  className="btn flex-1 bg-[#e11d48] text-white shadow-[0_8px_22px_-8px_rgba(225,29,72,0.75)] hover:bg-[#be123c] lg:flex-none"
+                >
+                  <Square size={15} /> Stop
+                </button>
+              </div>
+            ) : phase === 'paused' ? (
+              <div className="flex gap-2">
+                <button type="button" onClick={resumeSession} className="btn-success flex-1 lg:flex-none">
+                  <Play size={15} /> Resume
+                </button>
+                <button
+                  type="button"
+                  onClick={stopSession}
+                  className="btn flex-1 bg-[#e11d48] text-white shadow-[0_8px_22px_-8px_rgba(225,29,72,0.75)] hover:bg-[#be123c] lg:flex-none"
+                >
+                  <Square size={15} /> Stop
+                </button>
+              </div>
+            ) : phase === 'connecting' ? (
+              <button onClick={stopSession} className="btn-ghost w-full lg:w-auto" disabled>
+                <Loader2 size={15} className="animate-spin" /> Connecting…
               </button>
             ) : phase === 'stopping' ? (
               <button className="btn-ghost w-full lg:w-auto" disabled>
@@ -584,14 +675,14 @@ export default function LiveClassroom() {
           <span
             className={`chip ${
               connection === 'online'
-                ? 'bg-emerald-50 text-emerald-600'
+                ? 'chip-ok'
                 : connection === 'connecting'
-                  ? 'bg-amber-50 text-amber-600'
+                  ? 'chip-warn'
                   : server === 'online'
-                    ? 'bg-emerald-50 text-emerald-600'
+                    ? 'chip-ok'
                     : server === 'offline'
-                      ? 'bg-red-50 text-red-600'
-                      : 'bg-amber-50 text-amber-600'
+                      ? 'chip-bad'
+                      : 'chip-warn'
             }`}
           >
             {connection === 'online' ? (
@@ -615,23 +706,29 @@ export default function LiveClassroom() {
           </span>
           <span
             className={`chip ${
-              mic === 'listening'
-                ? 'bg-primary-soft text-primary-dark'
-                : mic === 'denied'
-                  ? 'bg-red-50 text-red-600'
-                  : 'bg-lavender text-muted'
+              mic === 'listening' ? 'chip-primary' : mic === 'denied' ? 'chip-bad' : 'chip-neutral'
             }`}
           >
-            {mic === 'listening' ? <Mic size={11} /> : mic === 'denied' ? <MicOff size={11} /> : <MicOff size={11} />}
-            {mic === 'listening' ? 'Listening' : mic === 'denied' ? 'Microphone blocked' : 'Microphone idle'}
+            {mic === 'listening' ? <Mic size={11} /> : <MicOff size={11} />}
+            {mic === 'listening' ? 'Listening' : mic === 'denied' ? 'Microphone blocked' : phase === 'paused' ? 'Paused' : 'Microphone idle'}
           </span>
-          {(phase === 'live' || phase === 'stopping') && (
-            <span className="chip bg-white text-ink border border-soft">
+          {phase === 'live' && (
+            <span className="chip chip-bad">
+              <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC {formatClock(elapsed)}
+            </span>
+          )}
+          {phase === 'paused' && (
+            <span className="chip chip-warn">
+              <Pause size={11} /> Paused {formatClock(elapsed)}
+            </span>
+          )}
+          {(phase === 'stopping' || phase === 'finished') && (
+            <span className="chip chip-neutral">
               <Timer size={11} className="text-primary" /> {formatClock(elapsed)}
             </span>
           )}
           {geminiReady === false && (
-            <span className="chip bg-amber-50 text-amber-600">
+            <span className="chip chip-warn">
               <CircleAlert size={11} /> Gemini key missing
             </span>
           )}
@@ -639,52 +736,53 @@ export default function LiveClassroom() {
       </div>
 
       {error && (
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
-          <CircleAlert size={16} className="mt-0.5 shrink-0" />
-          <p className="flex-1">{error}</p>
-          <button
-            onClick={() => setError('')}
-            className="text-xs font-semibold text-red-500 hover:text-red-700"
-          >
-            Dismiss
-          </button>
+        <div className="mb-5">
+          <Alert tone="bad" onDismiss={() => setError('')}>
+            {error}
+          </Alert>
         </div>
       )}
 
       {geminiReady === false && (
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-          <CircleAlert size={16} className="mt-0.5 shrink-0" />
-          <p>
+        <div className="mb-5">
+          <Alert tone="warn">
             Live transcription works, but translations and explanations need a Gemini API key. Add{' '}
-            <code className="rounded bg-white px-1 py-0.5 text-[11px] font-semibold">GEMINI_API_KEY</code> to{' '}
-            <code className="rounded bg-white px-1 py-0.5 text-[11px] font-semibold">backend/.env</code>{' '}
-            and restart the backend.{' '}
-            <button
-              className="font-semibold underline"
-              onClick={() => navigate('/settings')}
-            >
-              Setup instructions
-            </button>
-          </p>
+            <code className="rounded bg-surface-solid px-1 py-0.5 text-[11px] font-semibold">GEMINI_API_KEY</code> to{' '}
+            <code className="rounded bg-surface-solid px-1 py-0.5 text-[11px] font-semibold">backend/.env</code> and
+            restart the backend.{' '}
+            <Link to="/settings" className="font-semibold underline">
+              Setup status
+            </Link>
+          </Alert>
         </div>
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="card flex min-h-[520px] flex-col overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-soft px-5 py-3.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <AudioLines size={17} className="text-primary" />
               <h2 className="text-sm font-bold text-ink">Live transcript</h2>
               {phase === 'live' && (
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
-                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-500" /> LIVE
+                <span className="flex items-center gap-1.5 rounded-full border border-bad-border bg-bad-soft px-2 py-0.5 text-[10px] font-bold tracking-wider text-bad">
+                  <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
+                </span>
+              )}
+              {phase === 'paused' && (
+                <span className="chip chip-warn">
+                  <Pause size={10} /> Paused
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted">
-              <span>{languageName(sourceLang)} transcript</span>
-              <ArrowRight size={11} />
-              <span>{languageName(targetLang)} translation</span>
+            <div className="flex items-center gap-3">
+              <div className="hidden sm:block">
+                <Waveform active={waveformActive} />
+              </div>
+              <div className="hidden items-center gap-1.5 text-[11px] text-muted md:flex">
+                <span>{languageName(sourceLang)}</span>
+                <ArrowRight size={11} />
+                <span>{languageName(targetLang)}</span>
+              </div>
             </div>
           </div>
 
@@ -694,7 +792,7 @@ export default function LiveClassroom() {
                 <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary">
                   <Mic size={26} />
                   {phase === 'live' && (
-                    <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500">
+                    <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-bad">
                       <span className="h-1.5 w-1.5 rounded-full bg-white" />
                     </span>
                   )}
@@ -702,81 +800,102 @@ export default function LiveClassroom() {
                 <h3 className="text-sm font-semibold text-ink">
                   {phase === 'live'
                     ? 'Listening for your lecturer…'
-                    : phase === 'connecting'
-                      ? 'Connecting to the live classroom…'
-                      : 'Your transcript will appear here'}
+                    : phase === 'paused'
+                      ? 'Lecture paused — press Resume to continue'
+                      : phase === 'connecting'
+                        ? 'Connecting to the live classroom…'
+                        : 'Your transcript will appear here'}
                 </h3>
                 <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted">
-                  {phase === 'live'
-                    ? 'Speak clearly near the microphone. Each finished sentence is translated to '
-                    : 'Press "Start live lecture", allow the microphone, and begin speaking or playing your lecture. Finished sentences appear in '}
-                  <span className="font-semibold text-ink">{languageName(targetLang)}</span> with a simple AI explanation.
+                  {phase === 'live' || phase === 'paused' ? (
+                    <>
+                      Speak clearly near the microphone. Each finished sentence is translated to{' '}
+                      <span className="font-semibold text-ink">{languageName(targetLang)}</span> with a simple AI
+                      explanation.
+                    </>
+                  ) : (
+                    <>
+                      Press &ldquo;Start live lecture&rdquo;, allow the microphone, and begin speaking or playing your
+                      lecture. Finished sentences appear side by side in{' '}
+                      <span className="font-semibold text-ink">{languageName(sourceLang)}</span> and{' '}
+                      <span className="font-semibold text-ink">{languageName(targetLang)}</span>.
+                    </>
+                  )}
                 </p>
-                {phase === 'idle' && (
-                  <div className="mt-4 flex items-center gap-1.5 text-[#c4b5fd]">
-                    {[10, 20, 32, 14, 26, 18, 30, 12, 22].map((height, index) => (
-                      <span key={index} className="soundbar" style={{ height, animationDelay: `${index * 0.08}s` }} />
-                    ))}
-                  </div>
-                )}
+                <div className="mt-5">
+                  {phase === 'live' || phase === 'paused' ? (
+                    <Waveform active={waveformActive} bars={36} className="justify-center" />
+                  ) : (
+                    <div className="flex items-end gap-1.5 text-[#c4b5fd]">
+                      {[10, 20, 32, 14, 26, 18, 30, 12, 22].map((height, index) => (
+                        <span key={index} className="soundbar" style={{ height, animationDelay: `${index * 0.08}s` }} />
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
             {segments.map((segment) => (
-              <article key={segment.key} className="animate-fade-up rounded-xl border border-soft/80 bg-white p-4">
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="chip bg-primary-soft text-primary-dark">
-                    Sentence {segment.seq ?? '…'}
-                  </span>
+              <article key={segment.key} className="animate-fade-up rounded-2xl border border-soft bg-surface-solid/70 p-4">
+                <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                  <span className="chip chip-primary">Sentence {segment.seq ?? '…'}</span>
                   {segment.pending && (
-                    <span className="chip bg-amber-50 text-amber-600">
+                    <span className="chip chip-warn">
                       <Loader2 size={11} className="animate-spin" /> Translating…
                     </span>
                   )}
-                  {segment.failed && <span className="chip bg-red-50 text-red-500">Translation unavailable</span>}
+                  {segment.failed && (
+                    <span className="chip chip-bad">
+                      <CircleAlert size={11} /> Translation unavailable
+                    </span>
+                  )}
                 </div>
 
-                <p className={`${sourceRtl ? 'urdu' : ''} ${fontClass} font-medium text-ink`}>
-                  {segment.original}
-                </p>
-
-                <div className="my-2.5 flex items-center gap-2">
-                  <span className="h-px flex-1 bg-soft" />
-                  <ArrowRight size={13} className="text-lilac" />
-                  <span className="h-px flex-1 bg-soft" />
-                </div>
-
-                {segment.pending ? (
-                  <div className="space-y-2">
-                    <div className="shimmer h-3.5 w-full rounded" />
-                    <div className="shimmer h-3.5 w-3/4 rounded" />
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className={`rounded-xl bg-surface2/70 px-3.5 py-3 ${sourceRtl ? 'text-right' : ''}`}>
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                      {languageName(sourceLang)}
+                    </p>
+                    <p className={`${sourceRtl ? 'urdu' : ''} ${fontClass} font-medium leading-relaxed text-ink`}>
+                      {segment.original}
+                    </p>
                   </div>
-                ) : (
-                  <p className={`${targetRtl ? 'urdu' : ''} text-[15px] font-medium leading-relaxed text-primary-dark`}>
-                    {segment.translation || '—'}
-                  </p>
-                )}
+                  <div className={`rounded-xl bg-primary-soft/50 px-3.5 py-3 ${targetRtl ? 'text-right' : ''}`}>
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary-dark/80">
+                      {languageName(targetLang)}
+                    </p>
+                    {segment.pending ? (
+                      <div className="space-y-2 py-1">
+                        <div className="shimmer h-3.5 w-full rounded" />
+                        <div className="shimmer h-3.5 w-3/4 rounded" />
+                      </div>
+                    ) : (
+                      <p className={`${targetRtl ? 'urdu' : ''} text-[15px] font-medium leading-relaxed text-primary-dark md:text-base`}>
+                        {segment.translation || '—'}
+                      </p>
+                    )}
+                  </div>
+                </div>
 
                 {showExplanations && segment.explanation && (
-                  <div className="mt-3 rounded-lg border border-soft bg-lavender/80 px-3.5 py-2.5">
+                  <div className="mt-3 rounded-xl border border-soft bg-lavender/80 px-3.5 py-2.5">
                     <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                       <Sparkles size={11} /> AI explanation
                     </p>
-                    <p className={`${targetRtl ? 'urdu' : ''} mt-1 text-[13px] leading-6 text-ink/75`}>
-                      {segment.explanation}
-                    </p>
+                    <p className={`${targetRtl ? 'urdu' : ''} mt-1 text-[13px] leading-6 text-ink/80`}>{segment.explanation}</p>
                   </div>
                 )}
-                {segment.failed && <p className="mt-2 text-[11px] text-red-500">{segment.failed}</p>}
+                {segment.failed && <p className="mt-2 text-[11px] text-bad">{segment.failed}</p>}
               </article>
             ))}
 
             {interim && phase === 'live' && (
-              <div className="rounded-xl border border-dashed border-lilac/80 bg-white/70 px-4 py-3">
+              <div className="rounded-2xl border border-dashed border-lilac/80 bg-surface-solid/50 px-4 py-3">
                 <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-primary">
                   <span className="live-dot h-1.5 w-1.5 rounded-full bg-primary" /> Listening…
                 </p>
-                <p className={`${sourceRtl ? 'urdu' : ''} mt-1 text-lg text-ink/55`}>{interim}</p>
+                <p className={`${sourceRtl ? 'urdu text-right' : ''} mt-1 text-lg text-ink/60`}>{interim}</p>
               </div>
             )}
 
@@ -793,6 +912,23 @@ export default function LiveClassroom() {
           <div className="card p-5">
             <h2 className="text-sm font-bold text-ink">Session</h2>
             <div className="mt-1 divide-y divide-soft/60">
+              <StatusRow
+                label="State"
+                tone={phase === 'live' ? 'good' : phase === 'paused' ? 'warn' : phase === 'stopping' ? 'warn' : 'neutral'}
+                value={
+                  phase === 'live'
+                    ? 'Recording'
+                    : phase === 'paused'
+                      ? 'Paused'
+                      : phase === 'connecting'
+                        ? 'Connecting'
+                        : phase === 'stopping'
+                          ? 'Finishing'
+                          : phase === 'finished'
+                            ? 'Saved'
+                            : 'Idle'
+                }
+              />
               <StatusRow
                 label="Backend"
                 tone={
@@ -821,7 +957,7 @@ export default function LiveClassroom() {
               <StatusRow
                 label="Microphone"
                 tone={mic === 'listening' ? 'good' : mic === 'denied' ? 'bad' : 'neutral'}
-                value={mic === 'listening' ? 'Listening' : mic === 'denied' ? 'Blocked' : 'Idle'}
+                value={mic === 'listening' ? 'Listening' : mic === 'denied' ? 'Blocked' : phase === 'paused' ? 'Paused' : 'Idle'}
               />
               <StatusRow
                 label="AI engine"
@@ -841,8 +977,10 @@ export default function LiveClassroom() {
             </div>
             {latestExplanation ? (
               <>
-                <p className="urdu mt-3 text-[15px] leading-8 text-ink">{latestExplanation.original}</p>
-                <p className="mt-2 border-l-2 border-primary/30 pl-3 text-[13px] leading-6 text-ink/75">
+                <p className={`${sourceRtl ? 'urdu text-right' : ''} mt-3 text-[15px] leading-8 text-ink`}>
+                  {latestExplanation.original}
+                </p>
+                <p className="mt-2 border-l-2 border-primary/30 pl-3 text-[13px] leading-6 text-ink/80">
                   {latestExplanation.explanation}
                 </p>
               </>
@@ -855,42 +993,56 @@ export default function LiveClassroom() {
 
           {phase === 'finished' && (
             <div className="card overflow-hidden">
-              <div className="bg-gradient-to-br from-[#2b1750] to-[#1a0e31] px-5 py-4 text-white">
-                <div className="flex items-center gap-2">
+              <div className="relative overflow-hidden bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] px-5 py-4 text-white">
+                <div className="orb -right-10 -top-12 h-36 w-36 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
+                <div className="relative flex items-center gap-2">
                   <CheckCircle2 size={16} className="text-emerald-300" />
                   <h2 className="text-sm font-bold">Lecture saved</h2>
                 </div>
-                <p className="mt-1 text-[11px] text-lilac/70">
-                  {segments.length} segment{segments.length === 1 ? '' : 's'} · {formatClock(elapsed)} · saved to
-                  your history
+                <p className="relative mt-1 text-[11px] text-[#c4b5fd]/75">
+                  {segments.length} sentence{segments.length === 1 ? '' : 's'} · {formatClock(elapsed)} · saved to your
+                  library
                 </p>
               </div>
               <div className="space-y-3 p-5">
                 {summary?.summary ? (
                   <>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Summary</p>
-                    <p className="text-[13px] leading-6 text-ink/80">{summary.summary}</p>
-                    {summary.warning && <p className="text-[11px] text-amber-600">{summary.warning}</p>}
+                    <div className="max-h-56 overflow-y-auto">
+                      <Markdown text={summary.summary} />
+                    </div>
+                    {summary.warning && <p className="text-[11px] text-warn">{summary.warning}</p>}
                   </>
                 ) : (
                   <p className="text-xs leading-5 text-muted">
                     {generatingSummary
                       ? 'Generating your summary and notes…'
-                      : 'Your transcript is saved. Open My Lecture Notes to generate AI notes for this lecture.'}
+                      : 'Your transcript is saved. Open AI Notes to generate study notes for this lecture.'}
                   </p>
                 )}
                 <div className="grid gap-2">
-                  <button className="btn-primary w-full" onClick={() => navigate(`/notes?lecture=${summary?.lecture_id ?? ''}`)}>
-                    <BookOpenCheck size={15} /> Open AI notes
+                  {savedId ? (
+                    <>
+                      <Link to={`/notes?lecture=${savedId}`} className="btn-primary w-full">
+                        <BookOpenCheck size={15} /> Open AI notes
+                      </Link>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Link to={`/assistant?lecture=${savedId}`} className="btn-ghost px-2 text-xs">
+                          <MessageSquareText size={14} /> Ask Echo AI
+                        </Link>
+                        <Link to={`/library?lecture=${savedId}`} className="btn-ghost px-2 text-xs">
+                          <LibraryIcon size={14} /> Open in Library
+                        </Link>
+                      </div>
+                    </>
+                  ) : (
+                    <Link to="/library" className="btn-primary w-full">
+                      <LibraryIcon size={15} /> Open Lecture Library
+                    </Link>
+                  )}
+                  <button type="button" className="btn-soft w-full" onClick={resetSession}>
+                    <RotateCcw size={14} /> Start a new lecture
                   </button>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button className="btn-ghost" onClick={() => navigate('/history')}>
-                      <HistoryIcon size={14} /> History
-                    </button>
-                    <button className="btn-ghost" onClick={resetSession}>
-                      <RotateCcw size={14} /> New lecture
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
@@ -902,7 +1054,8 @@ export default function LiveClassroom() {
                 <FileText size={14} />
               </div>
               <p className="text-[11px] leading-5 text-muted">
-                Nothing is lost — every sentence and translation is saved automatically as the lecture runs.
+                Nothing is lost — every sentence and translation is saved automatically as the lecture runs. Use Pause to
+                take a break without ending the session.
               </p>
             </div>
           )}

@@ -1,51 +1,165 @@
 import {
+  ArrowRight,
   ArrowUpRight,
+  BarChart3,
   BookOpenCheck,
+  CalendarCheck,
   CheckCircle2,
   Clock3,
   FileAudio,
-  Languages as LanguagesIcon,
+  GraduationCap,
+  Layers,
+  Library,
+  MessageSquareText,
   Mic,
+  Search,
   Sparkles,
+  Upload,
   Waves,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
+import { Alert, ProgressBar, Skeleton } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
-import { formatDuration, formatShortDate, greeting } from '../lib/format'
+import { formatDateOnly, formatDuration, formatMinutes, formatShortDate, greeting } from '../lib/format'
 import { languageName } from '../lib/languages'
-import type { Stats } from '../lib/types'
+import type { Health, Stats } from '../lib/types'
 
-interface Health {
-  status: string
-  gemini_configured: boolean
-  gemini_model: string
-}
+const QUICK_ACTIONS = [
+  {
+    to: '/live',
+    label: 'Live Classroom',
+    text: 'Capture a lecture as it happens',
+    icon: Mic,
+    accent: 'from-[#7c3aed] to-[#9333ea]',
+  },
+  {
+    to: '/library?upload=1',
+    label: 'Upload Recording',
+    text: 'Add an MP3 or WAV lecture',
+    icon: Upload,
+    accent: 'from-[#2563eb] to-[#7c3aed]',
+  },
+  {
+    to: '/assistant',
+    label: 'Echo AI Assistant',
+    text: 'Ask anything about your lectures',
+    icon: MessageSquareText,
+    accent: 'from-[#c026d3] to-[#7c3aed]',
+  },
+  {
+    to: '/notes',
+    label: 'AI Notes',
+    text: 'Generate and polish study notes',
+    icon: BookOpenCheck,
+    accent: 'from-[#7c3aed] to-[#4f46e5]',
+  },
+  {
+    to: '/tools',
+    label: 'Study Tools',
+    text: 'MCQs, flashcards and revision',
+    icon: GraduationCap,
+    accent: 'from-[#0d9488] to-[#2563eb]',
+  },
+  {
+    to: '/planner',
+    label: 'Study Planner',
+    text: 'Plan tasks and deadlines',
+    icon: CalendarCheck,
+    accent: 'from-[#db2777] to-[#9333ea]',
+  },
+  {
+    to: '/search',
+    label: 'Smart Search',
+    text: 'Search transcripts and bookmarks',
+    icon: Search,
+    accent: 'from-[#4f46e5] to-[#c026d3]',
+  },
+]
 
 function StatCard({
   icon: Icon,
   value,
   label,
   hint,
+  accent,
+  loading,
 }: {
   icon: typeof Mic
   value: string
   label: string
   hint: string
+  accent: string
+  loading: boolean
 }) {
   return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
-          <Icon size={17} />
+    <div className="card card-hover relative overflow-hidden p-5">
+      <div className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br ${accent} opacity-[0.14] blur-2xl`} />
+      <div className="relative flex items-start justify-between">
+        <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${accent} text-white shadow-lg`}>
+          <Icon size={18} />
         </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted/70">{hint}</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted/80">{hint}</span>
       </div>
-      <p className="mt-4 text-2xl font-bold tracking-tight text-ink">{value}</p>
-      <p className="mt-0.5 text-xs font-medium text-muted">{label}</p>
+      {loading ? (
+        <>
+          <Skeleton className="mt-4 h-7 w-20" />
+          <Skeleton className="mt-2 h-3 w-28" />
+        </>
+      ) : (
+        <>
+          <p className="relative mt-4 text-2xl font-extrabold tracking-tight text-ink">{value}</p>
+          <p className="mt-0.5 text-xs font-medium text-muted">{label}</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function ActivityChart({ days }: { days: { date: string; label: string; lectures: number; minutes: number }[] }) {
+  const max = Math.max(1, ...days.map((day) => day.minutes))
+  const hasData = days.some((day) => day.lectures > 0 || day.minutes > 0)
+
+  return (
+    <div>
+      <div className="relative flex h-44 items-end justify-between gap-2 sm:gap-4">
+        {[0.25, 0.5, 0.75, 1].map((line) => (
+          <div
+            key={line}
+            className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-soft/70"
+            style={{ bottom: `${line * 100}%` }}
+          />
+        ))}
+        {days.map((day, index) => {
+          const height = day.minutes > 0 ? Math.max(8, Math.round((day.minutes / max) * 100)) : 0
+          return (
+            <div key={day.date} className="relative flex h-full flex-1 flex-col items-center justify-end gap-2">
+              <div className="group relative flex w-full max-w-[38px] flex-1 items-end justify-center" title={`${day.label}: ${day.lectures} lecture(s), ${formatMinutes(day.minutes)}`}>
+                {height > 0 ? (
+                  <div
+                    className="w-full origin-bottom animate-[grow-bar_0.7s_cubic-bezier(0.22,1,0.36,1)_both] rounded-t-lg bg-gradient-to-t from-[#6d28d9] via-[#8b5cf6] to-[#d8b4fe] shadow-[0_6px_18px_-8px_rgba(124,58,237,0.8)] transition group-hover:brightness-110"
+                    style={{ height: `${height}%`, animationDelay: `${index * 60}ms` }}
+                  />
+                ) : (
+                  <div className="h-1.5 w-full rounded-full bg-soft/60" />
+                )}
+                <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-deep px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100">
+                  {formatMinutes(day.minutes)} · {day.lectures} lec
+                </span>
+              </div>
+              <span className="text-[10px] font-semibold text-muted">{day.label}</span>
+            </div>
+          )
+        })}
+      </div>
+      {!hasData && (
+        <p className="mt-3 text-center text-[11px] text-muted">
+          No study activity in the last 7 days yet — start a lecture to see your week fill up.
+        </p>
+      )}
     </div>
   )
 }
@@ -77,98 +191,268 @@ export default function Dashboard() {
   }, [])
 
   const firstName = user?.name?.split(' ')[0] ?? 'Student'
+  const today = useMemo(
+    () => new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    [],
+  )
   const words = stats?.word_count ?? 0
-  const formattedWords = words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words)
+
+  const progress = useMemo(() => {
+    if (!stats) return []
+    const lectureCount = Math.max(1, stats.lecture_count)
+    const notesPct = Math.round((stats.notes_ready / lectureCount) * 100)
+    const plannerTotal = stats.planner.pending + stats.planner.completed
+    const plannerPct = plannerTotal > 0 ? Math.round((stats.planner.completed / plannerTotal) * 100) : 0
+    const cardsPct = stats.flashcard_total > 0 ? Math.round((stats.flashcards_learned / stats.flashcard_total) * 100) : 0
+    return [
+      {
+        label: 'Lectures with AI notes',
+        detail: `${stats.notes_ready} of ${stats.lecture_count}`,
+        value: Math.min(100, notesPct),
+        tone: 'primary' as const,
+      },
+      {
+        label: 'Planner tasks completed',
+        detail: plannerTotal > 0 ? `${stats.planner.completed} of ${plannerTotal}` : 'No tasks yet',
+        value: plannerPct,
+        tone: 'ok' as const,
+      },
+      {
+        label: 'Flashcards learned',
+        detail: stats.flashcard_total > 0 ? `${stats.flashcards_learned} of ${stats.flashcard_total}` : 'No flashcards yet',
+        value: cardsPct,
+        tone: 'warn' as const,
+      },
+    ]
+  }, [stats])
+
+  const activity = useMemo(() => {
+    if (!stats) return []
+    const lectures = stats.recent.map((lecture) => ({
+      id: `lecture-${lecture.id}`,
+      icon: lecture.kind === 'recorded' ? FileAudio : Mic,
+      title: lecture.kind === 'recorded' ? 'Recorded lecture processed' : 'Live lecture captured',
+      detail: lecture.title,
+      date: lecture.created_at,
+      to: `/library?lecture=${lecture.id}`,
+    }))
+    const notes = stats.recent_notes.map((note) => ({
+      id: `note-${note.id}`,
+      icon: BookOpenCheck,
+      title: 'AI notes generated',
+      detail: note.title,
+      date: note.created_at,
+      to: `/notes?lecture=${note.id}`,
+    }))
+    return [...lectures, ...notes]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 6)
+  }, [stats])
 
   return (
     <div>
       <PageHeader
         title={`${greeting()}, ${firstName}`}
-        subtitle="Here is how your learning is going. Start a lecture whenever you are ready."
+        subtitle={today}
         actions={
-          <Link to="/live" className="btn-primary">
-            <Mic size={16} />
-            Start live lecture
-          </Link>
+          <>
+            <Link to="/library?upload=1" className="btn-ghost">
+              <Upload size={15} />
+              Upload recording
+            </Link>
+            <Link to="/live" className="btn-primary">
+              <Mic size={15} />
+              Start live lecture
+            </Link>
+          </>
         }
       />
 
       {error && (
-        <div className="mb-5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
+        <Alert tone="bad" className="mb-5">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {loading || !stats ? (
-          Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="card h-[132px] p-5">
-              <div className="shimmer h-9 w-9 rounded-xl" />
-              <div className="shimmer mt-4 h-6 w-16 rounded" />
-              <div className="shimmer mt-2 h-3 w-24 rounded" />
+      {/* Hero */}
+      <section className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2b1560] via-[#1b0d38] to-[#100722] p-6 text-white shadow-[0_24px_60px_-30px_rgba(91,33,182,0.8)] sm:p-8">
+        <div className="orb -right-16 -top-20 h-72 w-72 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
+        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-40" style={{ background: 'radial-gradient(circle, #e879f9 0%, transparent 70%)', animationDelay: '-4s' }} />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[11px] font-semibold text-[#e9d5ff] backdrop-blur">
+              <Sparkles size={12} /> EchoCare AI 2.0
+            </p>
+            <h2 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
+              Turn every Urdu lecture into understanding,
+              <span className="text-gradient"> notes and practice.</span>
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-[#d6c9f5]/80">
+              Capture a class live or upload a recording — EchoCare transcribes, translates, explains and builds your
+              study kit automatically.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <Link to="/live" className="btn bg-white text-[#2b1560] hover:bg-white/90">
+                <Mic size={15} /> Start live lecture
+              </Link>
+              <Link to="/assistant" className="btn border border-white/15 bg-white/10 text-white hover:bg-white/15">
+                <MessageSquareText size={15} /> Ask Echo AI
+              </Link>
             </div>
-          ))
-        ) : (
-          <>
-            <StatCard
-              icon={FileAudio}
-              value={String(stats.lecture_count)}
-              label="Lectures recorded"
-              hint="Total"
-            />
-            <StatCard
-              icon={Waves}
-              value={String(stats.segment_count)}
-              label="Sentences translated"
-              hint="Live"
-            />
-            <StatCard
-              icon={Clock3}
-              value={formatDuration(stats.study_seconds)}
-              label="Time spent learning"
-              hint="Study"
-            />
-            <StatCard
-              icon={LanguagesIcon}
-              value={String(stats.language_pairs)}
-              label="Language pairs used"
-              hint="Pairs"
-            />
-          </>
-        )}
+          </div>
+          <div className="grid shrink-0 grid-cols-3 gap-2.5 lg:gap-3">
+            {[
+              { label: 'Words heard', value: words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words) },
+              { label: 'Sentences', value: String(stats?.segment_count ?? 0) },
+              { label: 'Subjects', value: String(stats?.subjects.length ?? 0) },
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-center backdrop-blur">
+                <p className="text-xl font-extrabold">{loading ? '—' : item.value}</p>
+                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#c4b5fd]/70">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Stat cards */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard
+          icon={Library}
+          value={String(stats?.lecture_count ?? 0)}
+          label="Total lectures"
+          hint={`${stats?.live_count ?? 0} live · ${stats?.recorded_count ?? 0} recorded`}
+          accent="from-[#7c3aed] to-[#9333ea]"
+          loading={loading}
+        />
+        <StatCard
+          icon={FileAudio}
+          value={String(stats?.recorded_count ?? 0)}
+          label="Recorded lectures"
+          hint="Uploads"
+          accent="from-[#2563eb] to-[#7c3aed]"
+          loading={loading}
+        />
+        <StatCard
+          icon={Clock3}
+          value={formatDuration(stats?.study_seconds ?? 0)}
+          label="Study hours"
+          hint="Total time"
+          accent="from-[#0d9488] to-[#2563eb]"
+          loading={loading}
+        />
+        <StatCard
+          icon={BookOpenCheck}
+          value={String(stats?.notes_ready ?? 0)}
+          label="AI notes generated"
+          hint="Notes ready"
+          accent="from-[#c026d3] to-[#7c3aed]"
+          loading={loading}
+        />
       </div>
 
+      {/* Chart + progress */}
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <div className="card xl:col-span-2">
+        <div className="card p-5 sm:p-6 xl:col-span-2">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+                <BarChart3 size={16} className="text-primary" /> Weekly learning activity
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">Minutes of lectures captured or processed per day.</p>
+            </div>
+            <span className="chip chip-primary hidden sm:inline-flex">
+              {formatMinutes(stats?.weekly_activity.reduce((sum, day) => sum + day.minutes, 0) ?? 0)} this week
+            </span>
+          </div>
+          {loading || !stats ? (
+            <div className="flex h-44 items-end gap-4">
+              {Array.from({ length: 7 }).map((_, index) => (
+                <Skeleton key={index} className="h-full flex-1" />
+              ))}
+            </div>
+          ) : (
+            <ActivityChart days={stats.weekly_activity} />
+          )}
+        </div>
+
+        <div className="card p-5 sm:p-6">
+          <div className="mb-5">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+              <Waves size={16} className="text-primary" /> Study progress
+            </h3>
+            <p className="mt-0.5 text-xs text-muted">A quick look at how complete your study material is.</p>
+          </div>
+          {loading || !stats ? (
+            <div className="space-y-5">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index}>
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="mt-2 h-2 w-full" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {progress.map((item) => (
+                <div key={item.label}>
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-ink">{item.label}</span>
+                    <span className="font-semibold text-muted">{item.detail}</span>
+                  </div>
+                  <ProgressBar value={item.value} tone={item.tone} />
+                  <p className="mt-1 text-right text-[10px] font-semibold text-muted">{item.value}%</p>
+                </div>
+              ))}
+              <div className="grid grid-cols-3 gap-2 border-t border-soft pt-4 text-center">
+                {[
+                  { label: 'Bookmarks', value: stats.bookmark_count },
+                  { label: 'Words saved', value: stats.vocabulary_count },
+                  { label: 'Due today', value: stats.planner.due_today },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-xl bg-surface2 px-2 py-2.5">
+                    <p className="text-base font-extrabold text-ink">{item.value}</p>
+                    <p className="mt-0.5 text-[10px] font-medium text-muted">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Recent lectures + notes */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <div className="card overflow-hidden xl:col-span-2">
           <div className="flex items-center justify-between border-b border-soft px-5 py-4">
             <div>
               <h2 className="text-sm font-bold text-ink">Recent lectures</h2>
               <p className="text-xs text-muted">Transcripts and notes are saved automatically.</p>
             </div>
-            <Link
-              to="/history"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark"
-            >
-              View all <ArrowUpRight size={13} />
+            <Link to="/library" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark">
+              View library <ArrowUpRight size={13} />
             </Link>
           </div>
 
           {loading ? (
             <div className="space-y-3 p-5">
               {Array.from({ length: 3 }).map((_, index) => (
-                <div key={index} className="shimmer h-14 rounded-xl" />
+                <Skeleton key={index} className="h-16 rounded-xl" />
               ))}
             </div>
           ) : stats && stats.recent.length > 0 ? (
             <ul className="divide-y divide-soft/70">
               {stats.recent.map((lecture) => (
                 <li key={lecture.id}>
-                  <Link
-                    to={`/history?lecture=${lecture.id}`}
-                    className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-lavender/60"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lavender text-primary-dark">
-                      <Mic size={15} />
+                  <Link to={`/library?lecture=${lecture.id}`} className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-lavender/60">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
+                        lecture.kind === 'recorded'
+                          ? 'bg-gradient-to-br from-[#2563eb] to-[#7c3aed]'
+                          : 'bg-gradient-to-br from-[#7c3aed] to-[#c026d3]'
+                      }`}
+                    >
+                      {lecture.kind === 'recorded' ? <FileAudio size={16} /> : <Mic size={16} />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-semibold text-ink">{lecture.title}</p>
@@ -179,14 +463,17 @@ export default function Dashboard() {
                           {languageName(lecture.source_lang)} → {languageName(lecture.target_lang)}
                         </span>
                         <span className="text-soft">·</span>
-                        <span>{lecture.segment_count} segments</span>
+                        <span>{lecture.segment_count} sentences</span>
                       </p>
                     </div>
-                    {lecture.has_notes && (
-                      <span className="chip hidden bg-emerald-50 text-emerald-600 sm:inline-flex">
-                        <BookOpenCheck size={11} /> Notes
-                      </span>
-                    )}
+                    <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+                      {lecture.kind === 'recorded' && <span className="chip chip-neutral">Recorded</span>}
+                      {lecture.has_notes && (
+                        <span className="chip chip-ok">
+                          <BookOpenCheck size={11} /> Notes
+                        </span>
+                      )}
+                    </div>
                   </Link>
                 </li>
               ))}
@@ -195,7 +482,7 @@ export default function Dashboard() {
             <EmptyState
               icon={Mic}
               title="No lectures yet"
-              description="Open the Live Classroom, press Start, and speak or play your lecture audio — your first transcript will appear here."
+              description="Open the Live Classroom and press Start, or upload a recording — your first transcript will appear here."
               action={
                 <Link to="/live" className="btn-primary">
                   <Mic size={15} /> Start your first lecture
@@ -206,68 +493,127 @@ export default function Dashboard() {
         </div>
 
         <div className="space-y-6">
-          <div className="card overflow-hidden bg-gradient-to-br from-[#2b1750] via-[#221140] to-[#170c2b] p-5 text-white">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-lilac/60">
-              <Sparkles size={13} className="text-[#c4b5fd]" />
-              How EchoCare listens
+          <div className="card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-soft px-5 py-4">
+              <div>
+                <h2 className="text-sm font-bold text-ink">Recent notes</h2>
+                <p className="text-xs text-muted">Freshly generated AI notes.</p>
+              </div>
+              <Link to="/notes" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark">
+                All notes <ArrowUpRight size={13} />
+              </Link>
             </div>
-            <ol className="mt-4 space-y-4">
-              {[
-                ['Listen', 'Urdu speech is captured live from your microphone.'],
-                ['Translate', 'Each finished sentence is translated to English immediately.'],
-                ['Understand', 'Simple AI explanations appear as the lecture continues.'],
-              ].map(([title, text], index) => (
-                <li key={title} className="flex gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold text-[#d8c9ff]">
-                    {index + 1}
-                  </span>
-                  <div>
-                    <p className="text-[13px] font-semibold">{title}</p>
-                    <p className="mt-0.5 text-[12px] leading-5 text-lilac/65">{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <Link to="/live" className="btn mt-5 w-full bg-white/10 text-white hover:bg-white/15">
-              <Mic size={15} /> Open Live Classroom
-            </Link>
+            {loading ? (
+              <div className="space-y-3 p-5">
+                {Array.from({ length: 2 }).map((_, index) => (
+                  <Skeleton key={index} className="h-14 rounded-xl" />
+                ))}
+              </div>
+            ) : stats && stats.recent_notes.length > 0 ? (
+              <ul className="divide-y divide-soft/70">
+                {stats.recent_notes.map((note) => (
+                  <li key={note.id}>
+                    <Link to={`/notes?lecture=${note.id}`} className="block px-5 py-3.5 transition hover:bg-lavender/60">
+                      <div className="flex items-center gap-2">
+                        <BookOpenCheck size={14} className="shrink-0 text-primary" />
+                        <p className="truncate text-[13px] font-semibold text-ink">{note.title}</p>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-muted">{note.notes_preview}</p>
+                      <div className="mt-1.5 flex items-center gap-2 text-[10px] font-medium text-muted">
+                        {note.subject && <span className="chip chip-primary">{note.subject}</span>}
+                        <span>{formatDateOnly(note.created_at)}</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={BookOpenCheck}
+                title="No AI notes yet"
+                description="Notes are generated automatically when a lecture ends."
+                compact
+              />
+            )}
           </div>
 
           <div className="card p-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-ink">AI engine</h3>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+                <Sparkles size={15} className="text-primary" /> AI engine
+              </h3>
               {health?.gemini_configured ? (
-                <span className="chip bg-emerald-50 text-emerald-600">
+                <span className="chip chip-ok">
                   <CheckCircle2 size={11} /> Gemini connected
                 </span>
               ) : (
-                <span className="chip bg-amber-50 text-amber-600">Setup needed</span>
+                <span className="chip chip-warn">Setup needed</span>
               )}
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">
               {health?.gemini_configured
-                ? `Translations and explanations are powered by ${health?.gemini_model ?? 'Gemini'}. Notes are generated at the end of every lecture.`
-                : 'Add your Gemini API key to enable translations, explanations and AI notes.'}
+                ? `Translation, explanations, notes and study tools are powered by ${health?.gemini_model ?? 'Gemini'}.`
+                : 'Add your Gemini API key on the backend to enable translations, explanations and AI notes.'}
             </p>
             {!health?.gemini_configured && !loading && (
-              <Link
-                to="/settings"
-                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark"
-              >
-                View setup instructions <ArrowUpRight size={12} />
+              <Link to="/settings" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark">
+                View setup status <ArrowUpRight size={12} />
               </Link>
             )}
-            <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-xl bg-lavender px-2 py-2.5">
-                <p className="text-lg font-bold text-ink">{formattedWords}</p>
-                <p className="text-[10px] font-medium text-muted">words heard</p>
-              </div>
-              <div className="rounded-xl bg-lavender px-2 py-2.5">
-                <p className="text-lg font-bold text-ink">{stats?.notes_ready ?? 0}</p>
-                <p className="text-[10px] font-medium text-muted">note sets ready</p>
-              </div>
-            </div>
           </div>
+        </div>
+      </div>
+
+      {/* Quick actions + activity */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
+            <Layers size={15} className="text-primary" /> Quick actions
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {QUICK_ACTIONS.map((action) => (
+              <Link key={action.to} to={action.to} className="card card-hover group flex items-center gap-3.5 p-4">
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${action.accent} text-white shadow-lg`}>
+                  <action.icon size={18} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-bold text-ink">{action.label}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted">{action.text}</p>
+                </div>
+                <ArrowRight size={15} className="shrink-0 text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-primary" />
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="card p-5">
+          <h3 className="mb-4 text-sm font-bold text-ink">Recent activity</h3>
+          {loading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-10 rounded-xl" />
+              ))}
+            </div>
+          ) : activity.length > 0 ? (
+            <ol className="relative space-y-4 border-l border-soft pl-4">
+              {activity.map((item) => (
+                <li key={item.id} className="relative">
+                  <span className="absolute -left-[23px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-app bg-primary" />
+                  <Link to={item.to} className="group block">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-ink group-hover:text-primary">
+                      <item.icon size={12} /> {item.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted">{item.detail}</p>
+                    <p className="mt-0.5 text-[10px] text-muted/70">{formatShortDate(item.date)}</p>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="rounded-xl bg-surface2 px-4 py-6 text-center text-xs leading-5 text-muted">
+              Your recent lectures and notes will show up here.
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -1,23 +1,44 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
 import { useAuth } from './context/AuthContext'
 import About from './pages/About'
+import Assistant from './pages/Assistant'
 import Dashboard from './pages/Dashboard'
-import History from './pages/History'
 import Languages from './pages/Languages'
+import Library from './pages/Library'
 import LiveClassroom from './pages/LiveClassroom'
 import Login from './pages/Login'
 import Notes from './pages/Notes'
+import Planner from './pages/Planner'
+import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
+import Tools from './pages/Tools'
 
 function Splash() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-lavender">
-      <Logo size={52} />
-      <p className="text-sm font-medium text-muted">Loading EchoCare AI…</p>
+    <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 overflow-hidden bg-app">
+      <div className="aurora" aria-hidden="true">
+        <span />
+      </div>
+      <div className="relative flex flex-col items-center gap-4">
+        <div className="animate-pop-in">
+          <Logo size={56} />
+        </div>
+        <div className="flex items-center gap-1.5 text-primary">
+          {[10, 18, 26, 14, 22, 12].map((height, index) => (
+            <span key={index} className="soundbar" style={{ height, animationDelay: `${index * 0.09}s` }} />
+          ))}
+        </div>
+        <p className="text-sm font-medium text-muted">Loading EchoCare AI…</p>
+      </div>
     </div>
   )
+}
+
+function LegacyHistoryRedirect() {
+  const location = useLocation()
+  return <Navigate to={{ pathname: '/library', search: location.search }} replace />
 }
 
 function Protected() {
@@ -48,8 +69,13 @@ export default function App() {
       <Route element={<Protected />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/live" element={<LiveClassroom />} />
+        <Route path="/library" element={<Library />} />
+        <Route path="/history" element={<LegacyHistoryRedirect />} />
         <Route path="/notes" element={<Notes />} />
-        <Route path="/history" element={<History />} />
+        <Route path="/assistant" element={<Assistant />} />
+        <Route path="/tools" element={<Tools />} />
+        <Route path="/planner" element={<Planner />} />
+        <Route path="/search" element={<SearchPage />} />
         <Route path="/languages" element={<Languages />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/about" element={<About />} />

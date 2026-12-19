@@ -1,8 +1,13 @@
 import {
   BookOpenCheck,
+  Bookmark,
+  BrainCircuit,
   CircuitBoard,
   Database,
+  FileAudio,
   Languages as LanguagesIcon,
+  ListChecks,
+  MessageSquareText,
   Mic,
   NotebookPen,
   ShieldCheck,
@@ -21,7 +26,7 @@ const STEPS = [
   {
     icon: LanguagesIcon,
     title: 'Translate',
-    text: 'The moment a sentence is finished, Gemini translates it into your chosen language — the English text appears right under the Urdu.',
+    text: 'The moment a sentence is finished, Gemini translates it into your chosen language — the English text appears right beside the Urdu.',
   },
   {
     icon: NotebookPen,
@@ -33,8 +38,13 @@ const STEPS = [
 const FEATURES = [
   {
     icon: Waves,
-    title: 'True real-time streaming',
-    text: 'Speech is processed while the lecturer is still talking — partial words appear immediately, finalized sentences get translated.',
+    title: 'True real-time classroom',
+    text: 'Speech is processed while the lecturer is still talking — partial words appear immediately, finalized sentences get translated. Pause and resume any time.',
+  },
+  {
+    icon: FileAudio,
+    title: 'Recorded lecture uploads',
+    text: 'Upload an MP3, WAV, M4A and more. EchoCare transcribes, translates and builds notes, and you can replay or download the audio any time.',
   },
   {
     icon: Sparkles,
@@ -42,19 +52,29 @@ const FEATURES = [
     text: 'Not just a translation: each segment gets a beginner-friendly explanation so concepts actually click.',
   },
   {
-    icon: BookOpenCheck,
-    title: 'Automatic lecture notes',
-    text: 'Summaries, key points and definitions are generated from every lecture and saved to your library.',
+    icon: NotebookPen,
+    title: 'AI Notes Helper',
+    text: 'Generate short, detailed, bullet, definition, key-concept or exam-question notes from any transcript — then edit and export them as PDF.',
   },
   {
-    icon: LanguagesIcon,
-    title: 'Many languages, one classroom',
-    text: 'Urdu, Hindi, Arabic, Bengali and more can be spoken; translate into any language you learn best in.',
+    icon: MessageSquareText,
+    title: 'Echo AI Assistant',
+    text: 'Ask any educational question, translate Urdu ↔ English, or ask questions grounded in one of your saved lectures with clear source separation.',
+  },
+  {
+    icon: ListChecks,
+    title: 'Study tools that work',
+    text: 'MCQ quizzes, flip flashcards, lecture summariser, vocabulary builder and a revision assistant — all generated from your real transcripts.',
+  },
+  {
+    icon: BrainCircuit,
+    title: 'Study planner & smart search',
+    text: 'Organize subjects and tasks with deadlines, search titles, transcripts and notes, and bookmark important lecture moments.',
   },
   {
     icon: Database,
-    title: 'Your private lecture library',
-    text: 'All transcripts and notes are stored locally in your own EchoCare database — searchable and downloadable.',
+    title: 'Your private library',
+    text: 'Every account has its own lectures, audio, transcripts, notes, conversations and planner stored in the EchoCare database.',
   },
   {
     icon: ShieldCheck,
@@ -71,14 +91,18 @@ export default function About() {
         subtitle="Why EchoCare AI exists, and how it helps students keep up with every lecture."
       />
 
-      <section className="card relative overflow-hidden bg-gradient-to-br from-[#2c1754] via-[#1d1036] to-[#140a26] px-6 py-10 text-white sm:px-10">
+      <section className="card relative overflow-hidden border-white/10 bg-gradient-to-br from-[#2c1754] via-[#1d1036] to-[#140a26] px-6 py-10 text-white sm:px-10">
         <div
           className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-40 blur-3xl"
           style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }}
         />
+        <div
+          className="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full opacity-25 blur-3xl"
+          style={{ background: 'radial-gradient(circle, #c026d3 0%, transparent 70%)' }}
+        />
         <div className="relative max-w-3xl">
           <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-lilac/80">
-            <Mic size={12} /> EchoCare AI
+            <Mic size={12} /> EchoCare AI · Version 2.0
           </p>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Understand Every Lecture.
@@ -105,9 +129,9 @@ export default function About() {
         <p className="mt-1 text-sm text-muted">Three steps, running continuously during a live lecture.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
-            <div key={step.title} className="card p-5">
+            <div key={step.title} className="card card-hover p-5">
               <div className="flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[#a855f7] text-white shadow-md">
                   <step.icon size={18} />
                 </div>
                 <span className="text-2xl font-extrabold text-soft">0{index + 1}</span>
@@ -120,10 +144,18 @@ export default function About() {
       </section>
 
       <section className="mt-6">
-        <h2 className="text-lg font-bold text-ink">What EchoCare does for you</h2>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-ink">What EchoCare 2.0 does for you</h2>
+            <p className="mt-1 text-sm text-muted">Everything is powered by your real transcripts and Gemini — no simulated responses.</p>
+          </div>
+          <Link to="/" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark">
+            <Bookmark size={13} /> Open the dashboard
+          </Link>
+        </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {FEATURES.map((feature) => (
-            <div key={feature.title} className="card p-5">
+            <div key={feature.title} className="card card-hover p-5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lavender text-primary">
                 <feature.icon size={16} />
               </div>
@@ -160,8 +192,9 @@ export default function About() {
           ))}
         </div>
         <p className="mt-4 text-xs leading-6 text-muted">
-          EchoCare AI runs locally on your computer: the backend and database stay on your machine, API calls go
-          directly to Google Gemini with your own key, and no lecture audio is stored — only the recognized text.
+          EchoCare AI runs on your own backend and database: live classroom transcripts are text-only, while uploaded
+          recordings are stored privately in your account and served only to you. API keys stay on the server in{' '}
+          <code className="rounded bg-surface2 px-1 py-0.5">backend/.env</code> and are never exposed to the browser.
         </p>
       </section>
     </div>

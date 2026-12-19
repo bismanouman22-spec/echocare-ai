@@ -18,3 +18,6 @@ backend/echocare.db-shm
 *.log
 .DS_Store
 Thumbs.db
+
+# Private uploaded lecture audio (per-user, never commit)
+backend/uploads/

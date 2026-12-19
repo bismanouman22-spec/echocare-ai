@@ -53,6 +53,26 @@ export function initials(name: string): string {
     .join('')
 }
 
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 KB'
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function formatDateOnly(iso: string | null): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+export function formatMinutes(totalMinutes: number): string {
+  if (totalMinutes < 60) return `${totalMinutes}m`
+  const hours = Math.floor(totalMinutes / 60)
+  const rest = totalMinutes % 60
+  return rest ? `${hours}h ${rest}m` : `${hours}h`
+}
+
 export function normalizeForDedupe(text: string): string {
   return text
     .toLowerCase()

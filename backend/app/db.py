@@ -35,9 +35,92 @@ CREATE TABLE IF NOT EXISTS segments (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lecture_id INTEGER REFERENCES lectures(id) ON DELETE SET NULL,
+    title TEXT NOT NULL DEFAULT 'New conversation',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS flashcards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lecture_id INTEGER NOT NULL REFERENCES lectures(id) ON DELETE CASCADE,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    learned INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vocabulary (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    word TEXT NOT NULL,
+    meaning TEXT NOT NULL DEFAULT '',
+    translation TEXT NOT NULL DEFAULT '',
+    example TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS planner_subjects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT 'violet',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS planner_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    subject_id INTEGER REFERENCES planner_subjects(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    due_date TEXT NOT NULL DEFAULT '',
+    completed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    completed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS bookmarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lecture_id INTEGER NOT NULL REFERENCES lectures(id) ON DELETE CASCADE,
+    segment_id INTEGER REFERENCES segments(id) ON DELETE SET NULL,
+    label TEXT NOT NULL DEFAULT '',
+    excerpt TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_segments_lecture ON segments(lecture_id, seq);
 CREATE INDEX IF NOT EXISTS idx_lectures_user ON lectures(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_flashcards_lecture ON flashcards(lecture_id);
+CREATE INDEX IF NOT EXISTS idx_planner_tasks_user ON planner_tasks(user_id, completed, due_date);
+CREATE INDEX IF NOT EXISTS idx_bookmarks_lecture ON bookmarks(lecture_id);
 """
+
+# Columns added to `lectures` after the original release; applied idempotently.
+LECTURE_COLUMNS = {
+    "kind": "TEXT NOT NULL DEFAULT 'live'",
+    "subject": "TEXT NOT NULL DEFAULT ''",
+    "description": "TEXT NOT NULL DEFAULT ''",
+    "audio_path": "TEXT NOT NULL DEFAULT ''",
+    "audio_mime": "TEXT NOT NULL DEFAULT ''",
+    "audio_size": "INTEGER NOT NULL DEFAULT 0",
+    "processing_error": "TEXT NOT NULL DEFAULT ''",
+    "duration_seconds": "INTEGER NOT NULL DEFAULT 0",
+    "progress": "INTEGER NOT NULL DEFAULT 0",
+}
 
 
 def get_conn() -> sqlite3.Connection:
@@ -49,10 +132,18 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(lectures)")}
+    for name, ddl in LECTURE_COLUMNS.items():
+        if name not in existing:
+            conn.execute(f"ALTER TABLE lectures ADD COLUMN {name} {ddl}")
+
+
 def init_db() -> None:
     conn = get_conn()
     try:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         conn.commit()
     finally:
         conn.close()

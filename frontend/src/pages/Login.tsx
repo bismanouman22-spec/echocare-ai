@@ -1,29 +1,42 @@
-import { ArrowRight, BookOpenCheck, Languages as LanguagesIcon, Loader2, Mic, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpenCheck,
+  GraduationCap,
+  Languages as LanguagesIcon,
+  Loader2,
+  Lock,
+  Mail,
+  Mic,
+  Sparkles,
+  Upload,
+  UserRound,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Logo'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../context/AuthContext'
 
 const FEATURES = [
   {
     icon: Mic,
-    title: 'Live Urdu recognition',
-    text: 'Your lecture is transcribed while the teacher is speaking — no uploads, no waiting.',
+    title: 'Live Urdu classroom',
+    text: 'Transcribed while the teacher speaks, translated the moment each sentence ends.',
   },
   {
-    icon: LanguagesIcon,
-    title: 'Instant translation',
-    text: 'Every finished sentence is translated to English the moment it is spoken.',
+    icon: Upload,
+    title: 'Recorded lectures',
+    text: 'Upload MP3 or WAV files — EchoCare transcribes, translates and writes notes.',
   },
   {
     icon: Sparkles,
-    title: 'Simple AI explanations',
-    text: 'Hard concepts are explained in plain words, and study notes are generated for you.',
+    title: 'Echo AI assistant',
+    text: 'Ask anything, or ask questions directly from your own saved lectures.',
   },
   {
-    icon: BookOpenCheck,
-    title: 'Your lecture library',
-    text: 'Every session is saved with transcripts, translations and notes — ready to revisit.',
+    icon: GraduationCap,
+    title: 'Study toolkit',
+    text: 'MCQs, flashcards, summaries, vocabulary and a planner — all powered by AI.',
   },
 ]
 
@@ -65,100 +78,112 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-screen bg-lavender lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#2c1754] via-[#1c1033] to-[#120a23] p-12 text-white lg:flex">
-        <div
-          className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full opacity-40 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }}
-        />
-        <div
-          className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full opacity-30 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #d8b4fe 0%, transparent 70%)' }}
-        />
+    <div className="relative min-h-screen bg-app lg:grid lg:grid-cols-[1.08fr_1fr]">
+      <div className="aurora" aria-hidden="true">
+        <span />
+      </div>
+
+      {/* Brand showcase */}
+      <section className="relative hidden overflow-hidden bg-gradient-to-br from-[#2b1560] via-[#180c33] to-[#0c0619] p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
+        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, #e879f9 0%, transparent 70%)', animationDelay: '-5s' }} />
+        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-30" style={{ background: 'radial-gradient(circle, #60a5fa 0%, transparent 70%)', animationDelay: '-8s' }} />
 
         <div className="relative flex items-center gap-3">
-          <Logo size={42} />
+          <Logo size={44} />
           <div>
-            <p className="text-lg font-bold leading-tight">EchoCare AI</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-lilac/60">
-              Understand Every Lecture
-            </p>
+            <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#c4b5fd]/65">Understand Every Lecture</p>
           </div>
+          <span className="ml-auto rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#e9d5ff]">
+            Version 2.0
+          </span>
         </div>
 
-        <div className="relative max-w-lg">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-lilac/80">
+        <div className="relative max-w-xl">
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-[#e9d5ff] backdrop-blur">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
-            Live classroom translation
+            Purple Dream 2.0 · AI learning platform
           </p>
-          <h1 className="text-4xl font-extrabold leading-[1.15] tracking-tight">
+          <h1 className="text-[42px] font-extrabold leading-[1.1] tracking-tight">
             Understand every lecture,
             <br />
-            in the language you learn best.
+            in the language <span className="text-gradient">you learn best.</span>
           </h1>
-          <p className="mt-4 text-[15px] leading-7 text-lilac/75">
-            Your teacher speaks Urdu — EchoCare listens in real time, shows the Urdu transcript,
-            translates each sentence into English, and adds a simple AI explanation so nothing
-            slips away.
+          <p className="mt-5 max-w-lg text-[15px] leading-7 text-[#d6c9f5]/80">
+            Your teacher speaks Urdu — EchoCare listens in real time, translates each sentence into English,
+            explains it simply, and turns every lecture into notes, quizzes and flashcards.
           </p>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div className="mt-9 grid gap-3.5 sm:grid-cols-2">
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 backdrop-blur-sm"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-[#a78bfa]/40 hover:bg-white/[0.09]"
               >
-                <feature.icon size={18} className="text-[#c4b5fd]" />
-                <p className="mt-2.5 text-sm font-semibold">{feature.title}</p>
-                <p className="mt-1 text-[12px] leading-5 text-lilac/65">{feature.text}</p>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9] text-white shadow-[0_6px_16px_-6px_rgba(139,92,246,0.9)]">
+                  <feature.icon size={17} />
+                </div>
+                <p className="mt-3 text-sm font-bold">{feature.title}</p>
+                <p className="mt-1 text-[12px] leading-5 text-[#cbbcf0]/70">{feature.text}</p>
               </div>
             ))}
           </div>
         </div>
 
         <div className="relative flex items-end gap-1.5">
-          {[14, 26, 38, 18, 30, 42, 22, 34, 16, 28, 40, 20, 32, 14, 24].map((height, index) => (
-            <span
-              key={index}
-              className="w-1 rounded-full bg-[#a78bfa]/50"
-              style={{ height }}
-            />
-          ))}
-          <span className="ml-3 text-[11px] text-lilac/50">Purple Dream · Built for students</span>
+          <div className="flex items-end gap-1.5">
+            {[14, 26, 38, 18, 30, 42, 22, 34, 16, 28, 40, 20, 32, 14, 24, 36, 18, 28].map((height, index) => (
+              <span
+                key={index}
+                className="w-1 rounded-full bg-gradient-to-t from-[#7c3aed] to-[#e879f9] opacity-70"
+                style={{ height, animation: `soundbar ${1 + (index % 5) * 0.18}s ease-in-out ${index * 0.08}s infinite` }}
+              />
+            ))}
+          </div>
+          <span className="ml-3 text-[11px] text-[#cbbcf0]/50">Built for students who learn in a second language</span>
         </div>
-      </div>
+      </section>
 
-      <div className="flex items-center justify-center px-5 py-10 sm:px-10">
+      {/* Auth panel */}
+      <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
+        <div className="absolute right-5 top-5 z-20 sm:right-8 sm:top-6">
+          <ThemeToggle />
+        </div>
+
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={38} />
+            <Logo size={40} />
             <div>
-              <p className="text-base font-bold leading-tight">EchoCare AI</p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-                Understand Every Lecture
-              </p>
+              <p className="text-base font-extrabold leading-tight tracking-tight">EchoCare AI</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Understand Every Lecture</p>
             </div>
           </div>
 
-          <h2 className="text-2xl font-bold tracking-tight text-ink">
-            {mode === 'login' ? 'Welcome back' : 'Create your account'}
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            {mode === 'login'
-              ? 'Sign in to continue understanding your lectures.'
-              : 'Start turning every lecture into notes you understand.'}
-          </p>
+          <div className="mb-7">
+            <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
+              <Sparkles size={12} /> {mode === 'login' ? 'Welcome back' : 'Join EchoCare AI'}
+            </p>
+            <h2 className="text-[26px] font-extrabold tracking-tight text-ink sm:text-3xl">
+              {mode === 'login' ? 'Sign in to your workspace' : 'Create your free account'}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              {mode === 'login'
+                ? 'Your lectures, notes, chats and planner are waiting for you.'
+                : 'Start turning every lecture into notes you actually understand.'}
+            </p>
+          </div>
 
-          <div className="card mt-6 p-6">
-            <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-lavender p-1">
+          <div className="card p-6 sm:p-7">
+            <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-surface2 p-1">
               <button
                 type="button"
                 onClick={() => {
                   setMode('login')
                   setError('')
                 }}
-                className={`rounded-lg py-2 text-sm font-semibold transition ${
-                  mode === 'login' ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
+                className={`cursor-pointer rounded-lg py-2 text-sm font-semibold transition ${
+                  mode === 'login' ? 'bg-surface-solid text-ink shadow-sm' : 'text-muted hover:text-ink'
                 }`}
               >
                 Sign in
@@ -169,8 +194,8 @@ export default function Login() {
                   setMode('register')
                   setError('')
                 }}
-                className={`rounded-lg py-2 text-sm font-semibold transition ${
-                  mode === 'register' ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
+                className={`cursor-pointer rounded-lg py-2 text-sm font-semibold transition ${
+                  mode === 'register' ? 'bg-surface-solid text-ink shadow-sm' : 'text-muted hover:text-ink'
                 }`}
               >
                 Create account
@@ -179,71 +204,92 @@ export default function Login() {
 
             <form onSubmit={submit} className="space-y-4">
               {mode === 'register' && (
-                <div>
+                <div className="animate-fade-up">
                   <label className="label" htmlFor="name">
                     Full name
                   </label>
-                  <input
-                    id="name"
-                    className="input"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    placeholder="e.g. Ayesha Khan"
-                    autoComplete="name"
-                  />
+                  <div className="relative">
+                    <UserRound size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/70" />
+                    <input
+                      id="name"
+                      className="input pl-10"
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder="e.g. Ayesha Khan"
+                      autoComplete="name"
+                    />
+                  </div>
                 </div>
               )}
               <div>
                 <label className="label" htmlFor="email">
                   Email
                 </label>
-                <input
-                  id="email"
-                  type="email"
-                  className="input"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
+                <div className="relative">
+                  <Mail size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/70" />
+                  <input
+                    id="email"
+                    type="email"
+                    className="input pl-10"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                  />
+                </div>
               </div>
               <div>
                 <label className="label" htmlFor="password">
                   Password
                 </label>
-                <input
-                  id="password"
-                  type="password"
-                  className="input"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder={mode === 'register' ? 'At least 6 characters' : 'Your password'}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                />
+                <div className="relative">
+                  <Lock size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/70" />
+                  <input
+                    id="password"
+                    type="password"
+                    className="input pl-10"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={mode === 'register' ? 'At least 6 characters' : 'Your password'}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  />
+                </div>
               </div>
 
               {error && (
-                <p className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
-                  {error}
-                </p>
+                <p className="rounded-xl border border-bad-border bg-bad-soft px-3.5 py-2.5 text-xs font-medium text-bad">{error}</p>
               )}
 
-              <button type="submit" className="btn-primary w-full" disabled={busy}>
-                {busy ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <ArrowRight size={16} />
-                )}
+              <button type="submit" className="btn-primary w-full py-3" disabled={busy}>
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />}
                 {mode === 'login' ? 'Sign in to EchoCare' : 'Create my account'}
               </button>
             </form>
+
+            <div className="mt-5 flex items-center gap-3">
+              <span className="h-px flex-1 bg-soft" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">What you get</span>
+              <span className="h-px flex-1 bg-soft" />
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              {[
+                { icon: LanguagesIcon, label: 'Live translation' },
+                { icon: BookOpenCheck, label: 'AI notes' },
+                { icon: GraduationCap, label: 'Study tools' },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border border-soft bg-surface2/60 px-2 py-2.5">
+                  <item.icon size={15} className="mx-auto text-primary" />
+                  <p className="mt-1.5 text-[10.5px] font-semibold text-muted">{item.label}</p>
+                </div>
+              ))}
+            </div>
           </div>
 
           <p className="mt-5 text-center text-xs text-muted">
             {mode === 'login' ? 'New to EchoCare AI? ' : 'Already have an account? '}
             <button
               type="button"
-              className="font-semibold text-primary hover:text-primary-dark"
+              className="cursor-pointer font-semibold text-primary transition hover:text-primary-dark"
               onClick={() => {
                 setMode(mode === 'login' ? 'register' : 'login')
                 setError('')
@@ -253,7 +299,7 @@ export default function Login() {
             </button>
           </p>
         </div>
-      </div>
+      </section>
     </div>
   )
 }
