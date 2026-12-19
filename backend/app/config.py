@@ -28,7 +28,7 @@ _DEFAULT_ORIGINS = [
 
 # Extra allowed origins for production, comma-separated in FRONTEND_ORIGINS
 # e.g. FRONTEND_ORIGINS=https://echocare.vercel.app
-UPLOAD_DIR = BASE_DIR / "uploads"
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 FRONTEND_ORIGINS = _DEFAULT_ORIGINS + [
