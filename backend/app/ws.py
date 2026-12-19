@@ -1,0 +1,228 @@
+import json
+import logging
+import re
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from . import gemini
+from .auth import user_from_token
+from .config import GEMINI_API_KEY
+from .db import get_conn
+
+router = APIRouter()
+logger = logging.getLogger("echocare.ws")
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip().lower()).strip(" .,!?،۔؟")
+
+
+async def send(ws: WebSocket, payload: dict) -> None:
+    try:
+        await ws.send_text(json.dumps(payload, ensure_ascii=False))
+    except Exception:
+        pass
+
+
+@router.websocket("/ws/live")
+async def live_classroom(ws: WebSocket):
+    user = user_from_token(ws.query_params.get("token", ""))
+    if not user:
+        await ws.close(code=4401, reason="Unauthorized")
+        return
+
+    await ws.accept()
+    await send(ws, {"type": "ready", "gemini_configured": bool(GEMINI_API_KEY)})
+
+    lecture_id: int | None = None
+    source_lang = "ur-PK"
+    target_lang = "en"
+    seq_counter = 0
+    last_normalized = ""
+    recent_context: list[str] = []
+    stop_requested = False
+
+    try:
+        while True:
+            raw = await ws.receive_text()
+            try:
+                message = json.loads(raw)
+            except json.JSONDecodeError:
+                await send(ws, {"type": "error", "message": "Invalid message format"})
+                continue
+
+            kind = message.get("type")
+
+            if kind == "ping":
+                await send(ws, {"type": "pong"})
+                continue
+
+            if kind == "start":
+                if lecture_id is not None:
+                    await send(ws, {"type": "error", "message": "This session is already started"})
+                    continue
+                source_lang = str(message.get("source_lang") or "ur-PK")
+                target_lang = str(message.get("target_lang") or "en")
+                title = str(message.get("title") or "").strip()
+                if not title:
+                    stamp = datetime.now().strftime("%d %b %Y, %I:%M %p")
+                    title = f"Live lecture — {stamp}"
+                conn = get_conn()
+                try:
+                    cursor = conn.execute(
+                        """INSERT INTO lectures (user_id, title, source_lang, target_lang, status, created_at)
+                           VALUES (?, ?, ?, ?, 'active', ?)""",
+                        (user["id"], title, source_lang, target_lang, now_iso()),
+                    )
+                    conn.commit()
+                    lecture_id = cursor.lastrowid
+                finally:
+                    conn.close()
+                await send(ws, {"type": "started", "lecture_id": lecture_id, "title": title})
+                continue
+
+            if kind == "segment":
+                if lecture_id is None:
+                    await send(ws, {"type": "error", "message": "Send a start message first"})
+                    continue
+                text = str(message.get("text") or "").strip()
+                if not text:
+                    continue
+                normalized = normalize(text)
+                if not normalized or normalized == last_normalized:
+                    continue
+                last_normalized = normalized
+                client_id = str(message.get("id") or f"seg-{seq_counter + 1}")
+                seq_counter += 1
+                seq = seq_counter
+
+                try:
+                    result = await gemini.translate_and_explain(
+                        text, source_lang, target_lang, recent_context
+                    )
+                    translation = result["translation"]
+                    explanation = result["explanation"]
+                    context_line = f"[{source_lang}] {text}\n[{target_lang}] {translation}"
+                    recent_context.append(context_line)
+                    recent_context = recent_context[-6:]
+                except gemini.GeminiError as error:
+                    conn = get_conn()
+                    try:
+                        conn.execute(
+                            """INSERT INTO segments (lecture_id, seq, original, translation, explanation, created_at)
+                               VALUES (?, ?, ?, '', '', ?)""",
+                            (lecture_id, seq, text, now_iso()),
+                        )
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    await send(
+                        ws,
+                        {
+                            "type": "segment_error",
+                            "id": client_id,
+                            "seq": seq,
+                            "original": text,
+                            "message": str(error),
+                        },
+                    )
+                    continue
+
+                conn = get_conn()
+                try:
+                    conn.execute(
+                        """INSERT INTO segments (lecture_id, seq, original, translation, explanation, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (lecture_id, seq, text, translation, explanation, now_iso()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+
+                await send(
+                    ws,
+                    {
+                        "type": "segment_result",
+                        "id": client_id,
+                        "seq": seq,
+                        "original": text,
+                        "translation": translation,
+                        "explanation": explanation,
+                    },
+                )
+                continue
+
+            if kind == "stop":
+                if lecture_id is None:
+                    await send(ws, {"type": "error", "message": "No active lecture to stop"})
+                    continue
+                stop_requested = True
+                conn = get_conn()
+                try:
+                    conn.execute(
+                        "UPDATE lectures SET status = 'ended', ended_at = ? WHERE id = ?",
+                        (now_iso(), lecture_id),
+                    )
+                    conn.commit()
+                    segment_rows = conn.execute(
+                        "SELECT original, translation FROM segments WHERE lecture_id = ? ORDER BY seq ASC",
+                        (lecture_id,),
+                    ).fetchall()
+                finally:
+                    conn.close()
+
+                summary_payload = {
+                    "type": "summary",
+                    "lecture_id": lecture_id,
+                    "summary": "",
+                    "notes": "",
+                }
+                if segment_rows:
+                    try:
+                        notes_result = await gemini.generate_notes(
+                            [(row["original"], row["translation"]) for row in segment_rows],
+                            source_lang,
+                            target_lang,
+                        )
+                        summary_payload["summary"] = notes_result["summary"]
+                        summary_payload["notes"] = notes_result["notes"]
+                        conn = get_conn()
+                        try:
+                            conn.execute(
+                                "UPDATE lectures SET summary = ?, notes = ? WHERE id = ?",
+                                (notes_result["summary"], notes_result["notes"], lecture_id),
+                            )
+                            conn.commit()
+                        finally:
+                            conn.close()
+                    except gemini.GeminiError as error:
+                        summary_payload["warning"] = str(error)
+
+                summary_payload["segment_count"] = len(segment_rows)
+                await send(ws, summary_payload)
+                await send(ws, {"type": "done", "lecture_id": lecture_id})
+                continue
+
+            await send(ws, {"type": "error", "message": f"Unknown message type: {kind}"})
+
+    except WebSocketDisconnect:
+        pass
+    except Exception as error:  # keep the server alive on unexpected errors
+        logger.exception("Live session failed: %s", error)
+        await send(ws, {"type": "error", "message": f"Server error: {error}"})
+    finally:
+        if lecture_id is not None and not stop_requested:
+            conn = get_conn()
+            try:
+                conn.execute(
+                    "UPDATE lectures SET status = 'ended', ended_at = ? WHERE id = ? AND status = 'active'",
+                    (now_iso(), lecture_id),
+                )
+                conn.commit()
+            finally:
+                conn.close()

@@ -1,0 +1,30 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import FRONTEND_ORIGINS
+from .db import init_db
+from .routes import router as api_router
+from .ws import router as ws_router
+
+app = FastAPI(title="EchoCare AI API", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(api_router)
+app.include_router(ws_router)
+
+
+@app.on_event("startup")
+def startup() -> None:
+    init_db()
+
+
+@app.get("/")
+async def root():
+    return {"name": "EchoCare AI API", "tagline": "Understand Every Lecture"}
