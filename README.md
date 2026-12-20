@@ -164,6 +164,7 @@ New tables: `conversations`, `messages`, `flashcards`, `vocabulary`, `planner_su
 | `GEMINI_API_KEY` | Required for translation, explanations, notes and all AI features |
 | `GEMINI_MODEL` | Defaults to `gemini-3.5-flash-lite` (falls back to other flash-lite models) |
 | `DATABASE_URL` | Defaults to `sqlite:///./echocare.db` |
+| `UPLOAD_DIR` | Directory for uploaded audio (defaults to `backend/uploads`) |
 | `SECRET_KEY` | JWT signing secret (a random one is generated and stored in `.secret_key` if empty) |
 | `FRONTEND_ORIGINS` | Optional comma-separated extra allowed origins for production |
 
@@ -187,15 +188,22 @@ Optional frontend build variables: `VITE_API_URL`, `VITE_WS_URL` (for split fron
 9. **Search**: search `water cycle`, confirm highlighted results, filter by subject, delete bookmark.
 10. **Settings**: change name, preferences, notifications, password; sign out and log back in.
 
-## Deployment (Vercel frontend + Render backend)
+## Deployment (Vercel frontend + Railway backend)
 
-- **Backend (Render)**: `render.yaml` describes the web service (`uvicorn`, free plan).
-  Set `GEMINI_API_KEY` in the Render dashboard (it is never committed). Render serves
-  `/api/*` and `/ws/live` over HTTPS/WSS. Note: Render's free filesystem is ephemeral, so SQLite
-  data (and uploaded audio) resets on restart/redeploy unless a persistent disk is attached.
-- **Frontend (Vercel)**: deploy the `frontend` directory; `vercel.json` handles SPA routing.
-  Set `VITE_API_URL` = `https://<your-render-service>.onrender.com` and
-  `VITE_WS_URL` = `wss://<your-render-service>.onrender.com`.
+Live app: **https://echocare-web.vercel.app** · API: **https://echocare-api-production.up.railway.app**
+
+- **Backend (Railway)**: `backend/Dockerfile` builds the FastAPI image and listens on `$PORT`.
+  The service `echocare-api` is deployed from the `backend` directory with a persistent volume
+  mounted at `/app/data`, so the SQLite database (`/app/data/echocare.db`) and uploaded audio
+  (`/app/data/uploads`) survive restarts. Required variables: `GEMINI_API_KEY`, `SECRET_KEY`,
+  `GEMINI_MODEL`, `DATABASE_URL=sqlite:////app/data/echocare.db`, `UPLOAD_DIR=/app/data/uploads`,
+  `FRONTEND_ORIGINS=https://echocare-web.vercel.app`. Railway serves `/api/*` and `/ws/live`
+  over HTTPS/WSS and sets `PORT` automatically. On the free plan the service sleeps after a few
+  minutes without traffic and wakes on the next request (first load may take a few seconds).
+- **Frontend (Vercel)**: `frontend/vercel.json` handles SPA routing. Build variables:
+  `VITE_API_URL=https://echocare-api-production.up.railway.app` and
+  `VITE_WS_URL=wss://echocare-api-production.up.railway.app` (they are inlined at build time,
+  so rebuild/redeploy after changing them).
 - **CORS**: `*.vercel.app` origins are allowed automatically; add custom domains via `FRONTEND_ORIGINS`.
 
 ## Troubleshooting
