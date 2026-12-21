@@ -118,7 +118,7 @@ export default function Tools() {
       <div className="card mb-5 p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-lg">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-lg">
               <GraduationCap size={18} />
             </div>
             <div>
@@ -338,7 +338,7 @@ function McqTool({
       ) : (
         <>
           <div className="card flex flex-wrap items-center gap-4 p-4 sm:p-5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-lg">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-lg">
               <ListChecks size={19} />
             </div>
             <div className="min-w-0 flex-1">
@@ -648,9 +648,9 @@ function FlashcardTool({
                     </div>
                     <p className="text-center text-[11px] font-medium text-muted">Click the card to reveal the answer</p>
                   </div>
-                  <div className="flip-face flip-back border border-[#a78bfa]/30 bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] p-6 text-white shadow-[0_24px_60px_-28px_rgba(91,33,182,0.9)] sm:p-8">
+                  <div className="flip-face flip-back hero-panel shadow-brand-lg border border-white/15 p-6 text-white sm:p-8">
                     <div className="flex items-center justify-between">
-                      <span className="chip border border-white/15 bg-white/10 text-[#e9d5ff]">
+                      <span className="hero-accent chip border border-white/15 bg-white/10">
                         <Lightbulb size={11} /> Answer
                       </span>
                       {card.learned ? (
@@ -662,7 +662,7 @@ function FlashcardTool({
                     <div className="flex flex-1 items-center justify-center overflow-y-auto py-4 text-center">
                       <p className="whitespace-pre-wrap text-base font-medium leading-8 text-[#f1eaff] sm:text-lg">{card.answer}</p>
                     </div>
-                    <p className="text-center text-[11px] font-medium text-[#c4b5fd]/70">Click to flip back</p>
+                    <p className="hero-accent text-center text-[11px] font-medium opacity-70">Click to flip back</p>
                   </div>
                 </div>
               </div>

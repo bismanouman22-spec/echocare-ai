@@ -4,14 +4,121 @@ import { api } from '../lib/api'
 import type { User } from '../lib/types'
 import { useAuth } from './AuthContext'
 
-export type Theme = 'dark' | 'light'
+export type ThemeMode = 'dark' | 'light'
+
+export interface ThemeOption {
+  id: string
+  label: string
+  mode: ThemeMode
+  hint: string
+  /** [app background, surface, primary] used for compact previews */
+  swatch: [string, string, string]
+  /** Brand gradient pair used for previews */
+  accent: [string, string]
+  themeColor: string
+}
+
+export const THEMES: ThemeOption[] = [
+  {
+    id: 'dark',
+    label: 'Midnight Violet',
+    mode: 'dark',
+    hint: 'The signature EchoCare look — deep purple with soft lilac highlights.',
+    swatch: ['#0a0516', '#170d2c', '#a78bfa'],
+    accent: ['#7c3aed', '#c026d3'],
+    themeColor: '#0a0516',
+  },
+  {
+    id: 'light',
+    label: 'Soft Lavender',
+    mode: 'light',
+    hint: 'Airy lavender daylight — crisp and bright for daytime study.',
+    swatch: ['#f5f2fc', '#ffffff', '#7c3aed'],
+    accent: ['#7c3aed', '#a855f7'],
+    themeColor: '#f5f2fc',
+  },
+  {
+    id: 'midnight',
+    label: 'Midnight Ocean',
+    mode: 'dark',
+    hint: 'Deep navy blues with cool sky-cyan accents.',
+    swatch: ['#050b18', '#0b1930', '#38bdf8'],
+    accent: ['#0284c7', '#22d3ee'],
+    themeColor: '#050b18',
+  },
+  {
+    id: 'emerald',
+    label: 'Forest Emerald',
+    mode: 'dark',
+    hint: 'Calm forest greens with fresh mint highlights.',
+    swatch: ['#03120d', '#0a2019', '#34d399'],
+    accent: ['#059669', '#34d399'],
+    themeColor: '#03120d',
+  },
+  {
+    id: 'sunset',
+    label: 'Sunset Ember',
+    mode: 'dark',
+    hint: 'Warm dusk tones of amber, coral and rose.',
+    swatch: ['#150a07', '#24130c', '#fb923c'],
+    accent: ['#ea580c', '#f43f5e'],
+    themeColor: '#150a07',
+  },
+  {
+    id: 'cyber',
+    label: 'Neon Cyber',
+    mode: 'dark',
+    hint: 'Electric magenta and cyan on a night-sky canvas.',
+    swatch: ['#04060f', '#0b0e22', '#e879f9'],
+    accent: ['#d946ef', '#22d3ee'],
+    themeColor: '#04060f',
+  },
+  {
+    id: 'rose',
+    label: 'Rose Quartz',
+    mode: 'light',
+    hint: 'Soft blush pinks for a gentle, warm workspace.',
+    swatch: ['#fdf2f7', '#ffffff', '#db2777'],
+    accent: ['#db2777', '#f472b6'],
+    themeColor: '#fdf2f7',
+  },
+  {
+    id: 'ocean',
+    label: 'Ocean Breeze',
+    mode: 'light',
+    hint: 'Fresh sky blues and sea-glass tones.',
+    swatch: ['#eef6ff', '#ffffff', '#0284c7'],
+    accent: ['#0284c7', '#0ea5e9'],
+    themeColor: '#eef6ff',
+  },
+  {
+    id: 'amber',
+    label: 'Warm Paper',
+    mode: 'light',
+    hint: 'Creamy sepia pages like a favourite notebook.',
+    swatch: ['#fbf4e8', '#fffdf8', '#b45309'],
+    accent: ['#d97706', '#f59e0b'],
+    themeColor: '#fbf4e8',
+  },
+]
+
+export type Theme = (typeof THEMES)[number]['id']
 
 const THEME_KEY = 'echocare.theme'
+const DEFAULT_THEME: Theme = 'dark'
+
+export function getThemeOption(id: string | null | undefined): ThemeOption | undefined {
+  return THEMES.find((option) => option.id === id)
+}
+
+function isTheme(value: string | null | undefined): value is Theme {
+  return Boolean(value && THEMES.some((option) => option.id === value))
+}
 
 function readStoredTheme(): Theme | null {
   try {
     const value = localStorage.getItem(THEME_KEY)
-    return value === 'light' || value === 'dark' ? value : null
+    return isTheme(value) ? value : null
   } catch {
     return null
   }
@@ -23,13 +130,16 @@ function applyTheme(theme: Theme, animate: boolean) {
     root.classList.add('theme-transition')
     window.setTimeout(() => root.classList.remove('theme-transition'), 450)
   }
-  root.setAttribute('data-theme', theme)
+  const option = getThemeOption(theme) ?? THEMES[0]
+  root.setAttribute('data-theme', option.id)
+  root.setAttribute('data-mode', option.mode)
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0516' : '#f5f2fc')
+  if (meta) meta.setAttribute('content', option.themeColor)
 }
 
 interface ThemeContextValue {
   theme: Theme
+  mode: ThemeMode
   setTheme: (theme: Theme, options?: { persist?: boolean }) => void
   toggleTheme: () => void
 }
@@ -38,7 +148,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { user, updateUser } = useAuth()
-  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme() ?? 'dark')
+  const [theme, setThemeState] = useState<Theme>(() => readStoredTheme() ?? DEFAULT_THEME)
   const themeRef = useRef(theme)
   const userRef = useRef(user)
   userRef.current = user
@@ -50,6 +160,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setTheme = useCallback(
     (next: Theme, options?: { persist?: boolean }) => {
+      if (!isTheme(next)) return
       const persist = options?.persist !== false
       try {
         localStorage.setItem(THEME_KEY, next)
@@ -81,15 +192,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return
     if (readStoredTheme()) return
-    const preferred: Theme = user.preferences.theme === 'light' ? 'light' : 'dark'
-    setTheme(preferred, { persist: false })
+    const preferred = user.preferences.theme
+    setTheme(isTheme(preferred) ? preferred : DEFAULT_THEME, { persist: false })
   }, [user?.id, setTheme])
 
   const toggleTheme = useCallback(() => {
-    setTheme(themeRef.current === 'dark' ? 'light' : 'dark')
+    const next: Theme = getThemeOption(themeRef.current)?.mode === 'dark' ? 'light' : 'dark'
+    setTheme(next)
   }, [setTheme])
 
-  const value = useMemo(() => ({ theme, setTheme, toggleTheme }), [theme, setTheme, toggleTheme])
+  const mode: ThemeMode = getThemeOption(theme)?.mode ?? 'dark'
+  const value = useMemo(() => ({ theme, mode, setTheme, toggleTheme }), [theme, mode, setTheme, toggleTheme])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 

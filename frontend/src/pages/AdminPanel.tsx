@@ -29,7 +29,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Logo } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
-import { ThemeToggle } from '../components/ThemeToggle'
+import { ThemePicker } from '../components/ThemePicker'
 import { Alert, ConfirmDialog, Modal, Skeleton, Spinner, Toast, Toggle } from '../components/ui'
 import { useLanguages } from '../context/LanguageContext'
 import { adminApi, getAdminProfile, setAdminProfile, setAdminToken } from '../lib/adminApi'
@@ -128,23 +128,23 @@ function AdminSidebar({
   onSignOut: () => void
 }) {
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-gradient-to-b from-[#261447] via-[#1a0e33] to-[#100822] text-white">
+    <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
       <div
         className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #d946ef 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
       />
       <div className="relative flex items-center gap-3 px-5 pb-5 pt-5">
         <Logo size={38} />
         <span className="min-w-0">
           <span className="block text-[15px] font-bold leading-tight tracking-tight">EchoCare AI</span>
-          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#f0abfc]/70">Admin Console</span>
+          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] sidebar-accent opacity-70">Admin Console</span>
         </span>
       </div>
 
       <div className="mx-4 h-px shrink-0 bg-white/10" />
 
       <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f0abfc]/45">Monitor</p>
+        <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Monitor</p>
         <div className="space-y-1">
           {TABS.map((item) => {
             const active = tab === item.key
@@ -155,14 +155,14 @@ function AdminSidebar({
                 onClick={() => onSelect(item.key)}
                 className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
                   active
-                    ? 'bg-gradient-to-r from-[#db2777] to-[#9333ea] text-white shadow-[0_8px_22px_-8px_rgba(219,39,119,0.9)]'
-                    : 'text-[#e3c8ee]/75 hover:bg-white/[0.07] hover:text-white'
+                    ? 'bg-brand-r text-white shadow-brand'
+                    : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
                 }`}
               >
                 <item.icon size={18} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{item.label}</span>
-                  <span className={`block truncate text-[10.5px] ${active ? 'text-white/75' : 'text-[#e3c8ee]/45'}`}>{item.sub}</span>
+                  <span className={`block truncate text-[10.5px] ${active ? 'text-white/75' : 'sidebar-accent opacity-45'}`}>{item.sub}</span>
                 </span>
               </button>
             )
@@ -170,10 +170,10 @@ function AdminSidebar({
         </div>
 
         <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#f5d0fe]">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold sidebar-accent">
             <ShieldCheck size={13} /> Strict admin access
           </p>
-          <p className="mt-1 text-[11px] leading-5 text-[#e3c8ee]/55">
+          <p className="mt-1 text-[11px] leading-5 sidebar-accent opacity-55">
             Only the two authorized admin accounts can sign in. Admins can add, edit or remove student accounts.
           </p>
         </div>
@@ -181,26 +181,26 @@ function AdminSidebar({
 
       <div className="relative space-y-2 border-t border-white/10 p-3">
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f472b6] to-[#9333ea] text-xs font-bold text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
             {initials(profile.name)}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold leading-tight">{profile.name}</p>
-            <p className="truncate text-[11px] text-[#f0abfc]/60">{profile.email}</p>
+            <p className="truncate text-[11px] sidebar-accent opacity-60">{profile.email}</p>
           </div>
           <button
             type="button"
             onClick={onSignOut}
             title="Sign out"
             aria-label="Sign out of admin console"
-            className="cursor-pointer rounded-lg p-1.5 text-[#e3c8ee]/60 transition hover:bg-white/10 hover:text-white"
+            className="cursor-pointer rounded-lg p-1.5 sidebar-accent opacity-60 transition hover:bg-white/10 hover:text-white"
           >
             <LogOut size={16} />
           </button>
         </div>
         <Link
           to="/"
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-[11.5px] font-semibold text-[#e3c8ee]/70 transition hover:bg-white/[0.07] hover:text-white"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-[11.5px] font-semibold sidebar-accent opacity-70 transition hover:bg-white/[0.07] hover:text-white"
         >
           <ExternalLink size={13} /> Open student app
         </Link>
@@ -763,12 +763,12 @@ export default function AdminPanel() {
 
       {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 animate-fade-in bg-[#070310]/65 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
+          <div className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-[290px] animate-page-in shadow-2xl">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#e3c8ee]/70 hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg sidebar-accent opacity-70 hover:bg-white/10 hover:text-white"
               aria-label="Close menu"
             >
               <X size={18} />
@@ -800,7 +800,7 @@ export default function AdminPanel() {
               {busy ? <Spinner size={14} /> : <RefreshCw size={14} />}
               <span className="hidden sm:inline">Refresh</span>
             </button>
-            <ThemeToggle />
+            <ThemePicker />
           </div>
         </header>
 
@@ -856,7 +856,7 @@ export default function AdminPanel() {
                     value={stats ? stats.totals.users.toLocaleString() : '—'}
                     label="Total users"
                     hint={`+${stats?.engagement.new_users_7d ?? 0} this week`}
-                    accent="from-[#7c3aed] to-[#a855f7]"
+                    accent="from-[var(--grad-a)] to-[var(--grad-b)]"
                     loading={statsLoading && !stats}
                   />
                   <AdminStat
@@ -864,7 +864,7 @@ export default function AdminPanel() {
                     value={stats ? stats.totals.conversations.toLocaleString() : '—'}
                     label="Total chats"
                     hint={`${stats?.totals.messages ?? 0} messages`}
-                    accent="from-[#c026d3] to-[#f472b6]"
+                    accent="from-[var(--grad-b)] to-[var(--grad-c)]"
                     loading={statsLoading && !stats}
                   />
                   <AdminStat
@@ -872,7 +872,7 @@ export default function AdminPanel() {
                     value={stats ? stats.totals.mood_entries.toLocaleString() : '—'}
                     label="Mood entries"
                     hint={`${stats?.engagement.mood_entries_7d ?? 0} in 7 days`}
-                    accent="from-[#db2777] to-[#fb7185]"
+                    accent="from-[var(--grad-b)] to-[var(--grad-c)]"
                     loading={statsLoading && !stats}
                   />
                   <AdminStat
@@ -880,7 +880,7 @@ export default function AdminPanel() {
                     value={stats ? stats.totals.journals.toLocaleString() : '—'}
                     label="Journal entries"
                     hint={`${stats?.engagement.journals_7d ?? 0} in 7 days`}
-                    accent="from-[#9333ea] to-[#db2777]"
+                    accent="from-[var(--grad-a)] to-[var(--grad-c)]"
                     loading={statsLoading && !stats}
                   />
                 </div>
@@ -971,7 +971,7 @@ export default function AdminPanel() {
                                 title={`${day.label}: ${day.count} check-in${day.count === 1 ? '' : 's'}, average ${day.avg_score}/5`}
                                 className={`w-full rounded-t-xl transition-all duration-500 ${
                                   day.count > 0
-                                    ? 'bg-gradient-to-t from-[#7c3aed] via-[#c026d3] to-[#f472b6]'
+                                    ? 'bg-gradient-to-t from-[var(--grad-a)] via-[var(--grad-c)] to-[var(--grad-b)]'
                                     : 'bg-surface2'
                                 }`}
                                 style={{ height: `${height}%` }}
@@ -1012,7 +1012,7 @@ export default function AdminPanel() {
                       <ul className="divide-y divide-soft/70">
                         {stats?.recent_users.map((user) => (
                           <li key={user.id} className="flex items-center gap-3 px-5 py-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#db2777] to-[#9333ea] text-[11px] font-bold text-white">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
                               {initials(user.name)}
                             </span>
                             <div className="min-w-0 flex-1">
@@ -1095,7 +1095,7 @@ export default function AdminPanel() {
                       <ul className="divide-y divide-soft/70">
                         {stats?.recent_journals.map((entry) => (
                           <li key={entry.id} className="flex items-center gap-3 px-5 py-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#9333ea] to-[#db2777] text-white shadow-sm">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-sm">
                               <BookHeart size={15} />
                             </span>
                             <div className="min-w-0 flex-1">
@@ -1182,7 +1182,7 @@ export default function AdminPanel() {
                           <tr key={user.id} className="transition hover:bg-lavender/40">
                             <td className="px-5 py-3.5">
                               <div className="flex items-center gap-3">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#db2777] to-[#9333ea] text-[11px] font-bold text-white">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
                                   {initials(user.name)}
                                 </span>
                                 <div className="min-w-0">
@@ -1384,7 +1384,7 @@ export default function AdminPanel() {
                             return (
                               <div key={message.id} className={`flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}>
                                 {!isUser && (
-                                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#db2777] to-[#a855f7] text-white shadow-sm">
+                                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-sm">
                                     <Sparkles size={14} />
                                   </span>
                                 )}
@@ -1392,7 +1392,7 @@ export default function AdminPanel() {
                                   <div
                                     className={`inline-block rounded-2xl px-4 py-2.5 text-left text-[13px] leading-6 ${
                                       isUser
-                                        ? 'rounded-br-md bg-gradient-to-br from-[#7c3aed] to-[#9333ea] text-white shadow-sm'
+                                        ? 'rounded-br-md bg-brand text-white shadow-sm'
                                         : 'rounded-bl-md border border-soft bg-surface2/70 text-ink'
                                     }`}
                                   >
@@ -1435,7 +1435,7 @@ export default function AdminPanel() {
                     value={moodSummary ? moodSummary.total.toLocaleString() : '—'}
                     label="Total check-ins"
                     hint="All students"
-                    accent="from-[#db2777] to-[#f472b6]"
+                    accent="from-[var(--grad-c)] to-[var(--grad-b)]"
                     loading={moodsLoading && !moodData}
                   />
                   <AdminStat
@@ -1443,7 +1443,7 @@ export default function AdminPanel() {
                     value={moodSummary && moodSummary.total > 0 ? `${moodSummary.average}/5` : '—'}
                     label="Average mood score"
                     hint="Out of 5"
-                    accent="from-[#7c3aed] to-[#a855f7]"
+                    accent="from-[var(--grad-a)] to-[var(--grad-b)]"
                     loading={moodsLoading && !moodData}
                   />
                   <AdminStat
@@ -1451,7 +1451,7 @@ export default function AdminPanel() {
                     value={topMood ? `${topMood.emoji} ${topMood.label}` : '—'}
                     label="Most common mood"
                     hint={topMoodKey ? `${moodSummary?.by_mood?.[topMoodKey] ?? 0} check-ins` : 'No data'}
-                    accent="from-[#c026d3] to-[#f472b6]"
+                    accent="from-[var(--grad-b)] to-[var(--grad-c)]"
                     loading={moodsLoading && !moodData}
                   />
                   <AdminStat
@@ -1459,7 +1459,7 @@ export default function AdminPanel() {
                     value={moodSummary ? String(Object.keys(moodSummary.by_mood).length) : '—'}
                     label="Mood types logged"
                     hint="Distinct moods"
-                    accent="from-[#9333ea] to-[#ec4899]"
+                    accent="from-[var(--grad-b)] to-[var(--grad-c)]"
                     loading={moodsLoading && !moodData}
                   />
                 </div>
@@ -1544,7 +1544,7 @@ export default function AdminPanel() {
                           onClick={() => setMoodFilter('all')}
                           className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                             moodFilter === 'all'
-                              ? 'border-transparent bg-gradient-to-r from-[#db2777] to-[#9333ea] text-white shadow-sm'
+                              ? 'border-transparent bg-brand-r text-white shadow-sm'
                               : 'border-soft bg-surface2/60 text-muted hover:border-lilac hover:text-ink'
                           }`}
                         >
@@ -1557,7 +1557,7 @@ export default function AdminPanel() {
                             onClick={() => setMoodFilter(mood.key)}
                             className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                               moodFilter === mood.key
-                                ? 'border-transparent bg-gradient-to-r from-[#db2777] to-[#9333ea] text-white shadow-sm'
+                                ? 'border-transparent bg-brand-r text-white shadow-sm'
                                 : 'border-soft bg-surface2/60 text-muted hover:border-lilac hover:text-ink'
                             }`}
                           >
@@ -1690,7 +1690,7 @@ export default function AdminPanel() {
                                 )}
                               </div>
                               <div className="mt-2 flex items-center gap-2">
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#db2777] to-[#9333ea] text-[9.5px] font-bold text-white">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[9.5px] font-bold text-white">
                                   {initials(entry.user_name)}
                                 </span>
                                 <div className="min-w-0">
@@ -1730,7 +1730,7 @@ export default function AdminPanel() {
             {tab === 'languages' && (
               <div className="space-y-6">
                 <div className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-md">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-md">
                     <LanguagesIcon size={17} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -1848,7 +1848,7 @@ export default function AdminPanel() {
             {tab === 'admins' && (
               <div className="space-y-6">
                 <div className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#db2777] to-[#9333ea] text-white shadow-md">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-md">
                     <Lock size={17} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -1915,8 +1915,8 @@ export default function AdminPanel() {
                             <span
                               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm ${
                                 account.is_primary
-                                  ? 'bg-gradient-to-br from-[#db2777] to-[#9333ea]'
-                                  : 'bg-gradient-to-br from-[#7c3aed] to-[#a855f7]'
+                                  ? 'bg-brand'
+                                  : 'bg-brand'
                               }`}
                             >
                               {initials(account.name || account.email)}

@@ -414,7 +414,7 @@ export default function Assistant() {
           <div className="border-b border-soft px-4 py-4 sm:px-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-lg">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-lg">
                   <Bot size={19} />
                 </div>
                 <div className="min-w-0">
@@ -539,7 +539,7 @@ export default function Assistant() {
               </div>
             ) : messages.length === 0 ? (
               <div className="flex h-full min-h-[340px] flex-col items-center justify-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-[0_16px_36px_-14px_rgba(124,58,237,0.9)]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-brand text-white shadow-[0_16px_36px_-14px_rgba(124,58,237,0.9)]">
                   <Sparkles size={24} />
                 </div>
                 <h3 className="mt-4 text-lg font-extrabold text-ink">
@@ -579,8 +579,8 @@ export default function Assistant() {
                       <div
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold ${
                           isUser
-                            ? 'bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] text-white'
-                            : 'bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-md'
+                            ? 'bg-brand text-white'
+                            : 'bg-brand text-white shadow-md'
                         }`}
                       >
                         {isUser ? user ? initials(user.name) : <UserRound size={14} /> : <Bot size={15} />}
@@ -589,7 +589,7 @@ export default function Assistant() {
                         <div
                           className={`inline-block rounded-2xl px-4 py-3 text-left ${
                             isUser
-                              ? 'rounded-tr-md bg-gradient-to-br from-[#7c3aed] to-[#9333ea] text-sm leading-6 text-white shadow-[0_8px_20px_-10px_rgba(124,58,237,0.8)]'
+                              ? 'rounded-tr-md bg-brand text-sm leading-6 text-white shadow-[0_8px_20px_-10px_rgba(124,58,237,0.8)]'
                               : 'rounded-tl-md border border-soft bg-surface-solid/80 shadow-sm'
                           }`}
                         >
@@ -626,7 +626,7 @@ export default function Assistant() {
 
                 {sending && (
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-md">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-md">
                       <Bot size={15} />
                     </div>
                     <div className="rounded-2xl rounded-tl-md border border-soft bg-surface-solid/80 px-4 py-3 shadow-sm">

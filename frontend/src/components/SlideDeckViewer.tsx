@@ -459,7 +459,7 @@ export function SlideSourcePicker({
             : 'border-soft bg-surface2/50 hover:border-lilac hover:bg-lavender'
         }`}
       >
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-[0_12px_28px_-12px_rgba(124,58,237,0.9)]">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_12px_28px_-12px_rgba(124,58,237,0.9)]">
           {preparing || busy ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
         </span>
         <span className="text-sm font-bold text-ink">

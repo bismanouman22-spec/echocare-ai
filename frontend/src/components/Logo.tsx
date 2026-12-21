@@ -1,7 +1,7 @@
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <div
-      className="relative flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8b5cf6] via-[#7c3aed] to-[#5b21b6] shadow-[0_8px_22px_-6px_rgba(124,58,237,0.8)]"
+      className="bg-brand shadow-brand relative flex shrink-0 items-center justify-center rounded-xl"
       style={{ width: size, height: size }}
     >
       <span

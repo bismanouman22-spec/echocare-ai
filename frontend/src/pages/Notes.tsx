@@ -469,7 +469,7 @@ export default function Notes() {
                             : 'border-soft bg-surface-solid hover:border-primary/50 hover:bg-lavender/60'
                         }`}
                       >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-[#a855f7] text-white shadow-sm">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-white shadow-sm">
                           {loading ? <Spinner size={13} className="text-white" /> : <Icon size={14} />}
                         </span>
                         <span className="min-w-0">
@@ -572,7 +572,7 @@ export default function Notes() {
                     </article>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-lilac/70 bg-lavender/40 px-5 py-10 text-center">
-                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#a855f7] text-white shadow-md">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white shadow-md">
                         <Sparkles size={20} />
                       </div>
                       <p className="mt-3 text-sm font-bold text-ink">No AI notes for this lecture yet</p>

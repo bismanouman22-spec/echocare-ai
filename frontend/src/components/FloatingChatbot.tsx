@@ -1,9 +1,23 @@
-import { ArrowUpRight, Bot, Check, Copy, Maximize2, Minus, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  Check,
+  Copy,
+  Languages as LanguagesIcon,
+  Maximize2,
+  Minus,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEffectiveAssistantContext } from '../context/AssistantContext'
 import type { AssistantPageContext } from '../context/AssistantContext'
+import { useLanguages } from '../context/LanguageContext'
 import { api } from '../lib/api'
 import { Markdown } from './Markdown'
 import { Alert, Spinner } from './ui'
@@ -102,11 +116,14 @@ function isFloatingMessage(value: unknown): value is FloatingMessage {
 
 export function FloatingChatbot() {
   const { user } = useAuth()
+  const { languages } = useLanguages()
   const pageContext = useEffectiveAssistantContext()
   const summary = useMemo(() => summarizeContext(pageContext), [pageContext])
   const storageKey = user ? `${STORAGE_PREFIX}${user.id}` : null
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'there'
 
   const [view, setView] = useState<ChatView>('closed')
+  const [greeting, setGreeting] = useState(false)
   const [messages, setMessages] = useState<FloatingMessage[]>([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
@@ -119,6 +136,33 @@ export function FloatingChatbot() {
   const widgetRef = useRef<HTMLDivElement | null>(null)
   const fabRef = useRef<HTMLButtonElement | null>(null)
   const copyTimer = useRef<number | null>(null)
+  const greetedRef = useRef(false)
+
+  // Greet the visitor once shortly after they arrive, like a real assistant waving hello.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!greetedRef.current) setGreeting(true)
+    }, 1000)
+    const hideTimer = window.setTimeout(() => {
+      greetedRef.current = true
+      setGreeting(false)
+    }, 15000)
+    return () => {
+      window.clearTimeout(timer)
+      window.clearTimeout(hideTimer)
+    }
+  }, [])
+
+  const openChat = useCallback(() => {
+    greetedRef.current = true
+    setGreeting(false)
+    setView('open')
+  }, [])
+
+  const dismissGreeting = useCallback(() => {
+    greetedRef.current = true
+    setGreeting(false)
+  }, [])
 
   // Load this user's widget conversation for the current browser tab.
   useEffect(() => {
@@ -194,6 +238,7 @@ export function FloatingChatbot() {
   }, [view, closeWidget])
 
   const sendMessage = async (rawText?: string) => {
+    if (!user) return
     const content = (rawText ?? input).trim()
     if (!content || sending) return
     if (content.length > MAX_MESSAGE_LENGTH) {
@@ -259,15 +304,61 @@ export function FloatingChatbot() {
 
   return (
     <>
+      {view === 'closed' && greeting && (
+        <div
+          className="chat-greeting animate-greeting fixed bottom-[5.75rem] right-4 z-40 w-[min(300px,calc(100vw-2rem))] rounded-2xl border border-soft p-1 sm:bottom-[6.4rem] sm:right-6"
+          role="region"
+          aria-label="Greeting from Echo AI"
+        >
+          <div className="flex items-start gap-2.5 p-2.5">
+            <span className="bg-brand shadow-brand relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white">
+              <Bot size={17} />
+              <span
+                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--c-surface-solid)] bg-emerald-400"
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] font-bold text-ink">
+                Hi {firstName}! I&apos;m Echo AI <span aria-hidden="true">👋</span>
+              </p>
+              <button
+                type="button"
+                onClick={openChat}
+                className="mt-1 block w-full cursor-pointer text-left text-[11.5px] leading-5 text-muted transition hover:text-ink"
+              >
+                {user
+                  ? 'Ask me anything about this page, a slide, or any topic you are studying.'
+                  : 'Sign in and I will help you understand every lecture — translations, slides, notes and practice.'}
+                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+                  {user ? 'Tap to chat' : 'Tap to get started'} <ArrowRight size={11} />
+                </span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={dismissGreeting}
+              aria-label="Dismiss Echo AI greeting"
+              title="Dismiss"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-lavender hover:text-ink"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {view === 'closed' && (
         <button
           ref={fabRef}
           type="button"
-          onClick={() => setView('open')}
+          onClick={openChat}
           aria-label="Open Echo AI chat"
           aria-haspopup="dialog"
           title="Ask Echo AI"
-          className="group fixed bottom-5 right-4 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#7c3aed] via-[#9333ea] to-[#c026d3] text-white shadow-[0_14px_34px_-10px_rgba(124,58,237,0.95)] transition duration-200 hover:scale-105 hover:shadow-[0_18px_40px_-10px_rgba(192,38,211,0.85)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 active:scale-95 sm:bottom-6 sm:right-6"
+          className={`group bg-brand shadow-brand-lg fixed bottom-5 right-4 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full text-white transition duration-200 hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 active:scale-95 sm:bottom-6 sm:right-6 ${
+            greeting ? 'animate-fab-hint' : ''
+          }`}
         >
           <span className="chat-fab-ring pointer-events-none absolute inset-0 rounded-full" aria-hidden="true" />
           <Sparkles size={22} className="transition-transform duration-300 group-hover:rotate-12" />
@@ -285,7 +376,7 @@ export function FloatingChatbot() {
             onClick={() => setView('open')}
             className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-lavender"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-md">
+            <span className="bg-brand shadow-brand flex h-9 w-9 items-center justify-center rounded-xl text-white">
               <Bot size={17} />
             </span>
             <span>
@@ -323,25 +414,27 @@ export function FloatingChatbot() {
           aria-label="Echo AI chat assistant"
           className="animate-chat-in fixed bottom-4 left-3 right-3 z-50 flex h-[min(600px,calc(100dvh-2rem))] flex-col overflow-hidden rounded-3xl border border-soft bg-surface-solid shadow-[0_28px_70px_-20px_rgba(10,5,22,0.65)] sm:bottom-6 sm:left-auto sm:right-6 sm:h-[min(620px,calc(100dvh-3rem))] sm:w-[400px]"
         >
-          <div className="relative shrink-0 overflow-hidden border-b border-soft bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] px-3.5 py-3 text-white">
+          <div className="hero-panel relative shrink-0 overflow-hidden border-b border-soft px-3.5 py-3 text-white">
             <div
               className="orb -right-8 -top-10 h-28 w-28 opacity-50"
-              style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }}
+              style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
             />
             <div className="relative flex items-center gap-2.5">
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-[0_8px_18px_-6px_rgba(124,58,237,0.9)]">
+              <span className="bg-brand shadow-brand relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white">
                 <Bot size={17} />
-                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#1d0f3b] bg-emerald-400" aria-hidden="true" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--hero-via)] bg-emerald-400" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-[13px] font-bold leading-tight">
                   Echo AI
-                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#c4b5fd]">
+                  <span className="hero-accent rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
                     Study assistant
                   </span>
                 </p>
-                <p className="mt-0.5 truncate text-[10.5px] text-[#c4b5fd]/85" title={summary.short}>
-                  {summary.canSeePage ? 'Sees' : 'Page'}: {summary.short}
+                <p className="hero-accent mt-0.5 truncate text-[10.5px] opacity-85" title={summary.short}>
+                  {user
+                    ? `${summary.canSeePage ? 'Sees' : 'Page'}: ${summary.short}`
+                    : 'Sign in to start chatting'}
                 </p>
               </div>
               <div className="flex items-center gap-0.5">
@@ -351,7 +444,7 @@ export function FloatingChatbot() {
                   disabled={sending || messages.length === 0}
                   aria-label="Start a new chat"
                   title="New chat"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  className="hero-accent flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg opacity-80 transition hover:bg-white/10 hover:text-white hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <RotateCcw size={14} />
                 </button>
@@ -360,7 +453,7 @@ export function FloatingChatbot() {
                   onClick={() => setView('minimized')}
                   aria-label="Minimize chat"
                   title="Minimize"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/80 transition hover:bg-white/10 hover:text-white"
+                  className="hero-accent flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg opacity-80 transition hover:bg-white/10 hover:text-white hover:opacity-100"
                 >
                   <Minus size={16} />
                 </button>
@@ -369,7 +462,7 @@ export function FloatingChatbot() {
                   onClick={closeWidget}
                   aria-label="Close chat"
                   title="Close"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/80 transition hover:bg-white/10 hover:text-white"
+                  className="hero-accent flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg opacity-80 transition hover:bg-white/10 hover:text-white hover:opacity-100"
                 >
                   <X size={16} />
                 </button>
@@ -377,10 +470,40 @@ export function FloatingChatbot() {
             </div>
           </div>
 
+          {!user ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto bg-app/40 px-6 py-8 text-center">
+              <div className="bg-brand shadow-brand-lg animate-float flex h-14 w-14 items-center justify-center rounded-2xl text-white">
+                <Sparkles size={24} />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-ink">Chat with Echo AI</h3>
+                <p className="mx-auto mt-1.5 max-w-[280px] text-[12px] leading-5 text-muted">
+                  Sign in to ask about your lectures, slides and notes. Echo AI reads the page you are on and answers
+                  in simple words.
+                </p>
+              </div>
+              <div className="grid w-full max-w-[260px] gap-2">
+                <Link to="/login" onClick={() => setView('closed')} className="btn-primary w-full py-2.5 text-sm">
+                  Sign in <ArrowRight size={15} />
+                </Link>
+                <Link
+                  to="/login?mode=register"
+                  onClick={() => setView('closed')}
+                  className="btn-ghost w-full py-2.5 text-sm"
+                >
+                  Create free account
+                </Link>
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-muted">
+                <LanguagesIcon size={12} className="text-primary" /> {languages.length}+ languages supported
+              </p>
+            </div>
+          ) : (
+            <>
           <div ref={scrollRef} className="flex-1 space-y-3.5 overflow-y-auto bg-app/40 px-3.5 py-4">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center px-1 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-[0_14px_30px_-12px_rgba(124,58,237,0.9)]">
+                <div className="bg-brand shadow-brand-lg flex h-12 w-12 items-center justify-center rounded-2xl text-white">
                   <Sparkles size={21} />
                 </div>
                 <h3 className="mt-3 text-sm font-extrabold text-ink">How can Echo AI help?</h3>
@@ -405,7 +528,7 @@ export function FloatingChatbot() {
                   return (
                     <div key={message.id} className={`flex items-start gap-2 ${isUser ? 'flex-row-reverse' : ''}`}>
                       {!isUser && (
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-sm">
+                        <span className="bg-brand flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm">
                           <Bot size={14} />
                         </span>
                       )}
@@ -413,7 +536,7 @@ export function FloatingChatbot() {
                         <div
                           className={`inline-block rounded-2xl px-3.5 py-2.5 text-left ${
                             isUser
-                              ? 'rounded-tr-md bg-gradient-to-br from-[#7c3aed] to-[#9333ea] text-[13px] leading-6 text-white shadow-[0_8px_18px_-10px_rgba(124,58,237,0.85)]'
+                              ? 'bg-brand shadow-brand rounded-tr-md text-[13px] leading-6 text-white'
                               : 'rounded-tl-md border border-soft bg-surface-solid shadow-sm'
                           }`}
                         >
@@ -451,7 +574,7 @@ export function FloatingChatbot() {
 
                 {sending && (
                   <div className="flex items-start gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-sm">
+                    <span className="bg-brand flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm">
                       <Bot size={14} />
                     </span>
                     <div className="rounded-2xl rounded-tl-md border border-soft bg-surface-solid px-3.5 py-2.5 shadow-sm">
@@ -513,6 +636,8 @@ export function FloatingChatbot() {
               </Link>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
     </>

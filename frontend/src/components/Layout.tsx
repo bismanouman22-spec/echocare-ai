@@ -25,7 +25,7 @@ import { useAuth } from '../context/AuthContext'
 import { initials } from '../lib/format'
 import { FloatingChatbot } from './FloatingChatbot'
 import { Logo } from './Logo'
-import { ThemeToggle } from './ThemeToggle'
+import { ThemePicker } from './ThemePicker'
 
 const COLLAPSE_KEY = 'echocare.sidebar'
 
@@ -90,12 +90,12 @@ function NavItem({
           collapsed ? 'justify-center px-0' : 'gap-3 px-3'
         } ${
           isActive
-            ? 'bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white shadow-[0_8px_22px_-8px_rgba(124,58,237,0.9)]'
-            : 'text-[#cbbcf0]/75 hover:bg-white/[0.07] hover:text-white'
+            ? 'bg-brand-r shadow-brand text-white'
+            : 'text-white/70 hover:bg-white/[0.07] hover:text-white'
         }`
       }
     >
-      <Icon size={18} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
+      <Icon size={18} className="shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110" />
       {!collapsed && <span className="truncate">{label}</span>}
     </NavLink>
   )
@@ -116,10 +116,10 @@ function Sidebar({
   const wide = mobile || !collapsed
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-gradient-to-b from-[#261447] via-[#1a0e33] to-[#100822] text-white">
+    <div className="sidebar-panel relative flex h-full flex-col overflow-hidden text-white">
       <div
-        className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }}
+        className="orb -left-16 -top-20 h-56 w-56 opacity-40"
+        style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
       />
       <div className={`relative flex items-center pb-5 pt-5 ${wide ? 'gap-3 px-5' : 'flex-col gap-3 px-2'}`}>
         <Link to="/" onClick={onNavigate} className="flex shrink-0 items-center gap-3">
@@ -127,7 +127,7 @@ function Sidebar({
           {wide && (
             <span className="min-w-0">
               <span className="block text-[15px] font-bold leading-tight tracking-tight">EchoCare AI</span>
-              <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#c4b5fd]/60">
+              <span className="sidebar-accent block text-[9.5px] font-semibold uppercase tracking-[0.16em] opacity-60">
                 Understand Every Lecture
               </span>
             </span>
@@ -139,7 +139,7 @@ function Sidebar({
             onClick={onToggle}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/70 transition hover:bg-white/10 hover:text-white ${
+            className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center sidebar-accent rounded-lg opacity-70 transition hover:bg-white/10 hover:text-white hover:opacity-100 ${
               wide ? 'ml-auto' : ''
             }`}
           >
@@ -154,13 +154,13 @@ function Sidebar({
         {SECTIONS.map((section, sectionIndex) => (
           <div key={section.title}>
             {wide ? (
-              <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#c4b5fd]/45">
+              <p className="sidebar-accent px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] opacity-45">
                 {section.title}
               </p>
             ) : (
               sectionIndex > 0 && <div className="mx-auto my-2 h-px w-8 bg-white/10" />
             )}
-            <div className="space-y-1">
+            <div className="stagger space-y-1">
               {section.items.map((item) => (
                 <NavItem key={item.to} {...item} collapsed={!wide} onClick={onNavigate} />
               ))}
@@ -179,14 +179,14 @@ function Sidebar({
             to="/settings"
             onClick={onNavigate}
             title={!wide ? user?.name : undefined}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] text-xs font-bold text-white"
+            className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
           >
             {user ? initials(user.name) : '?'}
           </Link>
           {wide && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold leading-tight">{user?.name}</p>
-              <p className="truncate text-[11px] text-[#c4b5fd]/60">{user?.email}</p>
+              <p className="sidebar-accent truncate text-[11px] opacity-60">{user?.email}</p>
             </div>
           )}
           <button
@@ -194,7 +194,7 @@ function Sidebar({
             onClick={logout}
             title="Sign out"
             aria-label="Sign out"
-            className="cursor-pointer rounded-lg p-1.5 text-[#cbbcf0]/60 transition hover:bg-white/10 hover:text-white"
+            className="sidebar-accent cursor-pointer rounded-lg p-1.5 opacity-60 transition hover:bg-white/10 hover:text-white hover:opacity-100"
           >
             <LogOut size={16} />
           </button>
@@ -258,7 +258,7 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/70 hover:bg-white/10 hover:text-white"
+              className="sidebar-accent absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg opacity-70 hover:bg-white/10 hover:text-white hover:opacity-100"
               aria-label="Close menu"
             >
               <X size={18} />
@@ -289,13 +289,13 @@ export function Layout() {
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link to="/assistant" className="btn-soft hidden px-3 py-2 text-xs sm:inline-flex">
-              <Sparkles size={14} /> Ask Echo AI
+              <Sparkles size={14} className="animate-sparkle" /> Ask Echo AI
             </Link>
-            <ThemeToggle />
+            <ThemePicker />
             <Link
               to="/settings"
               title="Open settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] text-xs font-bold text-white shadow-[0_6px_16px_-6px_rgba(124,58,237,0.8)] transition hover:scale-105"
+              className="bg-brand shadow-brand flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white transition hover:scale-105"
             >
               <UserBadge />
             </Link>

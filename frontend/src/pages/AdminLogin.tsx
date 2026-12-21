@@ -13,7 +13,7 @@ import {
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Logo'
-import { ThemeToggle } from '../components/ThemeToggle'
+import { ThemePicker } from '../components/ThemePicker'
 import { adminApi, setAdminProfile, setAdminToken } from '../lib/adminApi'
 import type { AdminLoginResponse } from '../lib/types'
 
@@ -81,24 +81,24 @@ export default function AdminLogin() {
       </div>
 
       {/* Brand showcase */}
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-[#3b1157] via-[#1c0d2e] to-[#0c0619] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, #d946ef 0%, transparent 70%)' }} />
-        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, #f472b6 0%, transparent 70%)', animationDelay: '-5s' }} />
-        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-30" style={{ background: 'radial-gradient(circle, #a855f7 0%, transparent 70%)', animationDelay: '-8s' }} />
+      <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }} />
+        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)', animationDelay: '-5s' }} />
+        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-30" style={{ background: 'radial-gradient(circle, var(--grad-a) 0%, transparent 70%)', animationDelay: '-8s' }} />
 
         <div className="relative flex items-center gap-3">
           <Logo size={44} />
           <div>
             <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f0abfc]/65">Admin Console</p>
+            <p className="hero-accent text-[10px] font-semibold uppercase tracking-[0.22em] opacity-65">Admin Console</p>
           </div>
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#f5d0fe]">
+          <span className="ml-auto inline-flex items-center gap-1.5 hero-accent rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold">
             <ShieldCheck size={12} /> Restricted access
           </span>
         </div>
 
         <div className="relative max-w-xl">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-[#f5d0fe] backdrop-blur">
+          <p className="mb-5 inline-flex items-center gap-2 hero-accent rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-[#f472b6]" />
             EchoCare AI · Administration
           </p>
@@ -107,7 +107,7 @@ export default function AdminLogin() {
             <br />
             <span className="text-gradient">oversee the platform.</span>
           </h1>
-          <p className="mt-5 max-w-lg text-[15px] leading-7 text-[#e9d5f5]/80">
+          <p className="mt-5 max-w-lg hero-accent text-[15px] leading-7 opacity-80">
             Monitor registered students, manage student accounts, review AI conversations, and understand how learners are feeling —
             all from a secure console built for the EchoCare team.
           </p>
@@ -116,19 +116,19 @@ export default function AdminLogin() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-[#f0abfc]/40 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.09]"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#db2777] to-[#9333ea] text-white shadow-[0_6px_16px_-6px_rgba(219,39,119,0.9)]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white shadow-[0_6px_16px_-6px_rgba(219,39,119,0.9)]">
                   <feature.icon size={17} />
                 </div>
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
-                <p className="mt-1 text-[12px] leading-5 text-[#e3c8ee]/70">{feature.text}</p>
+                <p className="mt-1 hero-accent text-[12px] leading-5 opacity-70">{feature.text}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative flex items-center gap-2 text-[11px] text-[#e3c8ee]/50">
+        <div className="relative hero-accent flex items-center gap-2 text-[11px] opacity-50">
           <ShieldCheck size={13} />
           Admin sessions are separate from student accounts and expire automatically.
         </div>
@@ -137,7 +137,7 @@ export default function AdminLogin() {
       {/* Admin auth panel */}
       <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
         <div className="absolute right-5 top-5 z-20 sm:right-8 sm:top-6">
-          <ThemeToggle />
+          <ThemePicker />
         </div>
 
         <div className="w-full max-w-md">

@@ -154,7 +154,7 @@ export default function SearchPage() {
 
       {/* Search hero */}
       <section className="card relative mb-6 overflow-hidden p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#8b5cf6]/15 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-primary/15 blur-3xl" />
         <div className="relative">
           <div className="flex flex-col gap-3 lg:flex-row">
             <div className="relative flex-1">
@@ -289,8 +289,8 @@ export default function SearchPage() {
                     <div
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
                         lecture.kind === 'recorded'
-                          ? 'bg-gradient-to-br from-[#2563eb] to-[#7c3aed]'
-                          : 'bg-gradient-to-br from-[#7c3aed] to-[#c026d3]'
+                          ? 'bg-gradient-to-br from-[var(--grad-a)] to-[var(--grad-c)]'
+                          : 'bg-brand'
                       }`}
                     >
                       {lecture.kind === 'recorded' ? <FileAudio size={18} /> : <Mic size={18} />}

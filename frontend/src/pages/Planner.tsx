@@ -267,7 +267,7 @@ export default function Planner() {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[
-          { label: 'Pending tasks', value: pendingTasks.length, icon: ListTodo, accent: 'from-[#7c3aed] to-[#9333ea]' },
+          { label: 'Pending tasks', value: pendingTasks.length, icon: ListTodo, accent: 'from-[var(--grad-a)] to-[var(--grad-b)]' },
           { label: 'Completed', value: completedCount, icon: CheckCircle2, accent: 'from-[#059669] to-[#34d399]' },
           { label: 'Due today', value: dueToday, icon: Clock3, accent: 'from-[#d97706] to-[#fbbf24]' },
           { label: 'Overdue', value: overdue, icon: TriangleAlert, accent: 'from-[#e11d48] to-[#fb7185]' },

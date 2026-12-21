@@ -25,8 +25,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Alert, Spinner, Toast, Toggle } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useLanguages } from '../context/LanguageContext'
-import { useTheme } from '../context/ThemeContext'
-import type { Theme } from '../context/ThemeContext'
+import { THEMES, useTheme } from '../context/ThemeContext'
 import { api } from '../lib/api'
 import { formatDate, initials } from '../lib/format'
 import { canonicalLanguage, languageName } from '../lib/languages'
@@ -37,11 +36,6 @@ const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
   studyReminders: true,
   productUpdates: false,
 }
-
-const THEME_OPTIONS: { value: Theme; label: string; hint: string; icon: LucideIcon }[] = [
-  { value: 'dark', label: 'Dark', hint: 'Midnight purple — easy on the eyes for late study sessions.', icon: Moon },
-  { value: 'light', label: 'Light', hint: 'Soft lavender daylight — crisp and bright for daytime.', icon: Sun },
-]
 
 function SectionCard({
   icon: Icon,
@@ -285,7 +279,7 @@ export default function Settings() {
         {/* Profile */}
         <SectionCard icon={UserRound} title="Profile" subtitle="Your personal details on EchoCare AI.">
           <div className="mb-4 flex items-center gap-3 rounded-xl border border-soft bg-surface2/40 px-4 py-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-sm font-bold text-white shadow-md">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white shadow-md">
               {initials(user?.name ?? 'EchoCare')}
             </div>
             <div className="min-w-0">
@@ -329,68 +323,86 @@ export default function Settings() {
           title="Appearance"
           subtitle="Choose how EchoCare looks. Your choice is saved to your account and remembered on this device."
         >
-          <div className="grid gap-3 sm:grid-cols-2">
-            {THEME_OPTIONS.map((option) => {
-              const active = theme === option.value
-              const Icon = option.icon
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {THEMES.map((option) => {
+              const active = theme === option.id
+              const dark = option.mode === 'dark'
               return (
                 <button
-                  key={option.value}
+                  key={option.id}
                   type="button"
-                  onClick={() => setTheme(option.value)}
+                  onClick={() => setTheme(option.id)}
                   aria-pressed={active}
                   className={`group relative cursor-pointer overflow-hidden rounded-2xl border-2 p-3 text-left transition ${
                     active ? 'border-primary bg-primary-soft/50' : 'border-soft hover:border-primary/50 hover:bg-lavender/50'
                   }`}
                 >
                   <div
-                    className={`relative h-24 overflow-hidden rounded-xl border ${
-                      option.value === 'dark'
-                        ? 'border-white/10 bg-gradient-to-br from-[#1a0e36] via-[#120a24] to-[#0a0516]'
-                        : 'border-[#e3dbf4] bg-gradient-to-br from-[#f8f5ff] via-[#f3eefc] to-[#ece5fa]'
-                    }`}
+                    className="relative h-24 overflow-hidden rounded-xl border transition-transform duration-300 group-hover:scale-[1.02]"
+                    style={{
+                      borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.1)',
+                      background: `radial-gradient(circle at 85% 0%, ${option.accent[1]}55 0%, transparent 55%), linear-gradient(150deg, ${option.swatch[0]} 0%, ${option.swatch[0]} 100%)`,
+                    }}
                   >
                     <div
-                      className={`absolute inset-y-0 left-0 w-8 ${
-                        option.value === 'dark' ? 'bg-[#0d0619]' : 'bg-white/80'
-                      }`}
-                    />
-                    <div className="absolute left-11 right-3 top-3 h-3 rounded-full bg-gradient-to-r from-[#7c3aed] to-[#c084fc]" />
-                    <div
-                      className={`absolute left-11 right-8 top-9 h-2 rounded-full ${
-                        option.value === 'dark' ? 'bg-white/15' : 'bg-[#cfc3ea]'
-                      }`}
+                      className="absolute inset-y-0 left-0 w-9"
+                      style={{ background: option.accent[0], opacity: dark ? 0.85 : 0.92 }}
                     />
                     <div
-                      className={`absolute left-11 right-4 top-[52px] h-9 rounded-lg ${
-                        option.value === 'dark' ? 'bg-white/[0.07]' : 'bg-white shadow-sm'
-                      }`}
+                      className="absolute left-4 top-3 h-1.5 w-6 rounded-full"
+                      style={{ background: option.swatch[2], opacity: 0.9 }}
                     />
-                    {option.value === 'dark' ? (
-                      <Moon size={12} className="absolute right-3 top-2.5 text-[#c084fc]" />
-                    ) : (
-                      <Sun size={12} className="absolute right-3 top-2.5 text-[#d97706]" />
-                    )}
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <div>
-                      <p className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
-                        <Icon size={13} className="text-primary" /> {option.label}
-                      </p>
-                      <p className="mt-0.5 text-[10.5px] leading-4 text-muted">{option.hint}</p>
+                    <div
+                      className="absolute left-12 right-3 top-2.5 h-2.5 rounded-full"
+                      style={{ backgroundImage: `linear-gradient(90deg, ${option.accent[0]}, ${option.accent[1]})` }}
+                    />
+                    <div
+                      className="absolute left-12 right-10 top-7 h-1.5 rounded-full"
+                      style={{ background: dark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.22)' }}
+                    />
+                    <div
+                      className="absolute bottom-2.5 left-12 right-3 top-11 rounded-lg border shadow-sm"
+                      style={{
+                        background: option.swatch[1],
+                        borderColor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)',
+                      }}
+                    >
+                      <div
+                        className="absolute left-2 top-2 h-1.5 w-10 rounded-full"
+                        style={{ background: option.swatch[2], opacity: 0.85 }}
+                      />
+                      <div
+                        className="absolute left-2 top-5 h-1.5 w-16 rounded-full"
+                        style={{ background: dark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.12)' }}
+                      />
                     </div>
+                    <span
+                      className="absolute right-2.5 top-4 flex h-5 w-5 items-center justify-center rounded-full text-white shadow"
+                      style={{ backgroundImage: `linear-gradient(135deg, ${option.accent[0]}, ${option.accent[1]})` }}
+                    >
+                      {dark ? <Moon size={11} /> : <Sun size={11} />}
+                    </span>
                     {active && (
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow">
+                      <span className="absolute right-2 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-white shadow">
                         <Check size={13} />
                       </span>
                     )}
+                  </div>
+                  <div className="mt-3">
+                    <p className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
+                      {option.label}
+                      <span className="rounded-full border border-soft bg-surface2 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-muted">
+                        {option.mode}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-[10.5px] leading-4 text-muted">{option.hint}</p>
                   </div>
                 </button>
               )
             })}
           </div>
           <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">
-            <Monitor size={12} className="text-primary" /> You can also switch themes any time from the header toggle.
+            <Monitor size={12} className="text-primary" /> You can also switch themes any time from the palette button in the header.
           </p>
         </SectionCard>
 

@@ -883,7 +883,7 @@ export default function LiveClassroom() {
               {phase === 'live' || phase === 'paused' ? (
                 <Waveform active={waveformActive} bars={36} className="justify-center" />
               ) : (
-                <div className="flex items-end gap-1.5 text-[#c4b5fd]">
+                <div className="hero-accent flex items-end gap-1.5">
                   {[10, 20, 32, 14, 26, 18, 30, 12, 22].map((height, index) => (
                     <span key={index} className="soundbar" style={{ height, animationDelay: `${index * 0.08}s` }} />
                   ))}
@@ -1052,13 +1052,13 @@ export default function LiveClassroom() {
 
       {phase === 'finished' && (
         <div className="card overflow-hidden">
-          <div className="relative overflow-hidden bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] px-5 py-4 text-white">
-            <div className="orb -right-10 -top-12 h-36 w-36 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
+          <div className="hero-panel relative overflow-hidden px-5 py-4 text-white">
+            <div className="orb -right-10 -top-12 h-36 w-36 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
             <div className="relative flex items-center gap-2">
               <CheckCircle2 size={16} className="text-emerald-300" />
               <h2 className="text-sm font-bold">Lecture saved</h2>
             </div>
-            <p className="relative mt-1 text-[11px] text-[#c4b5fd]/75">
+            <p className="hero-accent relative mt-1 text-[11px] opacity-75">
               {segments.length} sentence{segments.length === 1 ? '' : 's'} · {formatClock(elapsed)} · saved to your
               library
             </p>

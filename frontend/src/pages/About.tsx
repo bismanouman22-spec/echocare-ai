@@ -91,14 +91,14 @@ export default function About() {
         subtitle="Why EchoCare AI exists, and how it helps students keep up with every lecture."
       />
 
-      <section className="card relative overflow-hidden border-white/10 bg-gradient-to-br from-[#2c1754] via-[#1d1036] to-[#140a26] px-6 py-10 text-white sm:px-10">
+      <section className="card relative overflow-hidden hero-panel border-white/10 px-6 py-10 text-white sm:px-10">
         <div
           className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-40 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
         />
         <div
           className="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full opacity-25 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #c026d3 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }}
         />
         <div className="relative max-w-3xl">
           <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-lilac/80">
@@ -127,11 +127,11 @@ export default function About() {
       <section className="mt-6">
         <h2 className="text-lg font-bold text-ink">How it works</h2>
         <p className="mt-1 text-sm text-muted">Three steps, running continuously during a live lecture.</p>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div className="stagger mt-4 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
             <div key={step.title} className="card card-hover p-5">
               <div className="flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[#a855f7] text-white shadow-md">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white shadow-md">
                   <step.icon size={18} />
                 </div>
                 <span className="text-2xl font-extrabold text-soft">0{index + 1}</span>
@@ -153,7 +153,7 @@ export default function About() {
             <Bookmark size={13} /> Open the dashboard
           </Link>
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {FEATURES.map((feature) => (
             <div key={feature.title} className="card card-hover p-5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lavender text-primary">

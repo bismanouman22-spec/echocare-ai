@@ -138,10 +138,10 @@ export default function MoodTracker() {
   const todayMood = summary?.today ? moodOf(summary.today) : null
 
   const stats = [
-    { label: 'Entries logged', value: String(summary?.total ?? 0), icon: HeartPulse, accent: 'from-[#db2777] to-[#f472b6]' },
-    { label: 'Average mood', value: summary && summary.total > 0 ? `${summary.average}/5` : '—', icon: BarChart3, accent: 'from-[#7c3aed] to-[#a855f7]' },
-    { label: 'Current streak', value: `${summary?.streak ?? 0} ${summary?.streak === 1 ? 'day' : 'days'}`, icon: Flame, accent: 'from-[#c026d3] to-[#f472b6]' },
-    { label: "Today's mood", value: todayMood ? `${todayMood.emoji} ${todayMood.label}` : 'Not logged', icon: CalendarDays, accent: 'from-[#9333ea] to-[#ec4899]' },
+    { label: 'Entries logged', value: String(summary?.total ?? 0), icon: HeartPulse, accent: 'from-[var(--grad-c)] to-[var(--grad-b)]' },
+    { label: 'Average mood', value: summary && summary.total > 0 ? `${summary.average}/5` : '—', icon: BarChart3, accent: 'from-[var(--grad-a)] to-[var(--grad-b)]' },
+    { label: 'Current streak', value: `${summary?.streak ?? 0} ${summary?.streak === 1 ? 'day' : 'days'}`, icon: Flame, accent: 'from-[var(--grad-b)] to-[var(--grad-c)]' },
+    { label: "Today's mood", value: todayMood ? `${todayMood.emoji} ${todayMood.label}` : 'Not logged', icon: CalendarDays, accent: 'from-[var(--grad-b)] to-[var(--grad-c)]' },
   ]
 
   return (
@@ -188,7 +188,7 @@ export default function MoodTracker() {
         <div className="space-y-6">
           <form onSubmit={logMood} className="card p-5 sm:p-6">
             <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#db2777] to-[#a855f7] text-white shadow-md">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white shadow-md">
                 <Sparkles size={16} />
               </span>
               <div>

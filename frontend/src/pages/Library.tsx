@@ -632,8 +632,8 @@ export default function Library() {
                   <div
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
                       lecture.kind === 'recorded'
-                        ? 'bg-gradient-to-br from-[#2563eb] to-[#7c3aed]'
-                        : 'bg-gradient-to-br from-[#7c3aed] to-[#c026d3]'
+                        ? 'bg-gradient-to-br from-[var(--grad-a)] to-[var(--grad-c)]'
+                        : 'bg-brand'
                     }`}
                   >
                     {lecture.kind === 'recorded' ? <FileAudio size={17} /> : <Mic size={17} />}
@@ -846,14 +846,14 @@ export default function Library() {
 
             {/* Audio player */}
             {detail.kind === 'recorded' && detail.has_audio && (
-              <div className="rounded-2xl border border-soft bg-gradient-to-br from-[#2b1560]/95 via-[#1d0f3b]/95 to-[#140a2b]/95 p-4 text-white">
+              <div className="hero-panel rounded-2xl border border-soft p-4 text-white">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#d8c9ff]">
                     <Play size={17} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold">Lecture recording</p>
-                    <p className="text-[11px] text-[#c4b5fd]/70">
+                    <p className="hero-accent text-[11px] opacity-70">
                       {formatBytes(detail.audio_size)} · {formatDuration(detail.duration_seconds)}
                     </p>
                   </div>
@@ -868,7 +868,7 @@ export default function Library() {
                 </div>
                 <div className="mt-3">
                   {audioLoading ? (
-                    <div className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-3 text-xs text-[#c4b5fd]/80">
+                    <div className="flex items-center gap-2 hero-accent rounded-xl bg-white/5 px-3 py-3 text-xs opacity-80">
                       <Loader2 size={14} className="animate-spin" /> Loading audio…
                     </div>
                   ) : audioError ? (
@@ -1329,7 +1329,7 @@ function UploadModal({
           />
           {file ? (
             <>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-lg">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white shadow-lg">
                 <FileAudio size={22} />
               </div>
               <p className="mt-3 max-w-full truncate text-sm font-bold text-ink">{file.name}</p>

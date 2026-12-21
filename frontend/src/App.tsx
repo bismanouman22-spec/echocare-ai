@@ -20,6 +20,7 @@ import Planner from './pages/Planner'
 import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
 import Tools from './pages/Tools'
+import Welcome from './pages/Welcome'
 
 function Splash() {
   return (
@@ -49,8 +50,13 @@ function LegacyHistoryRedirect() {
 
 function Protected() {
   const { user, loading } = useAuth()
+  const location = useLocation()
   if (loading) return <Splash />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) {
+    // Visitors who land on the home page see the intro site instead of being sent straight to login.
+    if (location.pathname === '/') return <Welcome />
+    return <Navigate to="/" replace />
+  }
   return <Layout />
 }
 

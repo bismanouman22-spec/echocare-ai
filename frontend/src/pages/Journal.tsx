@@ -180,7 +180,7 @@ export default function Journal() {
           <form onSubmit={saveEntry} className="card p-5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#db2777] to-[#a855f7] text-white shadow-md">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-white shadow-md">
                   {editingId !== null ? <Pencil size={14} /> : <Plus size={15} />}
                 </span>
                 {editingId !== null ? 'Edit entry' : 'New journal entry'}

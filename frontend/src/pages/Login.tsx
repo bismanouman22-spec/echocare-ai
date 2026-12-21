@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpenCheck,
   GraduationCap,
@@ -13,9 +14,9 @@ import {
   UserRound,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Logo } from '../components/Logo'
-import { ThemeToggle } from '../components/ThemeToggle'
+import { ThemePicker } from '../components/ThemePicker'
 import { useAuth } from '../context/AuthContext'
 
 const FEATURES = [
@@ -44,7 +45,8 @@ const FEATURES = [
 export default function Login() {
   const { login, register } = useAuth()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [searchParams] = useSearchParams()
+  const [mode, setMode] = useState<'login' | 'register'>(searchParams.get('mode') === 'register' ? 'register' : 'login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -85,33 +87,33 @@ export default function Login() {
       </div>
 
       {/* Brand showcase */}
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-[#2b1560] via-[#180c33] to-[#0c0619] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
-        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, #e879f9 0%, transparent 70%)', animationDelay: '-5s' }} />
-        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-30" style={{ background: 'radial-gradient(circle, #60a5fa 0%, transparent 70%)', animationDelay: '-8s' }} />
+      <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
+        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }} />
+        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-30" style={{ background: 'radial-gradient(circle, var(--c-primary) 0%, transparent 70%)', animationDelay: '-8s' }} />
 
-        <div className="relative flex items-center gap-3">
+        <Link to="/" className="relative flex w-fit items-center gap-3" aria-label="Back to EchoCare AI home">
           <Logo size={44} />
           <div>
             <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#c4b5fd]/65">Understand Every Lecture</p>
+            <p className="hero-accent text-[10px] font-semibold uppercase tracking-[0.22em] opacity-65">Understand Every Lecture</p>
           </div>
-          <span className="ml-auto rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#e9d5ff]">
+          <span className="hero-accent ml-4 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold">
             Version 2.0
           </span>
-        </div>
+        </Link>
 
-        <div className="relative max-w-xl">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-[#e9d5ff] backdrop-blur">
+        <div className="relative max-w-xl animate-fade-up">
+          <p className="hero-accent mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
-            Purple Dream 2.0 · AI learning platform
+            EchoCare AI 2.0 · AI learning platform
           </p>
           <h1 className="text-[42px] font-extrabold leading-[1.1] tracking-tight">
             Understand every lecture,
             <br />
             in the language <span className="text-gradient">you learn best.</span>
           </h1>
-          <p className="mt-5 max-w-lg text-[15px] leading-7 text-[#d6c9f5]/80">
+          <p className="hero-accent mt-5 max-w-lg text-[15px] leading-7 opacity-80">
             Your teacher speaks Urdu — EchoCare listens in real time, translates each sentence into English,
             explains it simply, and turns every lecture into notes, quizzes and flashcards.
           </p>
@@ -120,13 +122,13 @@ export default function Login() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-[#a78bfa]/40 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.09]"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9] text-white shadow-[0_6px_16px_-6px_rgba(139,92,246,0.9)]">
+                <div className="bg-brand shadow-brand flex h-9 w-9 items-center justify-center rounded-xl text-white">
                   <feature.icon size={17} />
                 </div>
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
-                <p className="mt-1 text-[12px] leading-5 text-[#cbbcf0]/70">{feature.text}</p>
+                <p className="hero-accent mt-1 text-[12px] leading-5 opacity-70">{feature.text}</p>
               </div>
             ))}
           </div>
@@ -137,22 +139,28 @@ export default function Login() {
             {[14, 26, 38, 18, 30, 42, 22, 34, 16, 28, 40, 20, 32, 14, 24, 36, 18, 28].map((height, index) => (
               <span
                 key={index}
-                className="w-1 rounded-full bg-gradient-to-t from-[#7c3aed] to-[#e879f9] opacity-70"
+                className="w-1 rounded-full bg-gradient-to-t from-[var(--grad-a)] to-[var(--grad-c)] opacity-70"
                 style={{ height, animation: `soundbar ${1 + (index % 5) * 0.18}s ease-in-out ${index * 0.08}s infinite` }}
               />
             ))}
           </div>
-          <span className="ml-3 text-[11px] text-[#cbbcf0]/50">Built for students who learn in a second language</span>
+          <span className="hero-accent ml-3 text-[11px] opacity-50">Built for students who learn in a second language</span>
         </div>
       </section>
 
       {/* Auth panel */}
       <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
         <div className="absolute right-5 top-5 z-20 sm:right-8 sm:top-6">
-          <ThemeToggle />
+          <ThemePicker />
         </div>
 
-        <div className="w-full max-w-md">
+        <div className="w-full max-w-md animate-fade-up">
+          <Link
+            to="/"
+            className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-soft bg-surface-solid/70 px-3.5 py-1.5 text-[11px] font-semibold text-muted shadow-sm backdrop-blur transition hover:border-lilac hover:text-primary"
+          >
+            <ArrowLeft size={13} /> Back to home
+          </Link>
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <Logo size={40} />
             <div>

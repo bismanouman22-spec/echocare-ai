@@ -36,63 +36,63 @@ const QUICK_ACTIONS = [
     label: 'Live Classroom',
     text: 'Capture a lecture as it happens',
     icon: Mic,
-    accent: 'from-[#7c3aed] to-[#9333ea]',
+    accent: 'from-[var(--grad-a)] to-[var(--grad-b)]',
   },
   {
     to: '/library?upload=1',
     label: 'Upload Recording',
     text: 'Add an MP3 or WAV lecture',
     icon: Upload,
-    accent: 'from-[#2563eb] to-[#7c3aed]',
+    accent: 'from-[var(--grad-a)] to-[var(--grad-c)]',
   },
   {
     to: '/assistant',
     label: 'Echo AI Assistant',
     text: 'Ask anything about your lectures',
     icon: MessageSquareText,
-    accent: 'from-[#c026d3] to-[#7c3aed]',
+    accent: 'from-[var(--grad-b)] to-[var(--grad-c)]',
   },
   {
     to: '/notes',
     label: 'AI Notes',
     text: 'Generate and polish study notes',
     icon: BookOpenCheck,
-    accent: 'from-[#7c3aed] to-[#4f46e5]',
+    accent: 'from-[var(--grad-b)] to-[var(--grad-a)]',
   },
   {
     to: '/tools',
     label: 'Study Tools',
     text: 'MCQs, flashcards and revision',
     icon: GraduationCap,
-    accent: 'from-[#0d9488] to-[#2563eb]',
+    accent: 'from-[var(--c-primary)] to-[var(--grad-a)]',
   },
   {
     to: '/planner',
     label: 'Study Planner',
     text: 'Plan tasks and deadlines',
     icon: CalendarCheck,
-    accent: 'from-[#db2777] to-[#9333ea]',
+    accent: 'from-[var(--grad-c)] to-[var(--grad-b)]',
   },
   {
     to: '/mood',
     label: 'Mood Tracker',
     text: 'Log how you feel each day',
     icon: Smile,
-    accent: 'from-[#ec4899] to-[#a855f7]',
+    accent: 'from-[var(--grad-c)] to-[var(--grad-a)]',
   },
   {
     to: '/journal',
     label: 'Journal',
     text: 'Reflect on lectures and study days',
     icon: NotebookPen,
-    accent: 'from-[#9333ea] to-[#db2777]',
+    accent: 'from-[var(--grad-b)] to-[var(--grad-c)]',
   },
   {
     to: '/search',
     label: 'Smart Search',
     text: 'Search transcripts and bookmarks',
     icon: Search,
-    accent: 'from-[#4f46e5] to-[#c026d3]',
+    accent: 'from-[var(--grad-a)] to-[var(--grad-c)]',
   },
 ]
 
@@ -156,7 +156,7 @@ function ActivityChart({ days }: { days: { date: string; label: string; lectures
               <div className="group relative flex w-full max-w-[38px] flex-1 items-end justify-center" title={`${day.label}: ${day.lectures} lecture(s), ${formatMinutes(day.minutes)}`}>
                 {height > 0 ? (
                   <div
-                    className="w-full origin-bottom animate-[grow-bar_0.7s_cubic-bezier(0.22,1,0.36,1)_both] rounded-t-lg bg-gradient-to-t from-[#6d28d9] via-[#8b5cf6] to-[#d8b4fe] shadow-[0_6px_18px_-8px_rgba(124,58,237,0.8)] transition group-hover:brightness-110"
+                    className="w-full bar-brand shadow-brand origin-bottom animate-[grow-bar_0.7s_cubic-bezier(0.22,1,0.36,1)_both] rounded-t-lg transition group-hover:brightness-110"
                     style={{ height: `${height}%`, animationDelay: `${index * 60}ms` }}
                   />
                 ) : (
@@ -291,24 +291,24 @@ export default function Dashboard() {
       )}
 
       {/* Hero */}
-      <section className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2b1560] via-[#1b0d38] to-[#100722] p-6 text-white shadow-[0_24px_60px_-30px_rgba(91,33,182,0.8)] sm:p-8">
-        <div className="orb -right-16 -top-20 h-72 w-72 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
-        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-40" style={{ background: 'radial-gradient(circle, #e879f9 0%, transparent 70%)', animationDelay: '-4s' }} />
+      <section className="hero-panel shadow-brand-lg relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
+        <div className="orb -right-16 -top-20 h-72 w-72 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
+        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-4s' }} />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[11px] font-semibold text-[#e9d5ff] backdrop-blur">
-              <Sparkles size={12} /> EchoCare AI 2.0
+            <p className="inline-flex items-center gap-2 hero-accent rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[11px] font-semibold backdrop-blur">
+              <Sparkles size={12} className="animate-sparkle" /> EchoCare AI 2.0
             </p>
             <h2 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
               Turn every Urdu lecture into understanding,
               <span className="text-gradient"> notes and practice.</span>
             </h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-[#d6c9f5]/80">
+            <p className="mt-3 hero-accent max-w-xl text-sm leading-6 opacity-80">
               Capture a class live or upload a recording — EchoCare transcribes, translates, explains and builds your
               study kit automatically.
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link to="/live" className="btn bg-white text-[#2b1560] hover:bg-white/90">
+              <Link to="/live" className="btn bg-white text-[color:var(--hero-from)] hover:bg-white/90">
                 <Mic size={15} /> Start live lecture
               </Link>
               <Link to="/assistant" className="btn border border-white/15 bg-white/10 text-white hover:bg-white/15">
@@ -324,7 +324,7 @@ export default function Dashboard() {
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-center backdrop-blur">
                 <p className="text-xl font-extrabold">{loading ? '—' : item.value}</p>
-                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#c4b5fd]/70">{item.label}</p>
+                <p className="mt-0.5 hero-accent text-[10px] font-semibold uppercase tracking-wider opacity-70">{item.label}</p>
               </div>
             ))}
           </div>
@@ -332,7 +332,7 @@ export default function Dashboard() {
       </section>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard
           icon={Library}
           value={String(stats?.lecture_count ?? 0)}
@@ -362,7 +362,7 @@ export default function Dashboard() {
           value={String(stats?.notes_ready ?? 0)}
           label="AI notes generated"
           hint="Notes ready"
-          accent="from-[#c026d3] to-[#7c3aed]"
+          accent="from-[var(--grad-b)] to-[var(--grad-c)]"
           loading={loading}
         />
       </div>
@@ -464,8 +464,8 @@ export default function Dashboard() {
                     <div
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
                         lecture.kind === 'recorded'
-                          ? 'bg-gradient-to-br from-[#2563eb] to-[#7c3aed]'
-                          : 'bg-gradient-to-br from-[#7c3aed] to-[#c026d3]'
+                          ? 'bg-gradient-to-br from-[var(--grad-a)] to-[var(--grad-c)]'
+                          : 'bg-brand'
                       }`}
                     >
                       {lecture.kind === 'recorded' ? <FileAudio size={16} /> : <Mic size={16} />}
@@ -586,7 +586,7 @@ export default function Dashboard() {
           <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
             <Layers size={15} className="text-primary" /> Quick actions
           </h3>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {QUICK_ACTIONS.map((action) => (
               <Link key={action.to} to={action.to} className="card card-hover group flex items-center gap-3.5 p-4">
                 <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${action.accent} text-white shadow-lg`}>

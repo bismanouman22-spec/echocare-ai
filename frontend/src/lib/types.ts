@@ -9,7 +9,7 @@ export interface UserPreferences {
   targetLang: string
   showExplanations: boolean
   fontSize: 'sm' | 'md' | 'lg'
-  theme: 'dark' | 'light'
+  theme: string
   notifications: NotificationPreferences
 }
 

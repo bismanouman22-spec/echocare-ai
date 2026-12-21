@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-mode="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -10,7 +10,12 @@
     <script>
       try {
         var storedTheme = localStorage.getItem('echocare.theme')
-        document.documentElement.setAttribute('data-theme', storedTheme === 'light' ? 'light' : 'dark')
+        var themeIds = { dark: 1, light: 1, midnight: 1, emerald: 1, sunset: 1, cyber: 1, rose: 1, ocean: 1, amber: 1 }
+        var lightThemes = { light: 1, rose: 1, ocean: 1, amber: 1 }
+        if (storedTheme && themeIds[storedTheme]) {
+          document.documentElement.setAttribute('data-theme', storedTheme)
+          document.documentElement.setAttribute('data-mode', lightThemes[storedTheme] ? 'light' : 'dark')
+        }
       } catch (e) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
