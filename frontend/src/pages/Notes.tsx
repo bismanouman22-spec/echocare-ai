@@ -22,6 +22,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { LanguagePair } from '../components/LanguagePair'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, Skeleton, Spinner, Toast } from '../components/ui'
@@ -416,9 +417,8 @@ export default function Notes() {
                       <h2 className="truncate text-lg font-extrabold tracking-tight text-ink">{detail.title}</h2>
                       {detail.subject && <span className="chip chip-primary">{detail.subject}</span>}
                     </div>
-                    <p className="mt-1 text-[11px] text-muted">
-                      {formatDate(detail.created_at)} · {languageName(detail.source_lang)} →{' '}
-                      {languageName(detail.target_lang)} · {detail.segments.length} sentences
+                    <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                      {formatDate(detail.created_at)} · <LanguagePair source={languageName(detail.source_lang)} target={languageName(detail.target_lang)} /> · {detail.segments.length} sentences
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

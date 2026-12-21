@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { LanguagePair } from '../components/LanguagePair'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { SlideSourcePicker, SlideViewer } from '../components/SlideDeckViewer'
@@ -1167,7 +1168,7 @@ export default function LiveClassroom() {
         subtitle="Speak or play your lecture — Urdu text, English translation and simple explanations appear live."
         actions={
           <span className="chip chip-neutral">
-            <LanguagesIcon size={12} /> {languageName(sourceLang)} → {languageName(targetLang)}
+            <LanguagesIcon size={12} /> <LanguagePair source={languageName(sourceLang)} target={languageName(targetLang)} />
           </span>
         }
       />

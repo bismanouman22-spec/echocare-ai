@@ -59,7 +59,7 @@ const FEATURES = [
   {
     icon: MessageSquareText,
     title: 'Echo AI Assistant',
-    text: 'Ask any educational question, translate Urdu ↔ English, or ask questions grounded in one of your saved lectures with clear source separation.',
+    text: 'Ask any educational question, translate between Urdu and English, or ask questions grounded in one of your saved lectures with clear source separation.',
   },
   {
     icon: ListChecks,

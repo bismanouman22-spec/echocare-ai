@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { LanguagePair } from '../components/LanguagePair'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, Skeleton, Spinner, Toast } from '../components/ui'
 import { api } from '../lib/api'
@@ -325,9 +326,7 @@ export default function SearchPage() {
                         <span className="inline-flex items-center gap-1">
                           <FileText size={11} /> {lecture.segment_count} sentences
                         </span>
-                        <span>
-                          {languageName(lecture.source_lang)} → {languageName(lecture.target_lang)}
-                        </span>
+                        <LanguagePair source={languageName(lecture.source_lang)} target={languageName(lecture.target_lang)} />
                       </p>
                       {(lecture.preview_original || lecture.preview_translation) && (
                         <div className="mt-3 grid gap-2 rounded-xl bg-surface2/70 px-3.5 py-2.5 sm:grid-cols-2">

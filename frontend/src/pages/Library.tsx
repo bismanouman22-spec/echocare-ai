@@ -28,6 +28,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { LanguagePair } from '../components/LanguagePair'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, ConfirmDialog, Modal, ProgressBar, Skeleton, Spinner, Toast } from '../components/ui'
@@ -691,7 +692,7 @@ export default function Library() {
                     <FileText size={11} /> {lecture.segment_count} sentences
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <LanguagesIcon size={11} /> {languageName(lecture.source_lang)} → {languageName(lecture.target_lang)}
+                    <LanguagesIcon size={11} /> <LanguagePair source={languageName(lecture.source_lang)} target={languageName(lecture.target_lang)} />
                   </span>
                   {lecture.has_audio && (
                     <span className="inline-flex items-center gap-1">

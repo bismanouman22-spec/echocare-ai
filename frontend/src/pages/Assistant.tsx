@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   BookOpenCheck,
   Bot,
   Check,
@@ -564,7 +565,7 @@ export default function Assistant() {
                   ))}
                 </div>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[10.5px] text-muted">
-                  <span className="chip chip-neutral"><Languages size={10} /> Urdu ↔ English</span>
+                  <span className="chip chip-neutral"><Languages size={10} /> Urdu <ArrowLeftRight size={10} aria-hidden="true" /> English</span>
                   <span className="chip chip-neutral"><Lightbulb size={10} /> Simple explanations</span>
                   <span className="chip chip-neutral"><GraduationCap size={10} /> Study help</span>
                   <span className="chip chip-neutral"><Search size={10} /> Transcript Q&amp;A</span>

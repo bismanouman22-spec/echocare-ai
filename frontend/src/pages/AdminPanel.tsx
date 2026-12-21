@@ -33,8 +33,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
+import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
+import { MoodIcon } from '../components/MoodIcon'
 import { ReminderBell } from '../components/ReminderBell'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
@@ -1065,7 +1067,7 @@ export default function AdminPanel() {
                           <div key={row.mood}>
                             <div className="mb-1 flex items-center justify-between text-xs">
                               <span className="flex items-center gap-1.5 font-semibold text-ink">
-                                <span aria-hidden="true">{row.option.emoji}</span> {row.option.label}
+                                <MoodIcon mood={row.option} size={14} className="text-primary" /> {row.option.label}
                               </span>
                               <span className="text-muted">{row.count}</span>
                             </div>
@@ -1181,8 +1183,8 @@ export default function AdminPanel() {
                           const option = moodOf(entry.mood)
                           return (
                             <li key={entry.id} className="flex items-start gap-3 px-5 py-3">
-                              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${option.blob} text-base shadow-sm`} aria-hidden="true">
-                                {option.emoji}
+                              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${option.blob} text-white shadow-sm`}>
+                                <MoodIcon mood={option} size={17} />
                               </span>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-[13px] font-semibold text-ink">
@@ -1370,7 +1372,7 @@ export default function AdminPanel() {
                             <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted">{formatDateOnly(user.created_at)}</td>
                             <td className="whitespace-nowrap px-4 py-3.5">
                               <span className="chip chip-neutral">
-                                {user.source_lang} → {user.target_lang}
+                                <LanguagePair source={user.source_lang} target={user.target_lang} />
                               </span>
                             </td>
                             <td className="px-4 py-3.5">
@@ -1667,8 +1669,8 @@ export default function AdminPanel() {
                     loading={moodsLoading && !moodData}
                   />
                   <AdminStat
-                    icon={Sparkles}
-                    value={topMood ? `${topMood.emoji} ${topMood.label}` : '—'}
+                    icon={topMood ? topMood.icon : Sparkles}
+                    value={topMood ? topMood.label : '—'}
                     label="Most common mood"
                     hint={topMoodKey ? `${moodSummary?.by_mood?.[topMoodKey] ?? 0} check-ins` : 'No data'}
                     accent="from-[var(--grad-b)] to-[var(--grad-c)]"
@@ -1716,7 +1718,7 @@ export default function AdminPanel() {
                                 <div key={row.mood.key}>
                                   <div className="mb-1 flex items-center justify-between text-xs">
                                     <span className="flex items-center gap-1.5 font-semibold text-ink">
-                                      <span aria-hidden="true">{row.mood.emoji}</span> {row.mood.label}
+                                      <MoodIcon mood={row.mood} size={14} className="text-primary" /> {row.mood.label}
                                     </span>
                                     <span className="text-muted">{row.count}</span>
                                   </div>
@@ -1781,7 +1783,9 @@ export default function AdminPanel() {
                                 : 'border-soft bg-surface2/60 text-muted hover:border-lilac hover:text-ink'
                             }`}
                           >
-                            <span aria-hidden="true">{mood.emoji}</span> {mood.label} · {moodSummary?.by_mood?.[mood.key] ?? 0}
+                            <span className="inline-flex items-center gap-1">
+                              <MoodIcon mood={mood} size={12} /> {mood.label} · {moodSummary?.by_mood?.[mood.key] ?? 0}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -1809,8 +1813,8 @@ export default function AdminPanel() {
                           const option = moodOf(entry.mood)
                           return (
                             <li key={entry.id} className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-lavender/40">
-                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${option.blob} text-lg shadow-sm`} aria-hidden="true">
-                                {option.emoji}
+                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${option.blob} text-white shadow-sm`}>
+                                <MoodIcon mood={option} size={19} />
                               </span>
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -1905,7 +1909,7 @@ export default function AdminPanel() {
                                 <h3 className="text-[15px] font-bold leading-snug text-ink">{entry.title}</h3>
                                 {option && (
                                   <span className={`chip border px-2 py-0.5 text-[10.5px] ${option.chip}`}>
-                                    <span aria-hidden="true">{option.emoji}</span> {option.label}
+                                    <MoodIcon mood={option} size={12} /> {option.label}
                                   </span>
                                 )}
                               </div>
@@ -2789,7 +2793,7 @@ export default function AdminPanel() {
             <div className="flex flex-wrap items-center gap-2">
               {openJournal.mood && (
                 <span className={`chip border px-2 py-0.5 text-[10.5px] ${moodOf(openJournal.mood).chip}`}>
-                  <span aria-hidden="true">{moodOf(openJournal.mood).emoji}</span> {moodOf(openJournal.mood).label}
+                  <MoodIcon mood={moodOf(openJournal.mood)} size={12} /> {moodOf(openJournal.mood).label}
                 </span>
               )}
               {openJournal.tags

@@ -22,6 +22,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { LanguagePair } from '../components/LanguagePair'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, ProgressBar, Skeleton } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -480,9 +481,7 @@ export default function Dashboard() {
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted">
                         <span>{formatShortDate(lecture.created_at)}</span>
                         <span className="text-soft">·</span>
-                        <span>
-                          {languageName(lecture.source_lang)} → {languageName(lecture.target_lang)}
-                        </span>
+                        <LanguagePair source={languageName(lecture.source_lang)} target={languageName(lecture.target_lang)} />
                         <span className="text-soft">·</span>
                         <span>{lecture.segment_count} sentences</span>
                       </p>

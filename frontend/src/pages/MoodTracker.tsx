@@ -9,7 +9,9 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { MoodIcon } from '../components/MoodIcon'
 import { Alert, Skeleton, Spinner, Toast } from '../components/ui'
 import { api } from '../lib/api'
 import { formatShortDate } from '../lib/format'
@@ -125,10 +127,10 @@ export function MoodTrackerView() {
   }, [entries])
 
   const moodCounts = useMemo(() => {
-    const counts: { key: string; label: string; emoji: string; count: number; bar: string }[] = []
+    const counts: { key: string; label: string; icon: typeof HeartPulse; count: number; bar: string }[] = []
     for (const mood of MOODS) {
       const count = summary?.by_mood?.[mood.key] ?? 0
-      if (count > 0) counts.push({ key: mood.key, label: mood.label, emoji: mood.emoji, count, bar: mood.bar })
+      if (count > 0) counts.push({ key: mood.key, label: mood.label, icon: mood.icon, count, bar: mood.bar })
     }
     return counts.sort((a, b) => b.count - a.count)
   }, [summary])
@@ -136,11 +138,23 @@ export function MoodTrackerView() {
   const maxMoodCount = Math.max(1, ...moodCounts.map((item) => item.count))
   const todayMood = summary?.today ? moodOf(summary.today) : null
 
-  const stats = [
+  const stats: { label: string; value: ReactNode; icon: typeof HeartPulse; accent: string }[] = [
     { label: 'Entries logged', value: String(summary?.total ?? 0), icon: HeartPulse, accent: 'from-[var(--grad-c)] to-[var(--grad-b)]' },
     { label: 'Average mood', value: summary && summary.total > 0 ? `${summary.average}/5` : '—', icon: BarChart3, accent: 'from-[var(--grad-a)] to-[var(--grad-b)]' },
     { label: 'Current streak', value: `${summary?.streak ?? 0} ${summary?.streak === 1 ? 'day' : 'days'}`, icon: Flame, accent: 'from-[var(--grad-b)] to-[var(--grad-c)]' },
-    { label: "Today's mood", value: todayMood ? `${todayMood.emoji} ${todayMood.label}` : 'Not logged', icon: CalendarDays, accent: 'from-[var(--grad-b)] to-[var(--grad-c)]' },
+    {
+      label: "Today's mood",
+      value: todayMood ? (
+        <span className="inline-flex items-center gap-1.5">
+          <MoodIcon mood={todayMood} size={20} className="shrink-0 text-primary" />
+          {todayMood.label}
+        </span>
+      ) : (
+        'Not logged'
+      ),
+      icon: CalendarDays,
+      accent: 'from-[var(--grad-b)] to-[var(--grad-c)]',
+    },
   ]
 
   return (
@@ -211,9 +225,7 @@ export function MoodTrackerView() {
                         <Check size={10} strokeWidth={3} />
                       </span>
                     )}
-                    <span className="text-2xl leading-none" aria-hidden="true">
-                      {mood.emoji}
-                    </span>
+                    <MoodIcon mood={mood} size={26} className={active ? 'text-primary' : 'text-muted'} />
                     <span className={`text-[11px] font-semibold ${active ? 'text-primary-dark' : 'text-muted'}`}>{mood.label}</span>
                   </button>
                 )
@@ -263,7 +275,7 @@ export function MoodTrackerView() {
                   <div key={item.key}>
                     <div className="mb-1 flex items-center justify-between text-xs">
                       <span className="flex items-center gap-1.5 font-semibold text-ink">
-                        <span aria-hidden="true">{item.emoji}</span> {item.label}
+                        <item.icon size={13} className="text-primary" aria-hidden="true" /> {item.label}
                       </span>
                       <span className="text-muted">{item.count}</span>
                     </div>
@@ -298,8 +310,8 @@ export function MoodTrackerView() {
                     }`}
                   >
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">{day.label}</span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-solid text-lg shadow-sm">
-                      {mood ? <span aria-hidden="true">{mood.emoji}</span> : <span className="h-1.5 w-1.5 rounded-full bg-soft" />}
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-full bg-surface-solid shadow-sm ${mood ? `bg-gradient-to-br ${mood.blob} text-white` : ''}`}>
+                      {mood ? <MoodIcon mood={mood} size={16} /> : <span className="h-1.5 w-1.5 rounded-full bg-soft" />}
                     </span>
                     <span className="text-[10px] font-medium text-muted/80">{day.dayNumber}</span>
                   </div>
@@ -337,8 +349,8 @@ export function MoodTrackerView() {
                   const mood = moodOf(entry.mood)
                   return (
                     <li key={entry.id} className="group flex items-start gap-3 px-5 py-3.5 transition hover:bg-lavender/50">
-                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${mood.blob} text-lg shadow-sm`} aria-hidden="true">
-                        {mood.emoji}
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${mood.blob} text-white shadow-sm`}>
+                        <MoodIcon mood={mood} size={19} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">

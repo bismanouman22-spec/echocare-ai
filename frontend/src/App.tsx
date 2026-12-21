@@ -14,6 +14,7 @@ import Languages from './pages/Languages'
 import Library from './pages/Library'
 import LiveClassroom from './pages/LiveClassroom'
 import Login from './pages/Login'
+import NotFound from './pages/NotFound'
 import Notes from './pages/Notes'
 import Planner from './pages/Planner'
 import SearchPage from './pages/SearchPage'
@@ -108,8 +109,8 @@ export default function App() {
           <Route path="/languages" element={<Languages />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/about" element={<About />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AssistantProvider>
   )

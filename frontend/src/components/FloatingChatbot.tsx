@@ -4,6 +4,7 @@ import {
   Bot,
   Check,
   Copy,
+  Hand,
   Languages as LanguagesIcon,
   Maximize2,
   Minus,
@@ -320,7 +321,10 @@ export function FloatingChatbot() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[12px] font-bold text-ink">
-                Hi {firstName}! I&apos;m Echo AI <span aria-hidden="true">👋</span>
+                <span className="inline-flex items-center gap-1">
+                  Hi {firstName}! I&apos;m Echo AI
+                  <Hand size={13} className="inline-block animate-wiggle text-amber-500" aria-hidden="true" />
+                </span>
               </p>
               <button
                 type="button"

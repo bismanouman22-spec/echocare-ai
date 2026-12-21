@@ -21,6 +21,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { LanguagePair } from '../components/LanguagePair'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, Spinner, Toast, Toggle } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -452,7 +453,7 @@ export default function Settings() {
                 <div>
                   <p className="text-[13px] font-semibold text-ink">Default languages</p>
                   <p className="mt-0.5 text-[11.5px] text-muted">
-                    {languageName(sourceLang)} → {languageName(targetLang)}
+                    <LanguagePair source={languageName(sourceLang)} target={languageName(targetLang)} />
                   </p>
                 </div>
                 <Link to="/languages" className="shrink-0 text-xs font-semibold text-primary hover:text-primary-dark">

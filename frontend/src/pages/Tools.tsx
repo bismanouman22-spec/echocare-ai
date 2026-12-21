@@ -678,7 +678,7 @@ function FlashcardTool({
                   disabled={busyCard === card.id}
                 >
                   {busyCard === card.id ? <Spinner size={13} /> : card.learned ? <CheckCircle2 size={14} /> : <Check size={14} />}
-                  {card.learned ? 'Learned ✓' : 'Mark as learned'}
+                  {card.learned ? 'Learned' : 'Mark as learned'}
                 </button>
                 <button type="button" className="btn-ghost px-3 py-2 text-xs" onClick={() => go(1)}>
                   Next <ChevronRight size={15} />

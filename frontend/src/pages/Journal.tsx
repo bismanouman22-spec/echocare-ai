@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { MoodIcon } from '../components/MoodIcon'
 import { Alert, ConfirmDialog, Skeleton, Spinner, Toast } from '../components/ui'
 import { api } from '../lib/api'
 import { formatShortDate } from '../lib/format'
@@ -198,38 +199,56 @@ export function JournalView() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label" htmlFor="journal-mood">
-                    Mood
-                  </label>
-                  <select
-                    id="journal-mood"
-                    className="input"
-                    value={mood}
-                    onChange={(event) => setMood(event.target.value)}
-                    disabled={saving}
-                  >
-                    <option value="">No mood</option>
-                    {MOODS.map((option) => (
-                      <option key={option.key} value={option.key}>
-                        {option.emoji} {option.label}
-                      </option>
-                    ))}
-                  </select>
+              <div>
+                <label className="label" htmlFor="journal-tags">
+                  Tags
+                </label>
+                <input
+                  id="journal-tags"
+                  className="input"
+                  placeholder="exams, biology"
+                  value={tags}
+                  onChange={(event) => setTags(event.target.value)}
+                  disabled={saving}
+                />
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="label mb-0">Mood</span>
+                  {mood && (
+                    <button
+                      type="button"
+                      onClick={() => setMood('')}
+                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-muted transition hover:text-bad"
+                      disabled={saving}
+                    >
+                      <X size={11} /> Clear mood
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <label className="label" htmlFor="journal-tags">
-                    Tags
-                  </label>
-                  <input
-                    id="journal-tags"
-                    className="input"
-                    placeholder="exams, biology"
-                    value={tags}
-                    onChange={(event) => setTags(event.target.value)}
-                    disabled={saving}
-                  />
+                <div role="group" aria-label="Mood" className="grid grid-cols-4 gap-2">
+                  {MOODS.map((option) => {
+                    const active = mood === option.key
+                    return (
+                      <button
+                        key={option.key}
+                        type="button"
+                        onClick={() => setMood(active ? '' : option.key)}
+                        aria-pressed={active}
+                        title={option.label}
+                        disabled={saving}
+                        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-2 py-2 text-[10.5px] font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          active
+                            ? `border-transparent bg-primary-soft text-primary-dark shadow-sm ring-2 ${option.ring}`
+                            : 'border-soft bg-surface2/50 text-muted hover:-translate-y-0.5 hover:border-lilac hover:bg-surface2 hover:text-ink'
+                        }`}
+                      >
+                        <MoodIcon mood={option} size={18} className={active ? 'text-primary' : ''} />
+                        {option.label}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 
@@ -313,7 +332,7 @@ export function JournalView() {
                           <h3 className="text-[15px] font-bold leading-snug text-ink">{entry.title}</h3>
                           {entryMood && (
                             <span className={`chip border px-2 py-0.5 text-[10.5px] ${entryMood.chip}`}>
-                              <span aria-hidden="true">{entryMood.emoji}</span> {entryMood.label}
+                              <MoodIcon mood={entryMood} size={12} /> {entryMood.label}
                             </span>
                           )}
                         </div>
@@ -370,8 +389,8 @@ export function JournalView() {
                             </span>
                           ))}
                           {entryMood && (
-                            <span className="ml-auto text-[10.5px] text-muted/70">
-                              Mood: {entryMood.emoji} {entryMood.label}
+                            <span className="ml-auto inline-flex items-center gap-1 text-[10.5px] text-muted/70">
+                              Mood: <MoodIcon mood={entryMood} size={12} /> {entryMood.label}
                             </span>
                           )}
                         </div>

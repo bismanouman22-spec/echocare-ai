@@ -24,6 +24,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Ambient } from '../components/Ambient'
 import { FloatingChatbot } from '../components/FloatingChatbot'
+import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
@@ -632,7 +633,7 @@ export default function Welcome() {
                 Pick your languages <ArrowRight size={15} />
               </Link>
               <span className="hero-accent inline-flex items-center gap-1.5 text-[11px] opacity-70">
-                <Upload size={12} /> Defaults to Urdu → English, change anytime
+                <Upload size={12} /> Defaults to <LanguagePair source="Urdu" target="English" />, change anytime
               </span>
             </div>
           </div>
