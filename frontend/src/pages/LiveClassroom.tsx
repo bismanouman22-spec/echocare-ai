@@ -13,6 +13,7 @@ import {
   MicOff,
   Pause,
   Play,
+  Presentation,
   RotateCcw,
   Sparkles,
   Square,
@@ -20,21 +21,51 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
-import { Alert } from '../components/ui'
+import { SlideSourcePicker, SlideViewer } from '../components/SlideDeckViewer'
+import { Alert, Modal } from '../components/ui'
+import { usePageAssistantContext } from '../context/AssistantContext'
 import { useAuth } from '../context/AuthContext'
+import { useLanguages } from '../context/LanguageContext'
 import { api, getToken, wsUrl } from '../lib/api'
 import { formatClock, isUrduText, normalizeForDedupe } from '../lib/format'
-import { canonicalLanguage, languageName, SPEECH_LANGUAGES, TARGET_LANGUAGES } from '../lib/languages'
+import { canonicalLanguage, languageName } from '../lib/languages'
+import { disposeSlideDeck, loadSlideDeck, slideKindForName } from '../lib/slides'
+import type { LoadedSlideDeck, SlideDeckSource } from '../lib/slides'
+import {
+  getDeckPosition,
+  getRememberedDeckId,
+  getStoredDeck,
+  rememberDeckPosition,
+  rememberLastDeck,
+} from '../lib/slideStore'
 import { LiveTranscriber, requestMicrophone, speechSupported, isEmbeddedBrowser } from '../lib/speech'
 import type { LiveSegment, LiveSummary } from '../lib/types'
 
 type Phase = 'idle' | 'connecting' | 'live' | 'paused' | 'stopping' | 'finished'
 type Connection = 'offline' | 'connecting' | 'online'
 type MicState = 'idle' | 'listening' | 'denied'
+
+const SPLIT_KEY = 'echocare.slides.split'
+const SPLIT_MIN = 30
+const SPLIT_MAX = 72
+
+function clampSplit(value: number): number {
+  return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, Math.round(value * 10) / 10))
+}
+
+function initialSplitPct(): number {
+  try {
+    const raw = localStorage.getItem(SPLIT_KEY)
+    const value = raw ? Number(raw) : NaN
+    return Number.isFinite(value) ? clampSplit(value) : 50
+  } catch {
+    return 50
+  }
+}
 
 function defaultTitle(): string {
   return `Live lecture — ${new Date().toLocaleDateString(undefined, {
@@ -89,6 +120,7 @@ function Waveform({ active, bars = 26, className = '' }: { active: boolean; bars
 
 export default function LiveClassroom() {
   const { user } = useAuth()
+  const { languages, speechLanguages, ready: languagesReady } = useLanguages()
   const prefs = user?.preferences ?? {}
 
   const [title, setTitle] = useState(defaultTitle())
@@ -107,6 +139,14 @@ export default function LiveClassroom() {
   const [elapsed, setElapsed] = useState(0)
   const [translationErrorShown, setTranslationErrorShown] = useState(false)
   const [generatingSummary, setGeneratingSummary] = useState(false)
+  const [deck, setDeck] = useState<LoadedSlideDeck | null>(null)
+  const [slideIndex, setSlideIndex] = useState(0)
+  const [slideTexts, setSlideTexts] = useState<string[]>([])
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [slidesLoading, setSlidesLoading] = useState(false)
+  const [slidesError, setSlidesError] = useState('')
+  const [splitPct, setSplitPct] = useState(initialSplitPct)
+  const [draggingSplit, setDraggingSplit] = useState(false)
 
   const wsRef = useRef<WebSocket | null>(null)
   const transcriberRef = useRef<LiveTranscriber | null>(null)
@@ -121,12 +161,31 @@ export default function LiveClassroom() {
   const summaryTimeoutRef = useRef<number | null>(null)
   const recentFinalsRef = useRef<string[]>([])
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const deckRef = useRef<LoadedSlideDeck | null>(null)
+  const openingRef = useRef(0)
+  const mountedRef = useRef(true)
+  const splitPctRef = useRef(splitPct)
+  const splitContainerRef = useRef<HTMLDivElement | null>(null)
 
   const showExplanations = prefs.showExplanations !== false
   const fontClass =
     prefs.fontSize === 'sm' ? 'text-base md:text-lg' : prefs.fontSize === 'lg' ? 'text-xl md:text-2xl' : 'text-lg md:text-xl'
   const sourceRtl = isUrduText(sourceLang)
   const targetRtl = isUrduText(targetLang)
+
+  useEffect(() => {
+    if (!languagesReady) return
+    if (!speechLanguages.some((language) => language.code === sourceLang) && speechLanguages.length > 0) {
+      setSourceLang(speechLanguages[0].code)
+    }
+    if (!languages.some((language) => language.code === targetLang) && languages.length > 0) {
+      setTargetLang(
+        languages.find((language) => language.code === 'en-US')?.code ??
+          languages.find((language) => language.code !== sourceLang)?.code ??
+          languages[0].code,
+      )
+    }
+  }, [languagesReady, languages, speechLanguages, sourceLang, targetLang])
 
   const updatePhase = (next: Phase) => {
     phaseRef.current = next
@@ -545,12 +604,522 @@ export default function LiveClassroom() {
     updatePhase('idle')
   }
 
+  /* ------------------------------------------------------------ lecture slides */
+
+  const closeDeck = useCallback(() => {
+    openingRef.current += 1
+    const current = deckRef.current
+    deckRef.current = null
+    setDeck(null)
+    setSlideIndex(0)
+    setSlideTexts([])
+    setSlidesError('')
+    setSlidesLoading(false)
+    rememberLastDeck(null)
+    if (current) disposeSlideDeck(current)
+  }, [])
+
+  const openDeckSource = useCallback(async (source: SlideDeckSource) => {
+    const token = ++openingRef.current
+    setSlidesError('')
+    setSlidesLoading(true)
+    try {
+      const kind = slideKindForName(source.name)
+      if (!kind) throw new Error('Unsupported slide file. Please use a PDF or PowerPoint (.pptx) file.')
+      const loaded = await loadSlideDeck(source, kind)
+      if (!mountedRef.current || token !== openingRef.current) {
+        disposeSlideDeck(loaded)
+        return
+      }
+      const previous = deckRef.current
+      const startIndex = Math.min(getDeckPosition(source.id), Math.max(0, loaded.slideCount - 1))
+      deckRef.current = loaded
+      setDeck(loaded)
+      setSlideIndex(startIndex)
+      setSlideTexts(loaded.slideTexts)
+      rememberLastDeck(source.id)
+      rememberDeckPosition(source.id, startIndex)
+      setPickerOpen(false)
+      if (previous) disposeSlideDeck(previous)
+    } catch (err: any) {
+      if (token !== openingRef.current || !mountedRef.current) return
+      setSlidesError(err?.message ?? 'Could not open these slides. Please try another file.')
+    } finally {
+      if (mountedRef.current && token === openingRef.current) setSlidesLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    mountedRef.current = true
+    const rememberedId = getRememberedDeckId()
+    if (rememberedId) {
+      void (async () => {
+        const record = await getStoredDeck(rememberedId)
+        if (cancelled || !mountedRef.current) return
+        if (record) await openDeckSource(record)
+        else rememberLastDeck(null)
+      })()
+    }
+    return () => {
+      cancelled = true
+      mountedRef.current = false
+      openingRef.current += 1
+      const current = deckRef.current
+      deckRef.current = null
+      if (current) disposeSlideDeck(current)
+    }
+  }, [openDeckSource])
+
+  const handleSlideChange = useCallback((next: number) => {
+    const current = deckRef.current
+    if (!current) return
+    const clamped = Math.min(Math.max(0, next), Math.max(0, current.slideCount - 1))
+    setSlideIndex(clamped)
+    rememberDeckPosition(current.id, clamped)
+  }, [])
+
+  const handleSlideTextsUpdate = useCallback((texts: string[]) => setSlideTexts(texts), [])
+
+  const applySplit = useCallback((value: number) => {
+    const clamped = clampSplit(value)
+    splitPctRef.current = clamped
+    setSplitPct(clamped)
+    try {
+      localStorage.setItem(SPLIT_KEY, String(clamped))
+    } catch {
+      /* storage unavailable */
+    }
+  }, [])
+
+  const onSplitPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    const container = splitContainerRef.current
+    if (!container) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    try {
+      handle.setPointerCapture(event.pointerId)
+    } catch {
+      /* capture unsupported */
+    }
+    setDraggingSplit(true)
+    const update = (clientX: number) => {
+      const rect = container.getBoundingClientRect()
+      if (rect.width <= 0) return
+      // Slides sit on the right, so a divider closer to the left edge means wider slides.
+      applySplit(100 - ((clientX - rect.left) / rect.width) * 100)
+    }
+    update(event.clientX)
+    const onMove = (moveEvent: PointerEvent) => update(moveEvent.clientX)
+    const onEnd = () => {
+      setDraggingSplit(false)
+      handle.removeEventListener('pointermove', onMove)
+      handle.removeEventListener('pointerup', onEnd)
+      handle.removeEventListener('pointercancel', onEnd)
+      try {
+        handle.releasePointerCapture(event.pointerId)
+      } catch {
+        /* already released */
+      }
+    }
+    handle.addEventListener('pointermove', onMove)
+    handle.addEventListener('pointerup', onEnd)
+    handle.addEventListener('pointercancel', onEnd)
+  }
+
+  const onSplitKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      applySplit(splitPctRef.current + 2)
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      applySplit(splitPctRef.current - 2)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      applySplit(SPLIT_MAX)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      applySplit(SPLIT_MIN)
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      applySplit(50)
+    }
+  }
+
+  const assistantContext = useMemo(() => {
+    const transcriptLines = segments
+      .filter((segment) => segment.original.trim())
+      .slice(-12)
+      .map((segment) => {
+        const original = segment.original.trim().slice(0, 260)
+        const translation =
+          segment.translation && segment.translation.trim() && segment.translation.trim() !== original
+            ? ` → ${segment.translation.trim().slice(0, 260)}`
+            : ''
+        return `${original}${translation}`
+      })
+    const phaseNote =
+      phase === 'live'
+        ? 'The lecture is being transcribed and translated live right now.'
+        : phase === 'paused'
+          ? 'The live lecture is currently paused.'
+          : phase === 'connecting'
+            ? 'The live lecture is connecting.'
+            : phase === 'stopping'
+              ? 'The live lecture has just ended and the transcript is being processed.'
+              : phase === 'finished'
+                ? 'The live lecture has ended.'
+                : 'No live lecture is running yet.'
+    const currentSlideText = deck ? (slideTexts[slideIndex] || '').trim() : ''
+    let relatedText = ''
+    if (deck) {
+      const parts: string[] = []
+      let total = 0
+      for (let index = 0; index < slideTexts.length && total < 6000; index++) {
+        if (index === slideIndex) continue
+        const text = (slideTexts[index] || '').trim()
+        if (!text) continue
+        const part = `Slide ${index + 1}: ${text}`
+        parts.push(part)
+        total += part.length
+      }
+      relatedText = parts.join('\n\n').slice(0, 6000)
+    }
+    const deckSummary = deck
+      ? `Live Classroom with lecture slides open side by side with live translation. Slides: "${deck.name}" (${deck.slideCount} slides). The student is viewing slide ${slideIndex + 1} of ${deck.slideCount}. ${phaseNote}`
+      : `Live Classroom translation page. ${phaseNote} The student can upload lecture slides to view them beside the live translation.`
+    return {
+      title: deck ? deck.name : title.trim() || 'Live Classroom',
+      summary: deckSummary,
+      slides: deck
+        ? {
+            name: deck.name,
+            current: slideIndex + 1,
+            total: deck.slideCount,
+            currentText: currentSlideText || '(No selectable text on this slide.)',
+            relatedText: relatedText || undefined,
+          }
+        : undefined,
+      transcript: transcriptLines.length > 0 ? transcriptLines : undefined,
+    }
+  }, [deck, slideIndex, slideTexts, segments, phase, title])
+
+  usePageAssistantContext(assistantContext)
+
   const running = phase === 'live' || phase === 'connecting' || phase === 'stopping' || phase === 'paused'
   const aiReady = geminiReady ?? healthGemini
   const latestExplanation = [...segments].reverse().find((segment) => segment.explanation)
   const lastSegment = segments.length > 0 ? segments[segments.length - 1] : null
   const savedId = summary?.lecture_id ?? null
   const waveformActive = phase === 'live' && mic === 'listening'
+
+  const transcriptPanel = (
+    <div className="card flex min-h-[520px] flex-col overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-soft px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <AudioLines size={17} className="text-primary" />
+          <h2 className="text-sm font-bold text-ink">Live transcript</h2>
+          {phase === 'live' && (
+            <span className="flex items-center gap-1.5 rounded-full border border-bad-border bg-bad-soft px-2 py-0.5 text-[10px] font-bold tracking-wider text-bad">
+              <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
+            </span>
+          )}
+          {phase === 'paused' && (
+            <span className="chip chip-warn">
+              <Pause size={10} /> Paused
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:block">
+            <Waveform active={waveformActive} />
+          </div>
+          <div className="hidden items-center gap-1.5 text-[11px] text-muted md:flex">
+            <span>{languageName(sourceLang)}</span>
+            <ArrowRight size={11} />
+            <span>{languageName(targetLang)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="@container flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: deck ? '70vh' : '62vh' }}>
+        {segments.length === 0 && !interim && (
+          <div className="flex h-full min-h-[380px] flex-col items-center justify-center px-6 text-center">
+            <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+              <Mic size={26} />
+              {phase === 'live' && (
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-bad">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                </span>
+              )}
+            </div>
+            <h3 className="text-sm font-semibold text-ink">
+              {phase === 'live'
+                ? 'Listening for your lecturer…'
+                : phase === 'paused'
+                  ? 'Lecture paused — press Resume to continue'
+                  : phase === 'connecting'
+                    ? 'Connecting to the live classroom…'
+                    : 'Your transcript will appear here'}
+            </h3>
+            <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted">
+              {phase === 'live' || phase === 'paused' ? (
+                <>
+                  Speak clearly near the microphone. Each finished sentence is translated to{' '}
+                  <span className="font-semibold text-ink">{languageName(targetLang)}</span> with a simple AI
+                  explanation.
+                </>
+              ) : (
+                <>
+                  Press &ldquo;Start live lecture&rdquo;, allow the microphone, and begin speaking or playing your
+                  lecture. Finished sentences appear side by side in{' '}
+                  <span className="font-semibold text-ink">{languageName(sourceLang)}</span> and{' '}
+                  <span className="font-semibold text-ink">{languageName(targetLang)}</span>.
+                </>
+              )}
+            </p>
+            <div className="mt-5">
+              {phase === 'live' || phase === 'paused' ? (
+                <Waveform active={waveformActive} bars={36} className="justify-center" />
+              ) : (
+                <div className="flex items-end gap-1.5 text-[#c4b5fd]">
+                  {[10, 20, 32, 14, 26, 18, 30, 12, 22].map((height, index) => (
+                    <span key={index} className="soundbar" style={{ height, animationDelay: `${index * 0.08}s` }} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {segments.map((segment) => (
+          <article key={segment.key} className="animate-fade-up rounded-2xl border border-soft bg-surface-solid/70 p-4">
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
+              <span className="chip chip-primary">Sentence {segment.seq ?? '…'}</span>
+              {segment.pending && (
+                <span className="chip chip-warn">
+                  <Loader2 size={11} className="animate-spin" /> Translating…
+                </span>
+              )}
+              {segment.failed && (
+                <span className="chip chip-bad">
+                  <CircleAlert size={11} /> Translation unavailable
+                </span>
+              )}
+            </div>
+
+            <div className="grid gap-3 @lg:grid-cols-2">
+              <div className={`rounded-xl bg-surface2/70 px-3.5 py-3 ${sourceRtl ? 'text-right' : ''}`}>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                  {languageName(sourceLang)}
+                </p>
+                <p className={`${sourceRtl ? 'urdu' : ''} ${fontClass} font-medium leading-relaxed text-ink`}>
+                  {segment.original}
+                </p>
+              </div>
+              <div className={`rounded-xl bg-primary-soft/50 px-3.5 py-3 ${targetRtl ? 'text-right' : ''}`}>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary-dark/80">
+                  {languageName(targetLang)}
+                </p>
+                {segment.pending ? (
+                  <div className="space-y-2 py-1">
+                    <div className="shimmer h-3.5 w-full rounded" />
+                    <div className="shimmer h-3.5 w-3/4 rounded" />
+                  </div>
+                ) : (
+                  <p className={`${targetRtl ? 'urdu' : ''} text-[15px] font-medium leading-relaxed text-primary-dark md:text-base`}>
+                    {segment.translation || '—'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {showExplanations && segment.explanation && (
+              <div className="mt-3 rounded-xl border border-soft bg-lavender/80 px-3.5 py-2.5">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                  <Sparkles size={11} /> AI explanation
+                </p>
+                <p className={`${targetRtl ? 'urdu' : ''} mt-1 text-[13px] leading-6 text-ink/80`}>{segment.explanation}</p>
+              </div>
+            )}
+            {segment.failed && <p className="mt-2 text-[11px] text-bad">{segment.failed}</p>}
+          </article>
+        ))}
+
+        {interim && phase === 'live' && (
+          <div className="rounded-2xl border border-dashed border-lilac/80 bg-surface-solid/50 px-4 py-3">
+            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-primary">
+              <span className="live-dot h-1.5 w-1.5 rounded-full bg-primary" /> Listening…
+            </p>
+            <p className={`${sourceRtl ? 'urdu text-right' : ''} mt-1 text-lg text-ink/60`}>{interim}</p>
+          </div>
+        )}
+
+        {generatingSummary && (
+          <div className="flex items-center gap-3 rounded-xl border border-soft bg-lavender px-4 py-3 text-xs font-medium text-primary-dark">
+            <Loader2 size={15} className="animate-spin" />
+            Lecture stopped. Generating your summary and AI notes…
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  const sidePanels = (
+    <>
+      <div className="card p-5">
+        <h2 className="text-sm font-bold text-ink">Session</h2>
+        <div className="mt-1 divide-y divide-soft/60">
+          <StatusRow
+            label="State"
+            tone={phase === 'live' ? 'good' : phase === 'paused' ? 'warn' : phase === 'stopping' ? 'warn' : 'neutral'}
+            value={
+              phase === 'live'
+                ? 'Recording'
+                : phase === 'paused'
+                  ? 'Paused'
+                  : phase === 'connecting'
+                    ? 'Connecting'
+                    : phase === 'stopping'
+                      ? 'Finishing'
+                      : phase === 'finished'
+                        ? 'Saved'
+                        : 'Idle'
+            }
+          />
+          <StatusRow
+            label="Backend"
+            tone={
+              connection === 'online'
+                ? 'good'
+                : connection === 'connecting'
+                  ? 'warn'
+                  : server === 'online'
+                    ? 'good'
+                    : server === 'offline'
+                      ? 'bad'
+                      : 'warn'
+            }
+            value={
+              connection === 'online'
+                ? 'Live'
+                : connection === 'connecting'
+                  ? 'Connecting'
+                  : server === 'online'
+                    ? 'Online'
+                    : server === 'checking'
+                      ? 'Checking…'
+                      : 'Offline'
+            }
+          />
+          <StatusRow
+            label="Microphone"
+            tone={mic === 'listening' ? 'good' : mic === 'denied' ? 'bad' : 'neutral'}
+            value={mic === 'listening' ? 'Listening' : mic === 'denied' ? 'Blocked' : phase === 'paused' ? 'Paused' : 'Idle'}
+          />
+          <StatusRow
+            label="AI engine"
+            tone={aiReady ? 'good' : aiReady === false ? 'warn' : 'neutral'}
+            value={aiReady ? 'Gemini ready' : aiReady === false ? 'Key missing' : '—'}
+          />
+          <StatusRow label="Duration" value={formatClock(elapsed)} />
+          <StatusRow label="Segments" value={String(segments.length)} />
+          <StatusRow label="Auto-save" tone="good" value="On" />
+        </div>
+      </div>
+
+      <div className="card p-5">
+        <div className="flex items-center gap-2">
+          <Sparkles size={15} className="text-primary" />
+          <h2 className="text-sm font-bold text-ink">Latest explanation</h2>
+        </div>
+        {latestExplanation ? (
+          <>
+            <p className={`${sourceRtl ? 'urdu text-right' : ''} mt-3 text-[15px] leading-8 text-ink`}>
+              {latestExplanation.original}
+            </p>
+            <p className="mt-2 border-l-2 border-primary/30 pl-3 text-[13px] leading-6 text-ink/80">
+              {latestExplanation.explanation}
+            </p>
+          </>
+        ) : (
+          <p className="mt-2 text-xs leading-5 text-muted">
+            As soon as the first sentence is understood, a plain-language explanation appears here.
+          </p>
+        )}
+      </div>
+
+      {phase === 'finished' && (
+        <div className="card overflow-hidden">
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] px-5 py-4 text-white">
+            <div className="orb -right-10 -top-12 h-36 w-36 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
+            <div className="relative flex items-center gap-2">
+              <CheckCircle2 size={16} className="text-emerald-300" />
+              <h2 className="text-sm font-bold">Lecture saved</h2>
+            </div>
+            <p className="relative mt-1 text-[11px] text-[#c4b5fd]/75">
+              {segments.length} sentence{segments.length === 1 ? '' : 's'} · {formatClock(elapsed)} · saved to your
+              library
+            </p>
+          </div>
+          <div className="space-y-3 p-5">
+            {summary?.summary ? (
+              <>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Summary</p>
+                <div className="max-h-56 overflow-y-auto">
+                  <Markdown text={summary.summary} />
+                </div>
+                {summary.warning && <p className="text-[11px] text-warn">{summary.warning}</p>}
+              </>
+            ) : (
+              <p className="text-xs leading-5 text-muted">
+                {generatingSummary
+                  ? 'Generating your summary and notes…'
+                  : 'Your transcript is saved. Open AI Notes to generate study notes for this lecture.'}
+              </p>
+            )}
+            <div className="grid gap-2">
+              {savedId ? (
+                <>
+                  <Link to={`/notes?lecture=${savedId}`} className="btn-primary w-full">
+                    <BookOpenCheck size={15} /> Open AI notes
+                  </Link>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link to={`/assistant?lecture=${savedId}`} className="btn-ghost px-2 text-xs">
+                      <MessageSquareText size={14} /> Ask Echo AI
+                    </Link>
+                    <Link to={`/library?lecture=${savedId}`} className="btn-ghost px-2 text-xs">
+                      <LibraryIcon size={14} /> Open in Library
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <Link to="/library" className="btn-primary w-full">
+                  <LibraryIcon size={15} /> Open Lecture Library
+                </Link>
+              )}
+              <button type="button" className="btn-soft w-full" onClick={resetSession}>
+                <RotateCcw size={14} /> Start a new lecture
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {phase !== 'finished' && lastSegment && (
+        <div className="card flex items-start gap-3 p-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <FileText size={14} />
+          </div>
+          <p className="text-[11px] leading-5 text-muted">
+            Nothing is lost — every sentence and translation is saved automatically as the lecture runs. Use Pause to
+            take a break without ending the session.
+          </p>
+        </div>
+      )}
+    </>
+  )
 
   return (
     <div>
@@ -603,7 +1172,7 @@ export default function LiveClassroom() {
               disabled={running}
               onChange={(event) => setSourceLang(event.target.value)}
             >
-              {SPEECH_LANGUAGES.map((language) => (
+              {speechLanguages.map((language) => (
                 <option key={language.code} value={language.code}>
                   {language.name} ({language.native})
                 </option>
@@ -621,7 +1190,7 @@ export default function LiveClassroom() {
               disabled={running}
               onChange={(event) => setTargetLang(event.target.value)}
             >
-              {TARGET_LANGUAGES.map((language) => (
+              {languages.map((language) => (
                 <option key={language.code} value={language.code}>
                   {language.name}
                 </option>
@@ -732,6 +1301,18 @@ export default function LiveClassroom() {
               <CircleAlert size={11} /> Gemini key missing
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setSlidesError('')
+              setPickerOpen(true)
+            }}
+            className="btn-soft ml-auto px-3 py-1.5 text-xs"
+            title="Open your lecture slides side by side with the live translation"
+          >
+            {slidesLoading ? <Loader2 size={13} className="animate-spin" /> : <Presentation size={13} />}
+            {slidesLoading ? 'Opening slides…' : deck ? 'Change lecture slides' : 'Open Lecture Slides'}
+          </button>
         </div>
       </div>
 
@@ -757,310 +1338,76 @@ export default function LiveClassroom() {
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="card flex min-h-[520px] flex-col overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-soft px-5 py-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <AudioLines size={17} className="text-primary" />
-              <h2 className="text-sm font-bold text-ink">Live transcript</h2>
-              {phase === 'live' && (
-                <span className="flex items-center gap-1.5 rounded-full border border-bad-border bg-bad-soft px-2 py-0.5 text-[10px] font-bold tracking-wider text-bad">
-                  <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
-                </span>
-              )}
-              {phase === 'paused' && (
-                <span className="chip chip-warn">
-                  <Pause size={10} /> Paused
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:block">
-                <Waveform active={waveformActive} />
-              </div>
-              <div className="hidden items-center gap-1.5 text-[11px] text-muted md:flex">
-                <span>{languageName(sourceLang)}</span>
-                <ArrowRight size={11} />
-                <span>{languageName(targetLang)}</span>
-              </div>
-            </div>
-          </div>
-
-          <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: '62vh' }}>
-            {segments.length === 0 && !interim && (
-              <div className="flex h-full min-h-[380px] flex-col items-center justify-center px-6 text-center">
-                <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-                  <Mic size={26} />
-                  {phase === 'live' && (
-                    <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-bad">
-                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-sm font-semibold text-ink">
-                  {phase === 'live'
-                    ? 'Listening for your lecturer…'
-                    : phase === 'paused'
-                      ? 'Lecture paused — press Resume to continue'
-                      : phase === 'connecting'
-                        ? 'Connecting to the live classroom…'
-                        : 'Your transcript will appear here'}
-                </h3>
-                <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted">
-                  {phase === 'live' || phase === 'paused' ? (
-                    <>
-                      Speak clearly near the microphone. Each finished sentence is translated to{' '}
-                      <span className="font-semibold text-ink">{languageName(targetLang)}</span> with a simple AI
-                      explanation.
-                    </>
-                  ) : (
-                    <>
-                      Press &ldquo;Start live lecture&rdquo;, allow the microphone, and begin speaking or playing your
-                      lecture. Finished sentences appear side by side in{' '}
-                      <span className="font-semibold text-ink">{languageName(sourceLang)}</span> and{' '}
-                      <span className="font-semibold text-ink">{languageName(targetLang)}</span>.
-                    </>
-                  )}
-                </p>
-                <div className="mt-5">
-                  {phase === 'live' || phase === 'paused' ? (
-                    <Waveform active={waveformActive} bars={36} className="justify-center" />
-                  ) : (
-                    <div className="flex items-end gap-1.5 text-[#c4b5fd]">
-                      {[10, 20, 32, 14, 26, 18, 30, 12, 22].map((height, index) => (
-                        <span key={index} className="soundbar" style={{ height, animationDelay: `${index * 0.08}s` }} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {segments.map((segment) => (
-              <article key={segment.key} className="animate-fade-up rounded-2xl border border-soft bg-surface-solid/70 p-4">
-                <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                  <span className="chip chip-primary">Sentence {segment.seq ?? '…'}</span>
-                  {segment.pending && (
-                    <span className="chip chip-warn">
-                      <Loader2 size={11} className="animate-spin" /> Translating…
-                    </span>
-                  )}
-                  {segment.failed && (
-                    <span className="chip chip-bad">
-                      <CircleAlert size={11} /> Translation unavailable
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className={`rounded-xl bg-surface2/70 px-3.5 py-3 ${sourceRtl ? 'text-right' : ''}`}>
-                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
-                      {languageName(sourceLang)}
-                    </p>
-                    <p className={`${sourceRtl ? 'urdu' : ''} ${fontClass} font-medium leading-relaxed text-ink`}>
-                      {segment.original}
-                    </p>
-                  </div>
-                  <div className={`rounded-xl bg-primary-soft/50 px-3.5 py-3 ${targetRtl ? 'text-right' : ''}`}>
-                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary-dark/80">
-                      {languageName(targetLang)}
-                    </p>
-                    {segment.pending ? (
-                      <div className="space-y-2 py-1">
-                        <div className="shimmer h-3.5 w-full rounded" />
-                        <div className="shimmer h-3.5 w-3/4 rounded" />
-                      </div>
-                    ) : (
-                      <p className={`${targetRtl ? 'urdu' : ''} text-[15px] font-medium leading-relaxed text-primary-dark md:text-base`}>
-                        {segment.translation || '—'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {showExplanations && segment.explanation && (
-                  <div className="mt-3 rounded-xl border border-soft bg-lavender/80 px-3.5 py-2.5">
-                    <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
-                      <Sparkles size={11} /> AI explanation
-                    </p>
-                    <p className={`${targetRtl ? 'urdu' : ''} mt-1 text-[13px] leading-6 text-ink/80`}>{segment.explanation}</p>
-                  </div>
-                )}
-                {segment.failed && <p className="mt-2 text-[11px] text-bad">{segment.failed}</p>}
-              </article>
-            ))}
-
-            {interim && phase === 'live' && (
-              <div className="rounded-2xl border border-dashed border-lilac/80 bg-surface-solid/50 px-4 py-3">
-                <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-primary">
-                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-primary" /> Listening…
-                </p>
-                <p className={`${sourceRtl ? 'urdu text-right' : ''} mt-1 text-lg text-ink/60`}>{interim}</p>
-              </div>
-            )}
-
-            {generatingSummary && (
-              <div className="flex items-center gap-3 rounded-xl border border-soft bg-lavender px-4 py-3 text-xs font-medium text-primary-dark">
-                <Loader2 size={15} className="animate-spin" />
-                Lecture stopped. Generating your summary and AI notes…
-              </div>
-            )}
-          </div>
-        </div>
-
+      {deck ? (
         <div className="space-y-5">
-          <div className="card p-5">
-            <h2 className="text-sm font-bold text-ink">Session</h2>
-            <div className="mt-1 divide-y divide-soft/60">
-              <StatusRow
-                label="State"
-                tone={phase === 'live' ? 'good' : phase === 'paused' ? 'warn' : phase === 'stopping' ? 'warn' : 'neutral'}
-                value={
-                  phase === 'live'
-                    ? 'Recording'
-                    : phase === 'paused'
-                      ? 'Paused'
-                      : phase === 'connecting'
-                        ? 'Connecting'
-                        : phase === 'stopping'
-                          ? 'Finishing'
-                          : phase === 'finished'
-                            ? 'Saved'
-                            : 'Idle'
-                }
+          <div
+            ref={splitContainerRef}
+            className={`split-layout ${draggingSplit ? 'cursor-col-resize select-none' : ''}`}
+            style={{ '--split-pct': splitPct } as React.CSSProperties}
+          >
+            <div className="split-transcript">{transcriptPanel}</div>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize live transcript and lecture slides panels"
+              aria-valuemin={SPLIT_MIN}
+              aria-valuemax={SPLIT_MAX}
+              aria-valuenow={Math.round(splitPct)}
+              tabIndex={0}
+              data-dragging={draggingSplit ? 'true' : 'false'}
+              onPointerDown={onSplitPointerDown}
+              onKeyDown={onSplitKeyDown}
+              onDoubleClick={() => applySplit(50)}
+              title="Drag to resize · double-click to reset"
+              className="split-handle hidden shrink-0 cursor-col-resize items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 lg:flex"
+            />
+            <div className="split-slides">
+              <SlideViewer
+                deck={deck}
+                slideIndex={slideIndex}
+                onSlideChange={handleSlideChange}
+                onChangeDeck={() => {
+                  setSlidesError('')
+                  setPickerOpen(true)
+                }}
+                onClose={closeDeck}
+                onTextsUpdate={handleSlideTextsUpdate}
               />
-              <StatusRow
-                label="Backend"
-                tone={
-                  connection === 'online'
-                    ? 'good'
-                    : connection === 'connecting'
-                      ? 'warn'
-                      : server === 'online'
-                        ? 'good'
-                        : server === 'offline'
-                          ? 'bad'
-                          : 'warn'
-                }
-                value={
-                  connection === 'online'
-                    ? 'Live'
-                    : connection === 'connecting'
-                      ? 'Connecting'
-                      : server === 'online'
-                        ? 'Online'
-                        : server === 'checking'
-                          ? 'Checking…'
-                          : 'Offline'
-                }
-              />
-              <StatusRow
-                label="Microphone"
-                tone={mic === 'listening' ? 'good' : mic === 'denied' ? 'bad' : 'neutral'}
-                value={mic === 'listening' ? 'Listening' : mic === 'denied' ? 'Blocked' : phase === 'paused' ? 'Paused' : 'Idle'}
-              />
-              <StatusRow
-                label="AI engine"
-                tone={aiReady ? 'good' : aiReady === false ? 'warn' : 'neutral'}
-                value={aiReady ? 'Gemini ready' : aiReady === false ? 'Key missing' : '—'}
-              />
-              <StatusRow label="Duration" value={formatClock(elapsed)} />
-              <StatusRow label="Segments" value={String(segments.length)} />
-              <StatusRow label="Auto-save" tone="good" value="On" />
             </div>
           </div>
-
-          <div className="card p-5">
-            <div className="flex items-center gap-2">
-              <Sparkles size={15} className="text-primary" />
-              <h2 className="text-sm font-bold text-ink">Latest explanation</h2>
-            </div>
-            {latestExplanation ? (
-              <>
-                <p className={`${sourceRtl ? 'urdu text-right' : ''} mt-3 text-[15px] leading-8 text-ink`}>
-                  {latestExplanation.original}
-                </p>
-                <p className="mt-2 border-l-2 border-primary/30 pl-3 text-[13px] leading-6 text-ink/80">
-                  {latestExplanation.explanation}
-                </p>
-              </>
-            ) : (
-              <p className="mt-2 text-xs leading-5 text-muted">
-                As soon as the first sentence is understood, a plain-language explanation appears here.
-              </p>
-            )}
-          </div>
-
-          {phase === 'finished' && (
-            <div className="card overflow-hidden">
-              <div className="relative overflow-hidden bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] px-5 py-4 text-white">
-                <div className="orb -right-10 -top-12 h-36 w-36 opacity-50" style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
-                <div className="relative flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-300" />
-                  <h2 className="text-sm font-bold">Lecture saved</h2>
-                </div>
-                <p className="relative mt-1 text-[11px] text-[#c4b5fd]/75">
-                  {segments.length} sentence{segments.length === 1 ? '' : 's'} · {formatClock(elapsed)} · saved to your
-                  library
-                </p>
-              </div>
-              <div className="space-y-3 p-5">
-                {summary?.summary ? (
-                  <>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Summary</p>
-                    <div className="max-h-56 overflow-y-auto">
-                      <Markdown text={summary.summary} />
-                    </div>
-                    {summary.warning && <p className="text-[11px] text-warn">{summary.warning}</p>}
-                  </>
-                ) : (
-                  <p className="text-xs leading-5 text-muted">
-                    {generatingSummary
-                      ? 'Generating your summary and notes…'
-                      : 'Your transcript is saved. Open AI Notes to generate study notes for this lecture.'}
-                  </p>
-                )}
-                <div className="grid gap-2">
-                  {savedId ? (
-                    <>
-                      <Link to={`/notes?lecture=${savedId}`} className="btn-primary w-full">
-                        <BookOpenCheck size={15} /> Open AI notes
-                      </Link>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Link to={`/assistant?lecture=${savedId}`} className="btn-ghost px-2 text-xs">
-                          <MessageSquareText size={14} /> Ask Echo AI
-                        </Link>
-                        <Link to={`/library?lecture=${savedId}`} className="btn-ghost px-2 text-xs">
-                          <LibraryIcon size={14} /> Open in Library
-                        </Link>
-                      </div>
-                    </>
-                  ) : (
-                    <Link to="/library" className="btn-primary w-full">
-                      <LibraryIcon size={15} /> Open Lecture Library
-                    </Link>
-                  )}
-                  <button type="button" className="btn-soft w-full" onClick={resetSession}>
-                    <RotateCcw size={14} /> Start a new lecture
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {phase !== 'finished' && lastSegment && (
-            <div className="card flex items-start gap-3 p-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                <FileText size={14} />
-              </div>
-              <p className="text-[11px] leading-5 text-muted">
-                Nothing is lost — every sentence and translation is saved automatically as the lecture runs. Use Pause to
-                take a break without ending the session.
-              </p>
-            </div>
-          )}
+          <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">{sidePanels}</div>
         </div>
-      </div>
+      ) : (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+          {transcriptPanel}
+          <div className="space-y-5">{sidePanels}</div>
+        </div>
+      )}
+
+      <Modal
+        open={pickerOpen}
+        onClose={() => {
+          if (slidesLoading) return
+          setPickerOpen(false)
+        }}
+        title="Lecture slides"
+        subtitle="Open a PDF or PowerPoint deck beside your live translation"
+        icon={<Presentation size={18} />}
+        size="lg"
+      >
+        {slidesError && (
+          <div className="mb-3">
+            <Alert tone="bad" onDismiss={() => setSlidesError('')}>
+              {slidesError}
+            </Alert>
+          </div>
+        )}
+        <SlideSourcePicker
+          onPick={(record) => void openDeckSource(record)}
+          activeDeckId={deck?.id ?? null}
+          busy={slidesLoading}
+        />
+      </Modal>
     </div>
   )
 }

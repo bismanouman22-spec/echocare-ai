@@ -31,9 +31,11 @@ import { EmptyState } from '../components/EmptyState'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, ConfirmDialog, Modal, ProgressBar, Skeleton, Spinner, Toast } from '../components/ui'
+import { usePageAssistantContext } from '../context/AssistantContext'
+import { useLanguages } from '../context/LanguageContext'
 import { api, fetchBlob, uploadWithProgress } from '../lib/api'
 import { formatBytes, formatDate, formatDuration, formatShortDate } from '../lib/format'
-import { isRtl, languageName, SPEECH_LANGUAGES, TARGET_LANGUAGES } from '../lib/languages'
+import { isRtl, languageName } from '../lib/languages'
 import type { Bookmark, LectureDetail, LectureSummary } from '../lib/types'
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -283,6 +285,30 @@ export default function Library() {
     () => lectures.some((lecture) => lecture.status === 'processing') || detail?.status === 'processing',
     [lectures, detail?.status],
   )
+
+  const assistantContext = useMemo(() => {
+    if (!detail) return null
+    const transcript = detail.segments
+      .filter((segment) => segment.original.trim())
+      .slice(-14)
+      .map((segment) => {
+        const original = segment.original.trim().slice(0, 240)
+        const translation =
+          segment.translation && segment.translation.trim() && segment.translation.trim() !== original
+            ? ` → ${segment.translation.trim().slice(0, 240)}`
+            : ''
+        return `${original}${translation}`
+      })
+    const header = `${detail.kind === 'recorded' ? 'Recorded lecture' : 'Live lecture'} opened in the Lecture Library (${detailTab} tab).`
+    const material = [detail.summary?.trim(), detail.notes?.trim()].filter(Boolean).join('\n\n')
+    return {
+      title: detail.title,
+      summary: `${header}\n\n${material}`.trim().slice(0, 3800),
+      transcript: transcript.length > 0 ? transcript : undefined,
+    }
+  }, [detail, detailTab])
+
+  usePageAssistantContext(assistantContext)
 
   useEffect(() => {
     if (!hasProcessing) return
@@ -1138,12 +1164,16 @@ function UploadModal({
   subjects: string[]
   onUploaded: (lecture: LectureDetail) => void
 }) {
+  const { languages, speechLanguages, ready: languagesReady } = useLanguages()
+  const defaultSource = speechLanguages[0]?.code ?? 'ur-PK'
+  const defaultTarget = languages.find((language) => language.code === 'en-US')?.code ?? languages[0]?.code ?? 'en-US'
+
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState('')
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
-  const [sourceLang, setSourceLang] = useState('ur-PK')
-  const [targetLang, setTargetLang] = useState('en-US')
+  const [sourceLang, setSourceLang] = useState(defaultSource)
+  const [targetLang, setTargetLang] = useState(defaultTarget)
   const [duration, setDuration] = useState(0)
   const [dragOver, setDragOver] = useState(false)
   const [percent, setPercent] = useState(0)
@@ -1157,15 +1187,25 @@ function UploadModal({
     setTitle('')
     setSubject('')
     setDescription('')
-    setSourceLang('ur-PK')
-    setTargetLang('en-US')
+    setSourceLang(defaultSource)
+    setTargetLang(defaultTarget)
     setDuration(0)
     setDragOver(false)
     setPercent(0)
     setBusy(false)
     setError('')
     titleTouched.current = false
-  }, [])
+  }, [defaultSource, defaultTarget])
+
+  useEffect(() => {
+    if (!languagesReady) return
+    if (!speechLanguages.some((language) => language.code === sourceLang) && speechLanguages.length > 0) {
+      setSourceLang(speechLanguages[0].code)
+    }
+    if (!languages.some((language) => language.code === targetLang) && languages.length > 0) {
+      setTargetLang(defaultTarget)
+    }
+  }, [languagesReady, languages, speechLanguages, sourceLang, targetLang, defaultTarget])
 
   useEffect(() => {
     if (!open) {
@@ -1402,7 +1442,7 @@ function UploadModal({
               onChange={(event) => setSourceLang(event.target.value)}
               disabled={busy}
             >
-              {SPEECH_LANGUAGES.map((language) => (
+              {speechLanguages.map((language) => (
                 <option key={language.code} value={language.code}>
                   {language.name} ({language.native})
                 </option>
@@ -1420,7 +1460,7 @@ function UploadModal({
               onChange={(event) => setTargetLang(event.target.value)}
               disabled={busy}
             >
-              {TARGET_LANGUAGES.map((language) => (
+              {languages.map((language) => (
                 <option key={language.code} value={language.code}>
                   {language.name} ({language.native})
                 </option>

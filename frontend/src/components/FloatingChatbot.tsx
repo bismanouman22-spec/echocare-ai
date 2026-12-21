@@ -1,0 +1,520 @@
+import { ArrowUpRight, Bot, Check, Copy, Maximize2, Minus, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { useEffectiveAssistantContext } from '../context/AssistantContext'
+import type { AssistantPageContext } from '../context/AssistantContext'
+import { api } from '../lib/api'
+import { Markdown } from './Markdown'
+import { Alert, Spinner } from './ui'
+
+interface FloatingMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+}
+
+type ChatView = 'closed' | 'minimized' | 'open'
+
+const STORAGE_PREFIX = 'echocare.chat.widget.'
+const MAX_STORED_MESSAGES = 40
+const MAX_MESSAGE_LENGTH = 4000
+
+function summarizeContext(context: AssistantPageContext): {
+  short: string
+  detail: string
+  suggestions: string[]
+  canSeePage: boolean
+} {
+  const hasSlides = Boolean(context.slides)
+  const hasTranscript = Boolean(context.transcript && context.transcript.length > 0)
+  const hasContent = Boolean(context.summary)
+
+  let short = context.pageName
+  if (hasSlides && hasTranscript) short = 'Lecture slides + live lecture'
+  else if (hasSlides && context.slides) short = `Slides · ${context.slides.current}/${context.slides.total}`
+  else if (hasTranscript) short = `Live lecture · ${context.pageName}`
+  else if (context.title) short = `${context.pageName} · ${context.title}`
+  short = short.slice(0, 70)
+
+  const suggestions: string[] = []
+  if (hasSlides) {
+    suggestions.push('Explain the current slide in simple words')
+    suggestions.push('Summarize what these slides cover so far')
+    if (hasTranscript) suggestions.push('How does this slide relate to what the teacher just said?')
+    else suggestions.push('What are the key terms on this slide?')
+  } else if (hasTranscript) {
+    suggestions.push('What did the teacher just say? Explain it simply')
+    suggestions.push('Summarize the lecture so far')
+    suggestions.push('Explain the hardest term from the lecture')
+  } else if (context.title && hasContent) {
+    suggestions.push('Summarize this in simple words')
+    suggestions.push('What are the key points I should remember?')
+    suggestions.push('Explain the hardest concept here simply')
+  } else {
+    suggestions.push('Explain a difficult concept in simple words')
+    suggestions.push('Summarize a topic I am studying')
+    suggestions.push('Give me a quick study tip')
+  }
+
+  const seen: string[] = []
+  if (hasSlides && context.slides) seen.push(`slide ${context.slides.current} of ${context.slides.total}`)
+  if (hasTranscript) seen.push('the live lecture transcript')
+  if (!seen.length && context.title && hasContent) seen.push('the content on this page')
+  const detail = seen.length
+    ? `Echo AI can see ${seen.join(' and ')} on this page.`
+    : 'Ask about any concept, term or topic — Echo AI is your study assistant on every page.'
+
+  return { short, detail, suggestions, canSeePage: hasSlides || hasTranscript || (Boolean(context.title) && hasContent) }
+}
+
+function compactContextForApi(context: AssistantPageContext): Record<string, unknown> {
+  const payload: Record<string, unknown> = { page: context.page, pageName: context.pageName }
+  const title = context.title?.trim()
+  if (title) payload.title = title.slice(0, 160)
+  const summary = context.summary?.trim()
+  if (summary) payload.summary = summary.slice(0, 2600)
+  if (context.slides) {
+    payload.slides = {
+      name: context.slides.name.slice(0, 120),
+      current: context.slides.current,
+      total: context.slides.total,
+      currentText: (context.slides.currentText || '').slice(0, 4000),
+      relatedText: (context.slides.relatedText || '').slice(0, 5000),
+    }
+  }
+  if (context.transcript && context.transcript.length > 0) {
+    payload.transcript = context.transcript.slice(-14).map((line) => line.slice(0, 450))
+  }
+  return payload
+}
+
+function isFloatingMessage(value: unknown): value is FloatingMessage {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Partial<FloatingMessage>
+  return (
+    typeof item.id === 'number' &&
+    (item.role === 'user' || item.role === 'assistant') &&
+    typeof item.content === 'string' &&
+    item.content.length > 0
+  )
+}
+
+export function FloatingChatbot() {
+  const { user } = useAuth()
+  const pageContext = useEffectiveAssistantContext()
+  const summary = useMemo(() => summarizeContext(pageContext), [pageContext])
+  const storageKey = user ? `${STORAGE_PREFIX}${user.id}` : null
+
+  const [view, setView] = useState<ChatView>('closed')
+  const [messages, setMessages] = useState<FloatingMessage[]>([])
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const [copiedId, setCopiedId] = useState<number | null>(null)
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null)
+
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const widgetRef = useRef<HTMLDivElement | null>(null)
+  const fabRef = useRef<HTMLButtonElement | null>(null)
+  const copyTimer = useRef<number | null>(null)
+
+  // Load this user's widget conversation for the current browser tab.
+  useEffect(() => {
+    setMessages([])
+    setInput('')
+    setError('')
+    setSending(false)
+    setView('closed')
+    if (!storageKey) {
+      setHydratedKey(null)
+      return
+    }
+    try {
+      const raw = sessionStorage.getItem(storageKey)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) {
+          setMessages(parsed.filter(isFloatingMessage).slice(-MAX_STORED_MESSAGES))
+        }
+      }
+    } catch {
+      /* storage unavailable or corrupt */
+    }
+    setHydratedKey(storageKey)
+  }, [storageKey])
+
+  useEffect(() => {
+    if (!storageKey || hydratedKey !== storageKey) return
+    try {
+      if (messages.length === 0) sessionStorage.removeItem(storageKey)
+      else sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-MAX_STORED_MESSAGES)))
+    } catch {
+      /* storage unavailable or full */
+    }
+  }, [messages, storageKey, hydratedKey])
+
+  useEffect(() => {
+    if (view !== 'open') return
+    const container = scrollRef.current
+    if (container) container.scrollTop = container.scrollHeight
+  }, [messages, sending, view])
+
+  useEffect(() => {
+    if (view !== 'open') return
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 80)
+    return () => window.clearTimeout(timer)
+  }, [view])
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current)
+    },
+    [],
+  )
+
+  const closeWidget = useCallback(() => {
+    setView('closed')
+    window.setTimeout(() => fabRef.current?.focus(), 60)
+  }, [])
+
+  useEffect(() => {
+    if (view === 'closed') return
+    const handler = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const active = document.activeElement
+      if (widgetRef.current && active && widgetRef.current.contains(active)) {
+        event.stopPropagation()
+        closeWidget()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [view, closeWidget])
+
+  const sendMessage = async (rawText?: string) => {
+    const content = (rawText ?? input).trim()
+    if (!content || sending) return
+    if (content.length > MAX_MESSAGE_LENGTH) {
+      setError('Your message is too long. Please keep it under 4000 characters.')
+      return
+    }
+    setError('')
+    const baseId = Math.abs(Date.now())
+    const tempId = -baseId
+    const optimistic: FloatingMessage = { id: tempId, role: 'user', content }
+    const history = [
+      ...messages.map((message) => ({ role: message.role, content: message.content.slice(0, MAX_MESSAGE_LENGTH) })),
+      { role: 'user' as const, content },
+    ].slice(-12)
+
+    setMessages((previous) => [...previous, optimistic])
+    setInput('')
+    setSending(true)
+
+    try {
+      const response = await api<{ reply: string }>('/assistant/quick', {
+        method: 'POST',
+        body: JSON.stringify({ messages: history, context: compactContextForApi(pageContext) }),
+      })
+      const reply =
+        (response.reply || '').trim() || 'I could not produce an answer for that. Please try asking in a different way.'
+      setMessages((previous) => {
+        const withoutTemp = previous.filter((message) => message.id !== tempId)
+        return [
+          ...withoutTemp,
+          { id: baseId, role: 'user', content },
+          { id: baseId + 1, role: 'assistant', content: reply },
+        ]
+      })
+    } catch (err: any) {
+      setMessages((previous) => previous.filter((message) => message.id !== tempId))
+      setInput(content)
+      setError(err?.message ?? 'Echo AI could not answer right now. Please try again.')
+    } finally {
+      setSending(false)
+      window.setTimeout(() => inputRef.current?.focus(), 0)
+    }
+  }
+
+  const copyMessage = async (message: FloatingMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.content)
+      setCopiedId(message.id)
+      if (copyTimer.current) window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopiedId(null), 1600)
+    } catch {
+      setError('Could not copy to clipboard — your browser blocked clipboard access.')
+    }
+  }
+
+  const clearChat = () => {
+    if (sending) return
+    setMessages([])
+    setError('')
+    setInput('')
+    inputRef.current?.focus()
+  }
+
+  return (
+    <>
+      {view === 'closed' && (
+        <button
+          ref={fabRef}
+          type="button"
+          onClick={() => setView('open')}
+          aria-label="Open Echo AI chat"
+          aria-haspopup="dialog"
+          title="Ask Echo AI"
+          className="group fixed bottom-5 right-4 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#7c3aed] via-[#9333ea] to-[#c026d3] text-white shadow-[0_14px_34px_-10px_rgba(124,58,237,0.95)] transition duration-200 hover:scale-105 hover:shadow-[0_18px_40px_-10px_rgba(192,38,211,0.85)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 active:scale-95 sm:bottom-6 sm:right-6"
+        >
+          <span className="chat-fab-ring pointer-events-none absolute inset-0 rounded-full" aria-hidden="true" />
+          <Sparkles size={22} className="transition-transform duration-300 group-hover:rotate-12" />
+        </button>
+      )}
+
+      {view === 'minimized' && (
+        <div
+          className="animate-chat-mini fixed bottom-5 right-4 z-40 flex items-center gap-1 rounded-2xl border border-soft bg-surface-solid p-1.5 pr-1.5 shadow-[0_16px_40px_-14px_rgba(10,5,22,0.5)] sm:bottom-6 sm:right-6"
+          role="region"
+          aria-label="Echo AI chat minimized"
+        >
+          <button
+            type="button"
+            onClick={() => setView('open')}
+            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-lavender"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-md">
+              <Bot size={17} />
+            </span>
+            <span>
+              <span className="block text-xs font-bold text-ink">Echo AI</span>
+              <span className="block text-[10px] font-medium text-muted">
+                {sending ? 'Thinking…' : 'Minimized · click to reopen'}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('open')}
+            className="btn-icon h-8 w-8"
+            aria-label="Reopen Echo AI chat"
+            title="Reopen chat"
+          >
+            <Maximize2 size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={closeWidget}
+            className="btn-icon h-8 w-8"
+            aria-label="Close Echo AI chat"
+            title="Close chat"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {view === 'open' && (
+        <div
+          ref={widgetRef}
+          role="dialog"
+          aria-label="Echo AI chat assistant"
+          className="animate-chat-in fixed bottom-4 left-3 right-3 z-50 flex h-[min(600px,calc(100dvh-2rem))] flex-col overflow-hidden rounded-3xl border border-soft bg-surface-solid shadow-[0_28px_70px_-20px_rgba(10,5,22,0.65)] sm:bottom-6 sm:left-auto sm:right-6 sm:h-[min(620px,calc(100dvh-3rem))] sm:w-[400px]"
+        >
+          <div className="relative shrink-0 overflow-hidden border-b border-soft bg-gradient-to-br from-[#2b1560] via-[#1d0f3b] to-[#140a2b] px-3.5 py-3 text-white">
+            <div
+              className="orb -right-8 -top-10 h-28 w-28 opacity-50"
+              style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }}
+            />
+            <div className="relative flex items-center gap-2.5">
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-[0_8px_18px_-6px_rgba(124,58,237,0.9)]">
+                <Bot size={17} />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#1d0f3b] bg-emerald-400" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-[13px] font-bold leading-tight">
+                  Echo AI
+                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#c4b5fd]">
+                    Study assistant
+                  </span>
+                </p>
+                <p className="mt-0.5 truncate text-[10.5px] text-[#c4b5fd]/85" title={summary.short}>
+                  {summary.canSeePage ? 'Sees' : 'Page'}: {summary.short}
+                </p>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={clearChat}
+                  disabled={sending || messages.length === 0}
+                  aria-label="Start a new chat"
+                  title="New chat"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <RotateCcw size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('minimized')}
+                  aria-label="Minimize chat"
+                  title="Minimize"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  <Minus size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={closeWidget}
+                  aria-label="Close chat"
+                  title="Close"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#cbbcf0]/80 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div ref={scrollRef} className="flex-1 space-y-3.5 overflow-y-auto bg-app/40 px-3.5 py-4">
+            {messages.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center px-1 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-[0_14px_30px_-12px_rgba(124,58,237,0.9)]">
+                  <Sparkles size={21} />
+                </div>
+                <h3 className="mt-3 text-sm font-extrabold text-ink">How can Echo AI help?</h3>
+                <p className="mt-1 max-w-[290px] text-[11.5px] leading-5 text-muted">{summary.detail}</p>
+                <div className="mt-4 grid w-full gap-1.5">
+                  {summary.suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => void sendMessage(suggestion)}
+                      className="cursor-pointer rounded-xl border border-soft bg-surface2/60 px-3 py-2 text-left text-[11.5px] font-medium leading-5 text-ink transition hover:border-lilac hover:bg-lavender"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                {messages.map((message) => {
+                  const isUser = message.role === 'user'
+                  return (
+                    <div key={message.id} className={`flex items-start gap-2 ${isUser ? 'flex-row-reverse' : ''}`}>
+                      {!isUser && (
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-sm">
+                          <Bot size={14} />
+                        </span>
+                      )}
+                      <div className={`min-w-0 max-w-[86%] ${isUser ? 'text-right' : ''}`}>
+                        <div
+                          className={`inline-block rounded-2xl px-3.5 py-2.5 text-left ${
+                            isUser
+                              ? 'rounded-tr-md bg-gradient-to-br from-[#7c3aed] to-[#9333ea] text-[13px] leading-6 text-white shadow-[0_8px_18px_-10px_rgba(124,58,237,0.85)]'
+                              : 'rounded-tl-md border border-soft bg-surface-solid shadow-sm'
+                          }`}
+                        >
+                          {isUser ? (
+                            <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                          ) : (
+                            <div className="chat-markdown">
+                              <Markdown content={message.content} />
+                            </div>
+                          )}
+                        </div>
+                        {!isUser && message.id > 0 && (
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void copyMessage(message)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-muted transition hover:bg-lavender hover:text-primary"
+                            >
+                              {copiedId === message.id ? (
+                                <>
+                                  <Check size={10} /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={10} /> Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+
+                {sending && (
+                  <div className="flex items-start gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#7c3aed] to-[#c026d3] text-white shadow-sm">
+                      <Bot size={14} />
+                    </span>
+                    <div className="rounded-2xl rounded-tl-md border border-soft bg-surface-solid px-3.5 py-2.5 shadow-sm">
+                      <div className="flex items-center gap-1.5 text-primary">
+                        <span className="typing-dot" />
+                        <span className="typing-dot" style={{ animationDelay: '0.15s' }} />
+                        <span className="typing-dot" style={{ animationDelay: '0.3s' }} />
+                        <span className="ml-1 text-[11px] font-medium text-muted">Echo AI is thinking…</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="shrink-0 border-t border-soft bg-surface-solid px-3 pb-3 pt-2.5">
+            {error && (
+              <Alert tone="bad" className="mb-2" onDismiss={() => setError('')}>
+                {error}
+              </Alert>
+            )}
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={inputRef}
+                rows={1}
+                className="input max-h-28 min-h-[42px] flex-1 resize-none py-2.5 text-[13px]"
+                placeholder="Ask about this page or any study topic…"
+                aria-label="Message Echo AI"
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+                    void sendMessage()
+                  }
+                }}
+                disabled={sending}
+              />
+              <button
+                type="button"
+                className="btn-primary h-[42px] w-[42px] shrink-0 px-0"
+                onClick={() => void sendMessage()}
+                disabled={sending || !input.trim()}
+                aria-label="Send message"
+                title="Send message"
+              >
+                {sending ? <Spinner size={15} /> : <Send size={15} />}
+              </button>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-muted">
+              <span className="truncate">Enter to send · Shift+Enter for a new line</span>
+              <Link
+                to="/assistant"
+                onClick={() => setView('closed')}
+                className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-primary hover:text-primary-dark"
+              >
+                Full assistant <ArrowUpRight size={11} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

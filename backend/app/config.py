@@ -12,6 +12,31 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./echocare.db").strip()
 SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
 
+# Strict admin allowlist: only the accounts configured here can sign in to the admin console.
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@echocare.ai").strip().lower()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
+ADMIN_NAME = os.getenv("ADMIN_NAME", "Administrator").strip() or "Administrator"
+
+ADMIN_EMAIL_2 = os.getenv("ADMIN_EMAIL_2", "").strip().lower()
+ADMIN_PASSWORD_2 = os.getenv("ADMIN_PASSWORD_2", "").strip()
+ADMIN_NAME_2 = os.getenv("ADMIN_NAME_2", "Administrator").strip() or "Administrator"
+
+
+def _build_admin_accounts() -> list[dict]:
+    accounts: list[dict] = []
+    if ADMIN_EMAIL and ADMIN_PASSWORD:
+        accounts.append(
+            {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD, "name": ADMIN_NAME, "is_primary": True}
+        )
+    if ADMIN_EMAIL_2 and ADMIN_PASSWORD_2 and ADMIN_EMAIL_2 != ADMIN_EMAIL:
+        accounts.append(
+            {"email": ADMIN_EMAIL_2, "password": ADMIN_PASSWORD_2, "name": ADMIN_NAME_2, "is_primary": False}
+        )
+    return accounts
+
+
+ADMIN_ACCOUNTS = _build_admin_accounts()
+
 if not SECRET_KEY:
     # Dev fallback: stable per install so tokens survive restarts.
     key_file = BASE_DIR / ".secret_key"

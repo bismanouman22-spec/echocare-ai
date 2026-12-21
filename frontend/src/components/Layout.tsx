@@ -2,6 +2,7 @@ import {
   BookOpenCheck,
   CalendarCheck,
   GraduationCap,
+  HeartPulse,
   Info,
   Languages,
   LayoutDashboard,
@@ -10,6 +11,7 @@ import {
   Menu,
   MessageSquareText,
   Mic,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -21,6 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { initials } from '../lib/format'
+import { FloatingChatbot } from './FloatingChatbot'
 import { Logo } from './Logo'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -44,6 +47,8 @@ const SECTIONS: { title: string; items: NavEntry[] }[] = [
       { to: '/assistant', label: 'Echo AI Assistant', icon: MessageSquareText },
       { to: '/tools', label: 'Study Tools', icon: GraduationCap },
       { to: '/planner', label: 'Study Planner', icon: CalendarCheck },
+      { to: '/mood', label: 'Mood Tracker', icon: HeartPulse },
+      { to: '/journal', label: 'Journal', icon: NotebookPen },
       { to: '/search', label: 'Search & Bookmarks', icon: Search },
     ],
   },
@@ -303,6 +308,8 @@ export function Layout() {
           </div>
         </main>
       </div>
+
+      <FloatingChatbot />
     </div>
   )
 }

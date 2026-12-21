@@ -25,6 +25,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, ProgressBar, Skeleton, Spinner, Toast } from '../components/ui'
+import { usePageAssistantContext } from '../context/AssistantContext'
 import { api } from '../lib/api'
 import { formatShortDate } from '../lib/format'
 import type { Flashcard, LectureSummary, McqQuestion, RevisionPack, VocabularyItem } from '../lib/types'
@@ -82,6 +83,17 @@ export default function Tools() {
   }, [])
 
   const lecture = useMemo(() => lectures.find((item) => item.id === lectureId) ?? null, [lectures, lectureId])
+
+  const assistantContext = useMemo(() => {
+    if (!lecture) return null
+    const tabLabel = TABS.find((item) => item.key === tab)?.label ?? tab
+    const parts = [`Study Tools — ${tabLabel} view for this lecture.`]
+    if (lecture.subject) parts.push(`Subject: ${lecture.subject}`)
+    if (lecture.summary?.trim()) parts.push(`Lecture summary:\n${lecture.summary.trim()}`)
+    return { title: lecture.title, summary: parts.join('\n\n').slice(0, 3000) }
+  }, [lecture, tab])
+
+  usePageAssistantContext(assistantContext)
 
   const copyText = async (text: string, key: string) => {
     try {

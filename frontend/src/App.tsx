@@ -1,14 +1,20 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
+import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
+import { getAdminToken } from './lib/adminApi'
 import About from './pages/About'
+import AdminLogin from './pages/AdminLogin'
+import AdminPanel from './pages/AdminPanel'
 import Assistant from './pages/Assistant'
 import Dashboard from './pages/Dashboard'
+import Journal from './pages/Journal'
 import Languages from './pages/Languages'
 import Library from './pages/Library'
 import LiveClassroom from './pages/LiveClassroom'
 import Login from './pages/Login'
+import MoodTracker from './pages/MoodTracker'
 import Notes from './pages/Notes'
 import Planner from './pages/Planner'
 import SearchPage from './pages/SearchPage'
@@ -55,32 +61,48 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function AdminProtected() {
+  if (!getAdminToken()) return <Navigate to="/admin/login" replace />
+  return <AdminPanel />
+}
+
+function AdminGuestOnly() {
+  if (getAdminToken()) return <Navigate to="/admin" replace />
+  return <AdminLogin />
+}
+
 export default function App() {
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={
-          <PublicOnly>
-            <Login />
-          </PublicOnly>
-        }
-      />
-      <Route element={<Protected />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/live" element={<LiveClassroom />} />
-        <Route path="/library" element={<Library />} />
-        <Route path="/history" element={<LegacyHistoryRedirect />} />
-        <Route path="/notes" element={<Notes />} />
-        <Route path="/assistant" element={<Assistant />} />
-        <Route path="/tools" element={<Tools />} />
-        <Route path="/planner" element={<Planner />} />
-        <Route path="/search" element={<SearchPage />} />
-        <Route path="/languages" element={<Languages />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/about" element={<About />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AssistantProvider>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <PublicOnly>
+              <Login />
+            </PublicOnly>
+          }
+        />
+        <Route path="/admin/login" element={<AdminGuestOnly />} />
+        <Route path="/admin" element={<AdminProtected />} />
+        <Route element={<Protected />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/live" element={<LiveClassroom />} />
+          <Route path="/library" element={<Library />} />
+          <Route path="/history" element={<LegacyHistoryRedirect />} />
+          <Route path="/notes" element={<Notes />} />
+          <Route path="/assistant" element={<Assistant />} />
+          <Route path="/tools" element={<Tools />} />
+          <Route path="/planner" element={<Planner />} />
+          <Route path="/mood" element={<MoodTracker />} />
+          <Route path="/journal" element={<Journal />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="/languages" element={<Languages />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/about" element={<About />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AssistantProvider>
   )
 }

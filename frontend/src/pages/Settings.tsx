@@ -24,11 +24,12 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, Spinner, Toast, Toggle } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { useLanguages } from '../context/LanguageContext'
 import { useTheme } from '../context/ThemeContext'
 import type { Theme } from '../context/ThemeContext'
 import { api } from '../lib/api'
 import { formatDate, initials } from '../lib/format'
-import { SPEECH_LANGUAGES, TARGET_LANGUAGES, canonicalLanguage, languageName } from '../lib/languages'
+import { canonicalLanguage, languageName } from '../lib/languages'
 import type { Health, NotificationPreferences, User } from '../lib/types'
 
 const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
@@ -95,6 +96,7 @@ function SettingRow({
 export default function Settings() {
   const { user, logout, updateUser } = useAuth()
   const { theme, setTheme } = useTheme()
+  const { languages, speechLanguages, ready: languagesReady } = useLanguages()
 
   const [name, setName] = useState(user?.name ?? '')
   const [showExplanations, setShowExplanations] = useState(user?.preferences.showExplanations !== false)
@@ -131,6 +133,20 @@ export default function Settings() {
       setNotifications({ ...DEFAULT_NOTIFICATIONS, ...(user.preferences.notifications ?? {}) })
     }
   }, [user?.id])
+
+  useEffect(() => {
+    if (!languagesReady) return
+    if (!speechLanguages.some((language) => language.code === sourceLang) && speechLanguages.length > 0) {
+      setSourceLang(speechLanguages[0].code)
+    }
+    if (!languages.some((language) => language.code === targetLang) && languages.length > 0) {
+      setTargetLang(
+        languages.find((language) => language.code === 'en-US')?.code ??
+          languages.find((language) => language.code !== sourceLang)?.code ??
+          languages[0].code,
+      )
+    }
+  }, [languagesReady, languages, speechLanguages, sourceLang, targetLang])
 
   useEffect(() => {
     if (!toast) return
@@ -445,7 +461,7 @@ export default function Settings() {
                       changeLanguage({ sourceLang: event.target.value })
                     }}
                   >
-                    {SPEECH_LANGUAGES.map((language) => (
+                    {speechLanguages.map((language) => (
                       <option key={language.code} value={language.code}>
                         {language.name} ({language.native})
                       </option>
@@ -465,7 +481,7 @@ export default function Settings() {
                       changeLanguage({ targetLang: event.target.value })
                     }}
                   >
-                    {TARGET_LANGUAGES.map((language) => (
+                    {languages.map((language) => (
                       <option key={language.code} value={language.code}>
                         {language.name} ({language.native})
                       </option>

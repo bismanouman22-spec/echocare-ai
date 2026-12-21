@@ -1,16 +1,25 @@
+import asyncio
+import hmac
 import json
 import logging
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from . import gemini, recorded
-from .auth import create_token, current_user, hash_password, verify_password
-from .config import GEMINI_API_KEY, GEMINI_MODEL, MAX_UPLOAD_BYTES, UPLOAD_DIR
+from . import gemini, languages, recorded
+from .auth import create_admin_token, create_token, current_admin, current_user, hash_password, verify_password
+from .config import (
+    ADMIN_ACCOUNTS,
+    GEMINI_API_KEY,
+    GEMINI_MODEL,
+    MAX_UPLOAD_BYTES,
+    UPLOAD_DIR,
+)
 from .db import get_conn
 
 logger = logging.getLogger("echocare.routes")
@@ -172,6 +181,37 @@ class MessageBody(BaseModel):
     lecture_id: int | None = None
 
 
+class QuickChatMessage(BaseModel):
+    role: str = "user"
+    content: str = ""
+
+
+class QuickChatBody(BaseModel):
+    messages: list[QuickChatMessage] = []
+    context: dict | None = None
+
+
+class MoodBody(BaseModel):
+    mood: str
+    score: int | None = None
+    note: str = ""
+    logged_at: str | None = None
+
+
+class JournalBody(BaseModel):
+    title: str = ""
+    content: str
+    mood: str = ""
+    tags: str = ""
+
+
+class JournalPatchBody(BaseModel):
+    title: str | None = None
+    content: str | None = None
+    mood: str | None = None
+    tags: str | None = None
+
+
 # ------------------------------------------------------------------- health & auth
 
 
@@ -181,6 +221,22 @@ async def health():
         "status": "ok",
         "gemini_configured": bool(GEMINI_API_KEY),
         "gemini_model": GEMINI_MODEL,
+    }
+
+
+@router.get("/languages")
+async def get_languages():
+    conn = get_conn()
+    try:
+        items = languages.list_languages(conn)
+    finally:
+        conn.close()
+    return {
+        "languages": items,
+        "defaults": {
+            "sourceLang": DEFAULT_PREFERENCES["sourceLang"],
+            "targetLang": DEFAULT_PREFERENCES["targetLang"],
+        },
     }
 
 
@@ -626,6 +682,12 @@ async def stats(user: dict = Depends(current_user)):
             "SELECT COUNT(*) AS total, COALESCE(SUM(learned), 0) AS learned FROM flashcards WHERE user_id = ?",
             (user["id"],),
         ).fetchone()
+        mood_count = conn.execute(
+            "SELECT COUNT(*) AS c FROM moods WHERE user_id = ?", (user["id"],)
+        ).fetchone()["c"]
+        journal_count = conn.execute(
+            "SELECT COUNT(*) AS c FROM journals WHERE user_id = ?", (user["id"],)
+        ).fetchone()["c"]
     finally:
         conn.close()
 
@@ -687,6 +749,8 @@ async def stats(user: dict = Depends(current_user)):
         "vocabulary_count": vocab_count,
         "flashcard_total": card_stats["total"],
         "flashcards_learned": card_stats["learned"],
+        "mood_count": mood_count,
+        "journal_count": journal_count,
     }
 
 
@@ -882,6 +946,96 @@ async def send_message(conversation_id: int, body: MessageBody, user: dict = Dep
         "assistant_message": {"id": assistant_cursor.lastrowid, "role": "assistant", "content": reply, "created_at": stamp},
         "conversation": _conversation_row(conversation_row),
     }
+
+
+# --------------------------------------------------- floating quick assistant
+
+_CONTEXT_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _clean_context_text(value, limit: int) -> str:
+    if not isinstance(value, str):
+        return ""
+    cleaned = _CONTEXT_CONTROL_CHARS.sub(" ", value)
+    cleaned = re.sub(r"[ \t]+", " ", cleaned).strip()
+    return cleaned[:limit]
+
+
+def _clean_context_int(value, default: int = 0) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def _format_page_context(context) -> str:
+    """Whitelist and truncate client-supplied page context before sending it to Gemini."""
+    if not isinstance(context, dict):
+        return ""
+    lines: list[str] = []
+    page_name = _clean_context_text(context.get("pageName"), 80)
+    page = _clean_context_text(context.get("page"), 120)
+    if page_name:
+        lines.append(f"Page: {page_name}" + (f" ({page})" if page else ""))
+    title = _clean_context_text(context.get("title"), 200)
+    if title:
+        lines.append(f"Lecture / item title: {title}")
+    summary = _clean_context_text(context.get("summary"), 3000)
+    if summary:
+        lines.append(f"Page summary:\n{summary}")
+
+    slides = context.get("slides")
+    if isinstance(slides, dict):
+        name = _clean_context_text(slides.get("name"), 140) or "Lecture slides"
+        current = _clean_context_int(slides.get("current"))
+        total = _clean_context_int(slides.get("total"))
+        lines.append(f"Lecture slides open in the viewer: {name} (slide {current} of {total})")
+        current_text = _clean_context_text(slides.get("currentText"), 4000)
+        if current_text:
+            lines.append(f"Text on current slide {current}:\n{current_text}")
+        related = _clean_context_text(slides.get("relatedText"), 5000)
+        if related:
+            lines.append(f"Text from other slides in this deck:\n{related}")
+
+    transcript = context.get("transcript")
+    if isinstance(transcript, list):
+        cleaned_lines = [_clean_context_text(item, 500) for item in transcript[-16:]]
+        cleaned_lines = [line for line in cleaned_lines if line]
+        if cleaned_lines:
+            lines.append("Recent live lecture transcript (original → translation):\n" + "\n".join(cleaned_lines))
+
+    return "\n\n".join(lines)[:14_000]
+
+
+@router.post("/assistant/quick")
+async def assistant_quick_chat(body: QuickChatBody, user: dict = Depends(current_user)):
+    if not body.messages:
+        raise HTTPException(400, "Please type a question for Echo AI")
+    last_raw = body.messages[-1].content.strip()
+    if len(last_raw) > 4000:
+        raise HTTPException(400, "Message is too long (maximum 4000 characters)")
+
+    messages: list[dict] = []
+    for message in body.messages[-12:]:
+        role = message.role if message.role in ("user", "assistant") else "user"
+        content = _clean_context_text(message.content, 4000)
+        if content:
+            messages.append({"role": role, "content": content})
+    if not messages or messages[-1]["role"] != "user":
+        raise HTTPException(400, "Please type a question for Echo AI")
+
+    context_block = _format_page_context(body.context)
+    try:
+        reply = await gemini.quick_chat_reply(messages, context_block=context_block)
+    except gemini.GeminiError as error:
+        raise HTTPException(502, str(error))
+    except Exception:
+        logger.exception("Quick chat crashed for user %s", user["id"])
+        raise HTTPException(502, "Echo AI could not answer right now. Please try again.")
+    reply = reply.strip()
+    if not reply:
+        raise HTTPException(502, "Echo AI returned an empty answer. Please try again.")
+    return {"reply": reply}
 
 
 # ------------------------------------------------------------------- study tools
@@ -1338,3 +1492,863 @@ async def delete_bookmark(bookmark_id: int, user: dict = Depends(current_user)):
     finally:
         conn.close()
     return {"ok": True}
+
+
+# ------------------------------------------------------------------- mood tracker & journal
+
+# Canonical mood keys and their default 1-5 score used for averages and trends.
+MOOD_OPTIONS = {
+    "happy": 5,
+    "motivated": 5,
+    "calm": 4,
+    "neutral": 3,
+    "tired": 2,
+    "stressed": 2,
+    "sad": 1,
+    "angry": 1,
+}
+
+
+def _mood_entry(row) -> dict:
+    return {
+        "id": row["id"],
+        "mood": row["mood"],
+        "score": row["score"],
+        "note": row["note"],
+        "logged_at": row["logged_at"],
+        "created_at": row["created_at"],
+    }
+
+
+def _journal_entry(row) -> dict:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "content": row["content"],
+        "mood": row["mood"],
+        "tags": row["tags"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def _clean_tags(raw: str) -> str:
+    parts = [part.strip()[:24] for part in raw.split(",") if part.strip()]
+    return ",".join(dict.fromkeys(parts))[:200]
+
+
+def _mood_summary(entries: list[dict]) -> dict:
+    total = len(entries)
+    by_mood: dict[str, int] = {}
+    for entry in entries:
+        by_mood[entry["mood"]] = by_mood.get(entry["mood"], 0) + 1
+    average = round(sum(entry["score"] for entry in entries) / total, 1) if total else 0
+    days = {entry["logged_at"] for entry in entries}
+    today = date.today()
+    cursor = today if today.isoformat() in days else today - timedelta(days=1)
+    streak = 0
+    while cursor.isoformat() in days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    today_entries = [entry for entry in entries if entry["logged_at"] == today.isoformat()]
+    return {
+        "total": total,
+        "average": average,
+        "by_mood": by_mood,
+        "streak": streak,
+        "today": today_entries[0]["mood"] if today_entries else None,
+    }
+
+
+@router.get("/moods")
+async def list_moods(user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT id, mood, score, note, logged_at, created_at FROM moods WHERE user_id = ? ORDER BY logged_at DESC, id DESC",
+            (user["id"],),
+        ).fetchall()
+    finally:
+        conn.close()
+    entries = [_mood_entry(row) for row in rows]
+    return {"entries": entries, "summary": _mood_summary(entries)}
+
+
+@router.post("/moods")
+async def create_mood(body: MoodBody, user: dict = Depends(current_user)):
+    mood = body.mood.strip().lower()
+    if mood not in MOOD_OPTIONS:
+        raise HTTPException(400, "Please choose a valid mood")
+    raw_date = (body.logged_at or "").strip() or date.today().isoformat()
+    try:
+        logged = date.fromisoformat(raw_date)
+    except ValueError:
+        raise HTTPException(400, "Invalid date — use YYYY-MM-DD")
+    if logged > date.today():
+        raise HTTPException(400, "You cannot log a mood for a future date")
+    score = body.score if body.score is not None else MOOD_OPTIONS[mood]
+    score = max(1, min(5, int(score)))
+    note = body.note.strip()[:500]
+    conn = get_conn()
+    try:
+        cursor = conn.execute(
+            "INSERT INTO moods (user_id, mood, score, note, logged_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user["id"], mood, score, note, logged.isoformat(), now_iso()),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT id, mood, score, note, logged_at, created_at FROM moods WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+    finally:
+        conn.close()
+    return _mood_entry(row)
+
+
+@router.delete("/moods/{mood_id}")
+async def delete_mood(mood_id: int, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        cursor = conn.execute("DELETE FROM moods WHERE id = ? AND user_id = ?", (mood_id, user["id"]))
+        conn.commit()
+        if cursor.rowcount == 0:
+            raise HTTPException(404, "Mood entry not found")
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@router.get("/journals")
+async def list_journals(q: str = "", user: dict = Depends(current_user)):
+    query = q.strip()
+    conn = get_conn()
+    try:
+        if query:
+            like = f"%{query}%"
+            rows = conn.execute(
+                """SELECT id, title, content, mood, tags, created_at, updated_at FROM journals
+                   WHERE user_id = ? AND (title LIKE ? OR content LIKE ? OR tags LIKE ?)
+                   ORDER BY updated_at DESC, id DESC""",
+                (user["id"], like, like, like),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT id, title, content, mood, tags, created_at, updated_at FROM journals
+                   WHERE user_id = ? ORDER BY updated_at DESC, id DESC""",
+                (user["id"],),
+            ).fetchall()
+    finally:
+        conn.close()
+    return [_journal_entry(row) for row in rows]
+
+
+@router.post("/journals")
+async def create_journal(body: JournalBody, user: dict = Depends(current_user)):
+    content = body.content.strip()
+    if not content:
+        raise HTTPException(400, "Write something before saving your journal entry")
+    if len(content) > 20000:
+        raise HTTPException(400, "Journal entry is too long (maximum 20,000 characters)")
+    title = body.title.strip()[:120] or "Untitled entry"
+    mood = body.mood.strip().lower()
+    if mood and mood not in MOOD_OPTIONS:
+        raise HTTPException(400, "Please choose a valid mood")
+    tags = _clean_tags(body.tags)
+    stamp = now_iso()
+    conn = get_conn()
+    try:
+        cursor = conn.execute(
+            "INSERT INTO journals (user_id, title, content, mood, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user["id"], title, content, mood, tags, stamp, stamp),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT id, title, content, mood, tags, created_at, updated_at FROM journals WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+    finally:
+        conn.close()
+    return _journal_entry(row)
+
+
+def _owned_journal(conn, journal_id: int, user_id: int):
+    row = conn.execute(
+        "SELECT id, title, content, mood, tags, created_at, updated_at FROM journals WHERE id = ? AND user_id = ?",
+        (journal_id, user_id),
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "Journal entry not found")
+    return row
+
+
+@router.get("/journals/{journal_id}")
+async def get_journal(journal_id: int, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        row = _owned_journal(conn, journal_id, user["id"])
+    finally:
+        conn.close()
+    return _journal_entry(row)
+
+
+@router.patch("/journals/{journal_id}")
+async def patch_journal(journal_id: int, body: JournalPatchBody, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        row = _owned_journal(conn, journal_id, user["id"])
+        title, content, mood, tags = row["title"], row["content"], row["mood"], row["tags"]
+        if body.title is not None:
+            title = body.title.strip()[:120] or "Untitled entry"
+        if body.content is not None:
+            content = body.content.strip()
+            if not content:
+                raise HTTPException(400, "Journal entry cannot be empty")
+            if len(content) > 20000:
+                raise HTTPException(400, "Journal entry is too long (maximum 20,000 characters)")
+        if body.mood is not None:
+            mood = body.mood.strip().lower()
+            if mood and mood not in MOOD_OPTIONS:
+                raise HTTPException(400, "Please choose a valid mood")
+        if body.tags is not None:
+            tags = _clean_tags(body.tags)
+        conn.execute(
+            "UPDATE journals SET title = ?, content = ?, mood = ?, tags = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+            (title, content, mood, tags, now_iso(), journal_id, user["id"]),
+        )
+        conn.commit()
+        row = _owned_journal(conn, journal_id, user["id"])
+    finally:
+        conn.close()
+    return _journal_entry(row)
+
+
+@router.delete("/journals/{journal_id}")
+async def delete_journal(journal_id: int, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        _owned_journal(conn, journal_id, user["id"])
+        conn.execute("DELETE FROM journals WHERE id = ? AND user_id = ?", (journal_id, user["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------- admin panel
+
+
+ADMIN_ACCESS_DENIED = "Access Denied. Only authorized admins allowed."
+
+
+@router.post("/admin/login")
+async def admin_login(body: LoginBody):
+    email = body.email.strip().lower()
+    password = body.password
+
+    account = next((item for item in ADMIN_ACCOUNTS if item["email"] == email), None)
+    if account is not None:
+        email_ok = hmac.compare_digest(email.encode(), account["email"].encode())
+        password_ok = hmac.compare_digest(password.encode(), account["password"].encode())
+        if email_ok and password_ok:
+            return {
+                "token": create_admin_token(account["email"], account["name"], account["is_primary"]),
+                "admin": {
+                    "id": None,
+                    "email": account["email"],
+                    "name": account["name"],
+                    "role": "admin",
+                    "is_primary": account["is_primary"],
+                },
+            }
+        await asyncio.sleep(0.5)
+        raise HTTPException(401, "Invalid admin email or password")
+
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM admins WHERE email = ?", (email,)).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        await asyncio.sleep(0.5)
+        raise HTTPException(403, ADMIN_ACCESS_DENIED)
+    if verify_password(password, row["password_hash"]):
+        return {
+            "token": create_admin_token(row["email"], row["name"], False),
+            "admin": {
+                "id": row["id"],
+                "email": row["email"],
+                "name": row["name"],
+                "role": "admin",
+                "is_primary": False,
+            },
+        }
+
+    await asyncio.sleep(0.5)
+    raise HTTPException(401, "Invalid admin email or password")
+
+
+@router.get("/admin/stats")
+async def admin_stats(_admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        def count(sql: str, params: tuple = ()) -> int:
+            return conn.execute(sql, params).fetchone()[0]
+
+        totals = {
+            "users": count("SELECT COUNT(*) FROM users"),
+            "lectures": count("SELECT COUNT(*) FROM lectures"),
+            "live_lectures": count("SELECT COUNT(*) FROM lectures WHERE kind = 'live'"),
+            "recorded_lectures": count("SELECT COUNT(*) FROM lectures WHERE kind = 'recorded'"),
+            "conversations": count("SELECT COUNT(*) FROM conversations"),
+            "messages": count("SELECT COUNT(*) FROM messages"),
+            "mood_entries": count("SELECT COUNT(*) FROM moods"),
+            "journals": count("SELECT COUNT(*) FROM journals"),
+            "flashcards": count("SELECT COUNT(*) FROM flashcards"),
+            "vocabulary": count("SELECT COUNT(*) FROM vocabulary"),
+            "planner_tasks": count("SELECT COUNT(*) FROM planner_tasks"),
+            "bookmarks": count("SELECT COUNT(*) FROM bookmarks"),
+        }
+        since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+        engagement = {
+            "users_with_lectures": count("SELECT COUNT(DISTINCT user_id) FROM lectures"),
+            "users_with_chats": count("SELECT COUNT(DISTINCT user_id) FROM conversations"),
+            "users_with_moods": count("SELECT COUNT(DISTINCT user_id) FROM moods"),
+            "users_with_journals": count("SELECT COUNT(DISTINCT user_id) FROM journals"),
+            "new_users_7d": count("SELECT COUNT(*) FROM users WHERE created_at >= ?", (since,)),
+            "mood_entries_7d": count("SELECT COUNT(*) FROM moods WHERE created_at >= ?", (since,)),
+            "journals_7d": count("SELECT COUNT(*) FROM journals WHERE created_at >= ?", (since,)),
+            "avg_mood_score": round(conn.execute("SELECT COALESCE(AVG(score), 0) FROM moods").fetchone()[0], 1),
+        }
+        mood_rows = conn.execute(
+            "SELECT mood, COUNT(*) AS count FROM moods GROUP BY mood ORDER BY count DESC"
+        ).fetchall()
+        mood_distribution = [{"mood": row["mood"], "count": row["count"]} for row in mood_rows]
+
+        mood_trend = []
+        today = date.today()
+        for offset in range(6, -1, -1):
+            day = today - timedelta(days=offset)
+            row = conn.execute(
+                "SELECT COUNT(*) AS count, COALESCE(AVG(score), 0) AS avg_score FROM moods WHERE logged_at = ?",
+                (day.isoformat(),),
+            ).fetchone()
+            mood_trend.append({
+                "date": day.isoformat(),
+                "label": day.strftime("%a"),
+                "count": row["count"],
+                "avg_score": round(row["avg_score"], 1),
+            })
+
+        recent_users = conn.execute(
+            "SELECT id, name, email, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT 5"
+        ).fetchall()
+        recent_moods = conn.execute(
+            """SELECT mo.id, mo.mood, mo.score, mo.note, mo.logged_at, mo.created_at,
+                      u.name AS user_name, u.email AS user_email
+               FROM moods mo JOIN users u ON u.id = mo.user_id
+               ORDER BY mo.created_at DESC, mo.id DESC LIMIT 5"""
+        ).fetchall()
+        recent_journals = conn.execute(
+            """SELECT j.id, j.title, j.mood, j.created_at, j.updated_at,
+                      u.name AS user_name, u.email AS user_email
+               FROM journals j JOIN users u ON u.id = j.user_id
+               ORDER BY j.created_at DESC, j.id DESC LIMIT 5"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return {
+        "totals": totals,
+        "engagement": engagement,
+        "mood_distribution": mood_distribution,
+        "mood_trend": mood_trend,
+        "recent_users": [dict(row) for row in recent_users],
+        "recent_moods": [dict(row) for row in recent_moods],
+        "recent_journals": [dict(row) for row in recent_journals],
+    }
+
+
+@router.get("/admin/users")
+async def admin_users(q: str = "", _admin: dict = Depends(current_admin)):
+    query = q.strip()
+    conn = get_conn()
+    try:
+        sql = """
+            SELECT u.id, u.name, u.email, u.preferences, u.created_at,
+              (SELECT COUNT(*) FROM lectures l WHERE l.user_id = u.id) AS lecture_count,
+              (SELECT COUNT(*) FROM conversations c WHERE c.user_id = u.id) AS conversation_count,
+              (SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.user_id = u.id) AS message_count,
+              (SELECT COUNT(*) FROM moods mo WHERE mo.user_id = u.id) AS mood_count,
+              (SELECT COUNT(*) FROM journals j WHERE j.user_id = u.id) AS journal_count,
+              (SELECT COUNT(*) FROM flashcards f WHERE f.user_id = u.id) AS flashcard_count,
+              (SELECT COUNT(*) FROM planner_tasks t WHERE t.user_id = u.id) AS task_count
+            FROM users u
+        """
+        params: list = []
+        if query:
+            sql += " WHERE u.name LIKE ? OR u.email LIKE ?"
+            params = [f"%{query}%", f"%{query}%"]
+        sql += " ORDER BY u.created_at DESC, u.id DESC"
+        rows = conn.execute(sql, params).fetchall()
+        activity_rows = conn.execute(
+            """SELECT uid, MAX(ts) AS last_active_at FROM (
+                   SELECT id AS uid, created_at AS ts FROM users
+                   UNION ALL SELECT user_id, created_at FROM lectures
+                   UNION ALL SELECT c.user_id, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                   UNION ALL SELECT user_id, created_at FROM moods
+                   UNION ALL SELECT user_id, updated_at FROM journals
+                   UNION ALL SELECT user_id, created_at FROM flashcards
+                   UNION ALL SELECT user_id, created_at FROM planner_tasks
+               ) GROUP BY uid"""
+        ).fetchall()
+    finally:
+        conn.close()
+    activity = {row["uid"]: row["last_active_at"] for row in activity_rows}
+    users = []
+    for row in rows:
+        try:
+            prefs = json.loads(row["preferences"] or "{}")
+        except (TypeError, ValueError):
+            prefs = {}
+        users.append({
+            "id": row["id"],
+            "name": row["name"],
+            "email": row["email"],
+            "created_at": row["created_at"],
+            "source_lang": prefs.get("sourceLang", DEFAULT_PREFERENCES["sourceLang"]),
+            "target_lang": prefs.get("targetLang", DEFAULT_PREFERENCES["targetLang"]),
+            "theme": prefs.get("theme", "dark"),
+            "lecture_count": row["lecture_count"],
+            "conversation_count": row["conversation_count"],
+            "message_count": row["message_count"],
+            "mood_count": row["mood_count"],
+            "journal_count": row["journal_count"],
+            "flashcard_count": row["flashcard_count"],
+            "task_count": row["task_count"],
+            "last_active_at": activity.get(row["id"]) or row["created_at"],
+        })
+    return users
+
+
+STUDENT_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class AdminStudentCreateBody(BaseModel):
+    name: str = ""
+    email: str
+    password: str
+
+
+class AdminStudentUpdateBody(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    password: Optional[str] = None
+
+
+def _clean_student_email(email: str) -> str:
+    email = email.strip().lower()
+    if not STUDENT_EMAIL_PATTERN.match(email):
+        raise HTTPException(400, "Please enter a valid email address")
+    return email
+
+
+@router.post("/admin/users")
+async def admin_create_user(body: AdminStudentCreateBody, _admin: dict = Depends(current_admin)):
+    name = body.name.strip()
+    email = _clean_student_email(body.email)
+    password = body.password
+    if len(name) < 2:
+        raise HTTPException(400, "Please enter the student's full name")
+    if len(name) > 80:
+        raise HTTPException(400, "Name must be 80 characters or fewer")
+    if len(password) < 6:
+        raise HTTPException(400, "Password must be at least 6 characters")
+    if len(password) > 200:
+        raise HTTPException(400, "Password is too long")
+
+    conn = get_conn()
+    try:
+        existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if existing:
+            raise HTTPException(400, "An account with this email already exists")
+        cursor = conn.execute(
+            "INSERT INTO users (name, email, password_hash, preferences, created_at) VALUES (?, ?, ?, ?, ?)",
+            (name, email, hash_password(password), json.dumps(DEFAULT_PREFERENCES), now_iso()),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    finally:
+        conn.close()
+    return public_user(row)
+
+
+@router.patch("/admin/users/{user_id}")
+async def admin_update_user(user_id: int, body: AdminStudentUpdateBody, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Student not found")
+
+        updates: list[str] = []
+        params: list = []
+        if body.name is not None:
+            name = body.name.strip()
+            if len(name) < 2:
+                raise HTTPException(400, "Please enter the student's full name")
+            if len(name) > 80:
+                raise HTTPException(400, "Name must be 80 characters or fewer")
+            updates.append("name = ?")
+            params.append(name)
+        if body.email is not None:
+            email = _clean_student_email(body.email)
+            if email != row["email"]:
+                existing = conn.execute(
+                    "SELECT id FROM users WHERE email = ? AND id != ?", (email, user_id)
+                ).fetchone()
+                if existing:
+                    raise HTTPException(400, "An account with this email already exists")
+            updates.append("email = ?")
+            params.append(email)
+        if body.password:
+            if len(body.password) < 6:
+                raise HTTPException(400, "Password must be at least 6 characters")
+            if len(body.password) > 200:
+                raise HTTPException(400, "Password is too long")
+            updates.append("password_hash = ?")
+            params.append(hash_password(body.password))
+
+        if updates:
+            params.append(user_id)
+            conn.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", params)
+            conn.commit()
+        updated = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    finally:
+        conn.close()
+    return public_user(updated)
+
+
+@router.delete("/admin/users/{user_id}")
+async def admin_delete_user(user_id: int, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Student not found")
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@router.get("/admin/chats")
+async def admin_chats(q: str = "", _admin: dict = Depends(current_admin)):
+    query = q.strip()
+    conn = get_conn()
+    try:
+        sql = """
+            SELECT c.id, c.title, c.user_id, c.lecture_id, c.created_at, c.updated_at,
+                   u.name AS user_name, u.email AS user_email,
+                   COALESCE(l.title, '') AS lecture_title,
+                   (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
+                   (SELECT m.content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+                   (SELECT m.role FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_role
+            FROM conversations c
+            JOIN users u ON u.id = c.user_id
+            LEFT JOIN lectures l ON l.id = c.lecture_id
+        """
+        params: list = []
+        if query:
+            sql += " WHERE c.title LIKE ? OR u.name LIKE ? OR u.email LIKE ?"
+            params = [f"%{query}%"] * 3
+        sql += " ORDER BY c.updated_at DESC, c.id DESC"
+        rows = conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["last_message"] = (item.get("last_message") or "")[:240]
+        item["last_role"] = item.get("last_role") or ""
+        result.append(item)
+    return result
+
+
+@router.get("/admin/chats/{conversation_id}")
+async def admin_chat_detail(conversation_id: int, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """SELECT c.id, c.title, c.user_id, c.lecture_id, c.created_at, c.updated_at,
+                      u.name AS user_name, u.email AS user_email,
+                      COALESCE(l.title, '') AS lecture_title
+               FROM conversations c
+               JOIN users u ON u.id = c.user_id
+               LEFT JOIN lectures l ON l.id = c.lecture_id
+               WHERE c.id = ?""",
+            (conversation_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Conversation not found")
+        messages = conn.execute(
+            "SELECT id, role, content, created_at FROM messages WHERE conversation_id = ? ORDER BY id ASC",
+            (conversation_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+    conversation = dict(row)
+    conversation["message_count"] = len(messages)
+    return {"conversation": conversation, "messages": [dict(message) for message in messages]}
+
+
+@router.get("/admin/moods")
+async def admin_moods(mood: str = "", q: str = "", _admin: dict = Depends(current_admin)):
+    query = q.strip()
+    mood_filter = mood.strip().lower()
+    conn = get_conn()
+    try:
+        sql = """
+            SELECT mo.id, mo.user_id, mo.mood, mo.score, mo.note, mo.logged_at, mo.created_at,
+                   u.name AS user_name, u.email AS user_email
+            FROM moods mo JOIN users u ON u.id = mo.user_id
+        """
+        clauses: list[str] = []
+        params: list = []
+        if mood_filter and mood_filter != "all":
+            clauses.append("mo.mood = ?")
+            params.append(mood_filter)
+        if query:
+            clauses.append("(u.name LIKE ? OR u.email LIKE ? OR mo.note LIKE ?)")
+            params.extend([f"%{query}%"] * 3)
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY mo.created_at DESC, mo.id DESC"
+        rows = conn.execute(sql, params).fetchall()
+        dist_rows = conn.execute("SELECT mood, COUNT(*) AS count FROM moods GROUP BY mood").fetchall()
+        overall = conn.execute(
+            "SELECT COUNT(*) AS total, COALESCE(AVG(score), 0) AS average FROM moods"
+        ).fetchone()
+    finally:
+        conn.close()
+    entries = [dict(row) for row in rows]
+    summary = {
+        "total": overall["total"],
+        "average": round(overall["average"], 1),
+        "by_mood": {row["mood"]: row["count"] for row in dist_rows},
+    }
+    return {"entries": entries, "summary": summary}
+
+
+@router.get("/admin/journals")
+async def admin_journals(q: str = "", _admin: dict = Depends(current_admin)):
+    query = q.strip()
+    conn = get_conn()
+    try:
+        sql = """
+            SELECT j.id, j.user_id, j.title, j.content, j.mood, j.tags, j.created_at, j.updated_at,
+                   u.name AS user_name, u.email AS user_email
+            FROM journals j JOIN users u ON u.id = j.user_id
+        """
+        params: list = []
+        if query:
+            sql += " WHERE j.title LIKE ? OR j.content LIKE ? OR j.tags LIKE ? OR u.name LIKE ? OR u.email LIKE ?"
+            params = [f"%{query}%"] * 5
+        sql += " ORDER BY j.created_at DESC, j.id DESC"
+        rows = conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+    return [dict(row) for row in rows]
+
+
+# ---------------------------------------------------------------- admin languages
+
+LANGUAGE_CODE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+
+
+class AdminLanguageBody(BaseModel):
+    code: str = ""
+    name: str = ""
+    native: str = ""
+    speech: bool = True
+    rtl: bool = False
+
+
+def _admin_language_dict(row) -> dict:
+    return {
+        "code": row["code"],
+        "name": row["name"],
+        "native": row["native"],
+        "speech": bool(row["speech"]),
+        "rtl": bool(row["rtl"]),
+    }
+
+
+@router.get("/admin/languages")
+async def admin_list_languages(_admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        return languages.list_languages(conn)
+    finally:
+        conn.close()
+
+
+@router.post("/admin/languages")
+async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(current_admin)):
+    code = body.code.strip()
+    name = body.name.strip()
+    native = body.native.strip() or name
+    if not LANGUAGE_CODE_PATTERN.match(code):
+        raise HTTPException(
+            400,
+            "Language code must look like 'ps-AF' or 'fr' (2-3 letter language code, optional region such as -PK).",
+        )
+    if len(name) < 2:
+        raise HTTPException(400, "Please enter the language name")
+    if len(name) > 40:
+        raise HTTPException(400, "Language name must be 40 characters or fewer")
+    if len(native) > 60:
+        raise HTTPException(400, "Native name must be 60 characters or fewer")
+
+    conn = get_conn()
+    try:
+        existing = conn.execute(
+            "SELECT code, name FROM languages WHERE lower(code) = lower(?) OR lower(name) = lower(?)",
+            (code, name),
+        ).fetchone()
+        if existing:
+            raise HTTPException(409, "This language already exists.")
+        position = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM languages").fetchone()[0]
+        conn.execute(
+            "INSERT INTO languages (code, name, native, speech, rtl, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (code, name, native, 1 if body.speech else 0, 1 if body.rtl else 0, position, now_iso()),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM languages WHERE code = ?", (code,)).fetchone()
+        languages.sync_gemini_languages(conn)
+    finally:
+        conn.close()
+    return _admin_language_dict(row)
+
+
+@router.delete("/admin/languages/{code}")
+async def admin_delete_language(code: str, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM languages WHERE lower(code) = lower(?)", (code.strip(),)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Language not found.")
+        total = conn.execute("SELECT COUNT(*) FROM languages").fetchone()[0]
+        if total <= 1:
+            raise HTTPException(400, "At least one language must remain.")
+        if row["speech"]:
+            speech_total = conn.execute("SELECT COUNT(*) FROM languages WHERE speech = 1").fetchone()[0]
+            if speech_total <= 1:
+                raise HTTPException(400, "At least one speech-capable language must remain for live translation.")
+        conn.execute("DELETE FROM languages WHERE code = ?", (row["code"],))
+        conn.commit()
+        languages.sync_gemini_languages(conn)
+    finally:
+        conn.close()
+    return {"ok": True, "code": row["code"]}
+
+
+# ---------------------------------------------------------------- admin accounts
+
+class AdminAccountCreateBody(BaseModel):
+    name: str = ""
+    email: str = ""
+    password: str = ""
+
+
+@router.get("/admin/admins")
+async def list_admins(_admin: dict = Depends(current_admin)):
+    admins = [
+        {
+            "id": None,
+            "name": account["name"],
+            "email": account["email"],
+            "role": "admin",
+            "is_primary": account["is_primary"],
+            "created_by": "Server configuration",
+            "created_at": None,
+        }
+        for account in ADMIN_ACCOUNTS
+    ]
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM admins ORDER BY created_at ASC, id ASC").fetchall()
+    finally:
+        conn.close()
+    admins.extend(
+        {
+            "id": row["id"],
+            "name": row["name"],
+            "email": row["email"],
+            "role": "admin",
+            "is_primary": False,
+            "created_by": row["created_by"],
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    )
+    return admins
+
+
+@router.post("/admin/admins")
+async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_admin)):
+    name = body.name.strip()
+    email = _clean_student_email(body.email)
+    password = body.password
+    if len(name) < 2:
+        raise HTTPException(400, "Please enter the admin's full name")
+    if len(name) > 80:
+        raise HTTPException(400, "Name must be 80 characters or fewer")
+    if len(password) < 6:
+        raise HTTPException(400, "Password must be at least 6 characters")
+    if len(password) > 200:
+        raise HTTPException(400, "Password is too long")
+    if any(account["email"] == email for account in ADMIN_ACCOUNTS):
+        raise HTTPException(409, "An admin with this email already exists.")
+
+    conn = get_conn()
+    try:
+        existing = conn.execute("SELECT id FROM admins WHERE email = ?", (email,)).fetchone()
+        if existing:
+            raise HTTPException(409, "An admin with this email already exists.")
+        cursor = conn.execute(
+            "INSERT INTO admins (name, email, password_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
+            (name, email, hash_password(password), admin["email"], now_iso()),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM admins WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    finally:
+        conn.close()
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "email": row["email"],
+        "role": "admin",
+        "is_primary": False,
+        "created_by": row["created_by"],
+        "created_at": row["created_at"],
+    }
+
+
+@router.delete("/admin/admins/{admin_id}")
+async def delete_admin(admin_id: int, admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM admins WHERE id = ?", (admin_id,)).fetchone()
+        if row is None:
+            raise HTTPException(
+                404,
+                "Admin account not found. Server-configured admins cannot be removed here.",
+            )
+        if admin.get("id") == admin_id:
+            raise HTTPException(400, "You cannot remove your own admin account.")
+        conn.execute("DELETE FROM admins WHERE id = ?", (admin_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "id": admin_id}

@@ -25,6 +25,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { Alert, Skeleton, Spinner, Toast } from '../components/ui'
+import { usePageAssistantContext } from '../context/AssistantContext'
 import { api } from '../lib/api'
 import { exportNotesPdf, notesFilename } from '../lib/export'
 import { formatDate, isUrduText } from '../lib/format'
@@ -149,6 +150,18 @@ export default function Notes() {
   }, [selectedId])
 
   const groups = useMemo(() => groupBySubject(lectures), [lectures])
+
+  const assistantContext = useMemo(() => {
+    if (!detail) return null
+    const notes = (editing ? notesDraft : detail.notes || '').trim()
+    const parts = ['Study notes workspace (AI Notes).']
+    if (detail.subject) parts.push(`Subject: ${detail.subject}`)
+    if (detail.summary?.trim()) parts.push(`Lecture summary:\n${detail.summary.trim()}`)
+    if (notes) parts.push(`Study notes:\n${notes}`)
+    return { title: detail.title, summary: parts.join('\n\n').slice(0, 3800) }
+  }, [detail, editing, notesDraft])
+
+  usePageAssistantContext(assistantContext)
 
   const regenerate = async () => {
     if (!detail) return

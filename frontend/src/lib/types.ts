@@ -215,3 +215,183 @@ export interface PlannerData {
   subjects: PlannerSubject[]
   tasks: PlannerTask[]
 }
+
+export interface MoodEntry {
+  id: number
+  mood: string
+  score: number
+  note: string
+  logged_at: string
+  created_at: string
+}
+
+export interface MoodSummary {
+  total: number
+  average: number
+  by_mood: Record<string, number>
+  streak: number
+  today: string | null
+}
+
+export interface MoodData {
+  entries: MoodEntry[]
+  summary: MoodSummary
+}
+
+export interface JournalEntry {
+  id: number
+  title: string
+  content: string
+  mood: string
+  tags: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AdminSession {
+  id?: number | null
+  email: string
+  name: string
+  role: string
+  is_primary?: boolean
+}
+
+export interface AdminLoginResponse {
+  token: string
+  admin: AdminSession
+}
+
+export interface AdminAccount {
+  id: number | null
+  name: string
+  email: string
+  role: string
+  is_primary: boolean
+  created_by: string
+  created_at: string | null
+}
+
+export interface AdminLanguage {
+  code: string
+  name: string
+  native: string
+  speech: boolean
+  rtl: boolean
+}
+
+export interface AdminStats {
+  totals: {
+    users: number
+    lectures: number
+    live_lectures: number
+    recorded_lectures: number
+    conversations: number
+    messages: number
+    mood_entries: number
+    journals: number
+    flashcards: number
+    vocabulary: number
+    planner_tasks: number
+    bookmarks: number
+  }
+  engagement: {
+    users_with_lectures: number
+    users_with_chats: number
+    users_with_moods: number
+    users_with_journals: number
+    new_users_7d: number
+    mood_entries_7d: number
+    journals_7d: number
+    avg_mood_score: number
+  }
+  mood_distribution: { mood: string; count: number }[]
+  mood_trend: { date: string; label: string; count: number; avg_score: number }[]
+  recent_users: { id: number; name: string; email: string; created_at: string }[]
+  recent_moods: {
+    id: number
+    mood: string
+    score: number
+    note: string
+    logged_at: string
+    created_at: string
+    user_name: string
+    user_email: string
+  }[]
+  recent_journals: {
+    id: number
+    title: string
+    mood: string
+    created_at: string
+    updated_at: string
+    user_name: string
+    user_email: string
+  }[]
+}
+
+export interface AdminUser {
+  id: number
+  name: string
+  email: string
+  created_at: string
+  source_lang: string
+  target_lang: string
+  theme: string
+  lecture_count: number
+  conversation_count: number
+  message_count: number
+  mood_count: number
+  journal_count: number
+  flashcard_count: number
+  task_count: number
+  last_active_at: string
+}
+
+export interface AdminChat {
+  id: number
+  title: string
+  user_id: number
+  lecture_id: number | null
+  created_at: string
+  updated_at: string
+  user_name: string
+  user_email: string
+  lecture_title: string
+  message_count: number
+  last_message: string
+  last_role: string
+}
+
+export interface AdminChatDetail {
+  conversation: Omit<AdminChat, 'last_message' | 'last_role'>
+  messages: ChatMessage[]
+}
+
+export interface AdminMoodEntry {
+  id: number
+  user_id: number
+  mood: string
+  score: number
+  note: string
+  logged_at: string
+  created_at: string
+  user_name: string
+  user_email: string
+}
+
+export interface AdminMoodData {
+  entries: AdminMoodEntry[]
+  summary: { total: number; average: number; by_mood: Record<string, number> }
+}
+
+export interface AdminJournalEntry {
+  id: number
+  user_id: number
+  title: string
+  content: string
+  mood: string
+  tags: string
+  created_at: string
+  updated_at: string
+  user_name: string
+  user_email: string
+}

@@ -89,5 +89,7 @@ export function greeting(): string {
 }
 
 export function isUrduText(code: string): boolean {
-  return ['ur', 'ur-PK', 'ur-IN', 'ar', 'ar-SA', 'fa', 'fa-IR', 'sd', 'sd-PK', 'ps', 'ps-AF'].includes(code)
+  const lower = String(code ?? '').trim().toLowerCase()
+  const prefix = lower.split('-')[0]
+  return ['ur', 'ar', 'fa', 'sd', 'ps', 'skr', 'bal', 'ks', 'ckb'].includes(prefix)
 }

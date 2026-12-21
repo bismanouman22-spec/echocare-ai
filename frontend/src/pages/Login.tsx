@@ -7,12 +7,13 @@ import {
   Lock,
   Mail,
   Mic,
+  ShieldCheck,
   Sparkles,
   Upload,
   UserRound,
 } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Logo'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../context/AuthContext'
@@ -297,6 +298,14 @@ export default function Login() {
             >
               {mode === 'login' ? 'Create an account' : 'Sign in instead'}
             </button>
+          </p>
+          <p className="mt-3 text-center text-[11px] text-muted/70">
+            <Link
+              to="/admin/login"
+              className="inline-flex items-center gap-1 font-semibold text-muted transition hover:text-primary"
+            >
+              <ShieldCheck size={12} /> Admin console
+            </Link>
           </p>
         </div>
       </section>

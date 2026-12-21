@@ -101,12 +101,54 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS moods (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    mood TEXT NOT NULL,
+    score INTEGER NOT NULL DEFAULT 3,
+    note TEXT NOT NULL DEFAULT '',
+    logged_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    mood TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS languages (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    native TEXT NOT NULL DEFAULT '',
+    speech INTEGER NOT NULL DEFAULT 1,
+    rtl INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_segments_lecture ON segments(lecture_id, seq);
 CREATE INDEX IF NOT EXISTS idx_lectures_user ON lectures(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_flashcards_lecture ON flashcards(lecture_id);
 CREATE INDEX IF NOT EXISTS idx_planner_tasks_user ON planner_tasks(user_id, completed, due_date);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_lecture ON bookmarks(lecture_id);
+CREATE INDEX IF NOT EXISTS idx_moods_user ON moods(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_journals_user ON journals(user_id, created_at DESC);
 """
 
 # Columns added to `lectures` after the original release; applied idempotently.
@@ -140,10 +182,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
 
 
 def init_db() -> None:
+    from . import languages
+
     conn = get_conn()
     try:
         conn.executescript(SCHEMA)
         _migrate(conn)
+        languages.seed_languages(conn)
+        languages.sync_gemini_languages(conn)
         conn.commit()
     finally:
         conn.close()
