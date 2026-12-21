@@ -9,16 +9,16 @@ import AdminLogin from './pages/AdminLogin'
 import AdminPanel from './pages/AdminPanel'
 import Assistant from './pages/Assistant'
 import Dashboard from './pages/Dashboard'
-import Journal from './pages/Journal'
+import Diary from './pages/Diary'
 import Languages from './pages/Languages'
 import Library from './pages/Library'
 import LiveClassroom from './pages/LiveClassroom'
 import Login from './pages/Login'
-import MoodTracker from './pages/MoodTracker'
 import Notes from './pages/Notes'
 import Planner from './pages/Planner'
 import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
+import StudentTracker from './pages/StudentTracker'
 import Tools from './pages/Tools'
 import Welcome from './pages/Welcome'
 
@@ -100,8 +100,10 @@ export default function App() {
           <Route path="/assistant" element={<Assistant />} />
           <Route path="/tools" element={<Tools />} />
           <Route path="/planner" element={<Planner />} />
-          <Route path="/mood" element={<MoodTracker />} />
-          <Route path="/journal" element={<Journal />} />
+          <Route path="/tracker" element={<StudentTracker />} />
+          <Route path="/diary" element={<Diary />} />
+          <Route path="/mood" element={<Navigate to="/tracker" replace />} />
+          <Route path="/journal" element={<Navigate to="/tracker" replace />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/languages" element={<Languages />} />
           <Route path="/settings" element={<Settings />} />

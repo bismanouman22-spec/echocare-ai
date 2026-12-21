@@ -1,8 +1,8 @@
 import {
+  Activity,
   BookOpenCheck,
   CalendarCheck,
   GraduationCap,
-  HeartPulse,
   Info,
   Languages,
   LayoutDashboard,
@@ -27,6 +27,7 @@ import { initials } from '../lib/format'
 import { Ambient } from './Ambient'
 import { FloatingChatbot } from './FloatingChatbot'
 import { Logo } from './Logo'
+import { ReminderBell } from './ReminderBell'
 import { ScrollProgress } from './ScrollProgress'
 import { ThemePicker } from './ThemePicker'
 
@@ -50,8 +51,8 @@ const SECTIONS: { title: string; items: NavEntry[] }[] = [
       { to: '/assistant', label: 'Echo AI Assistant', icon: MessageSquareText },
       { to: '/tools', label: 'Study Tools', icon: GraduationCap },
       { to: '/planner', label: 'Study Planner', icon: CalendarCheck },
-      { to: '/mood', label: 'Mood Tracker', icon: HeartPulse },
-      { to: '/journal', label: 'Journal', icon: NotebookPen },
+      { to: '/diary', label: 'Study Diary', icon: NotebookPen },
+      { to: '/tracker', label: 'Student Tracker', icon: Activity },
       { to: '/search', label: 'Search & Bookmarks', icon: Search },
     ],
   },
@@ -294,6 +295,7 @@ export function Layout() {
             <Link to="/assistant" className="btn-soft hidden px-3 py-2 text-xs sm:inline-flex">
               <Sparkles size={14} className="animate-sparkle" /> Ask Echo AI
             </Link>
+            <ReminderBell mode="student" />
             <ThemePicker />
             <Link
               to="/settings"

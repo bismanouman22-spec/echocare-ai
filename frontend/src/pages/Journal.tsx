@@ -1,7 +1,6 @@
 import {
   BookHeart,
   CalendarDays,
-  NotebookPen,
   Pencil,
   Plus,
   Save,
@@ -12,7 +11,6 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
-import { PageHeader } from '../components/PageHeader'
 import { Alert, ConfirmDialog, Skeleton, Spinner, Toast } from '../components/ui'
 import { api } from '../lib/api'
 import { formatShortDate } from '../lib/format'
@@ -26,7 +24,7 @@ function splitTags(tags: string): string[] {
     .filter(Boolean)
 }
 
-export default function Journal() {
+export function JournalView() {
   const [entries, setEntries] = useState<JournalEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -151,18 +149,6 @@ export default function Journal() {
 
   return (
     <div>
-      <PageHeader
-        title="Journal"
-        subtitle="A private space to reflect on lectures, exams and everyday thoughts — saved to your account."
-        badge={
-          entries.length > 0 ? (
-            <span className="chip chip-primary">
-              <NotebookPen size={12} /> {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
-            </span>
-          ) : undefined
-        }
-      />
-
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
 
       {error && (

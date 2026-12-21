@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from . import gemini
+from . import diary, gemini
 from .auth import user_from_token
 from .config import GEMINI_API_KEY
 from .db import get_conn
@@ -202,6 +202,16 @@ async def live_classroom(ws: WebSocket):
                             conn.close()
                     except gemini.GeminiError as error:
                         summary_payload["warning"] = str(error)
+                    try:
+                        diary_items, diary_warning = await diary.scan_lecture(lecture_id)
+                        summary_payload["diary"] = diary_items
+                        if diary_warning:
+                            summary_payload["diary_warning"] = diary_warning
+                    except Exception:  # diary scan must never break the lecture summary
+                        logger.exception("Diary scan failed for lecture %s", lecture_id)
+                        summary_payload["diary"] = []
+                else:
+                    summary_payload["diary"] = []
 
                 summary_payload["segment_count"] = len(segment_rows)
                 await send(ws, summary_payload)

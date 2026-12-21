@@ -132,6 +132,96 @@ export interface LiveSummary {
   notes: string
   segment_count: number
   warning?: string
+  diary?: DiaryEntry[]
+  diary_warning?: string
+}
+
+export type DiaryKind =
+  | 'quiz'
+  | 'test'
+  | 'exam'
+  | 'assignment'
+  | 'homework'
+  | 'project'
+  | 'presentation'
+  | 'submission'
+  | 'task'
+
+export interface DiaryEntry {
+  id: number
+  user_id: number
+  lecture_id: number | null
+  lecture_title: string
+  kind: DiaryKind | string
+  title: string
+  subject: string
+  details: string
+  due_date: string
+  due_text: string
+  steps: string[]
+  done_steps?: number[]
+  source: 'lecture' | 'manual' | string
+  mention: string
+  completed: boolean
+  created_at: string
+  updated_at: string
+  completed_at: string | null
+  user_name?: string
+  user_email?: string
+}
+
+export interface DiarySummary {
+  total: number
+  open: number
+  completed: number
+  upcoming: number
+  by_kind: Record<string, number>
+}
+
+export interface DiaryLectureOption {
+  id: number
+  title: string
+  kind: string
+  created_at: string
+  segment_count: number
+  diary_count: number
+}
+
+export interface DiaryData {
+  entries: DiaryEntry[]
+  summary: DiarySummary
+  lectures: DiaryLectureOption[]
+}
+
+export interface DiaryReminder {
+  id: number
+  user_id: number
+  lecture_id: number | null
+  lecture_title: string
+  kind: DiaryKind | string
+  title: string
+  subject: string
+  due_date: string
+  steps: string[]
+  completed: boolean
+  days_left: number
+  urgency: 'overdue' | 'today' | 'tomorrow' | 'soon' | string
+  when: string
+  expects: string
+  message: string
+  admin_message?: string
+  student_name?: string
+  student_email?: string
+}
+
+export interface RemindersResponse {
+  reminders: DiaryReminder[]
+  count: number
+}
+
+export interface AdminDiaryData {
+  entries: DiaryEntry[]
+  summary: { total: number; open: number; completed: number; by_kind: Record<string, number> }
 }
 
 export interface ConversationSummary {
@@ -293,15 +383,19 @@ export interface AdminStats {
     vocabulary: number
     planner_tasks: number
     bookmarks: number
+    diary_entries: number
+    diary_open: number
   }
   engagement: {
     users_with_lectures: number
     users_with_chats: number
     users_with_moods: number
     users_with_journals: number
+    users_with_diary?: number
     new_users_7d: number
     mood_entries_7d: number
     journals_7d: number
+    diary_entries_7d?: number
     avg_mood_score: number
   }
   mood_distribution: { mood: string; count: number }[]
@@ -326,6 +420,16 @@ export interface AdminStats {
     user_name: string
     user_email: string
   }[]
+  recent_diary?: {
+    id: number
+    kind: string
+    title: string
+    due_date: string
+    completed: number
+    created_at: string
+    user_name: string
+    user_email: string
+  }[]
 }
 
 export interface AdminUser {
@@ -341,6 +445,7 @@ export interface AdminUser {
   message_count: number
   mood_count: number
   journal_count: number
+  diary_count?: number
   flashcard_count: number
   task_count: number
   last_active_at: string

@@ -1608,6 +1608,100 @@ html[data-theme="amber"] {
   mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 0%, transparent 78%);
   animation: grid-pan 24s linear infinite;
 }
+/* Study-material background: notebook paper, ruled lines, formulas and school icons */
+.ambient-paper {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--c-primary) 5.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--c-primary) 5.5%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 42%, #000 25%, transparent 88%);
+  mask-image: radial-gradient(ellipse 95% 85% at 50% 42%, #000 25%, transparent 88%);
+}
+.ambient-ruled {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 62px,
+      color-mix(in srgb, var(--c-bad) 22%, transparent) 62px,
+      color-mix(in srgb, var(--c-bad) 22%, transparent) 63.5px,
+      transparent 63.5px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 35px,
+      color-mix(in srgb, var(--c-primary) 9%, transparent) 35px,
+      color-mix(in srgb, var(--c-primary) 9%, transparent) 36px
+    );
+  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 45%, #000 20%, transparent 90%);
+  mask-image: radial-gradient(ellipse 90% 85% at 50% 45%, #000 20%, transparent 90%);
+}
+.ambient-formulas,
+.ambient-study {
+  position: absolute;
+  inset: 0;
+}
+.ambient-doodle {
+  position: absolute;
+  left: var(--fx);
+  top: var(--fy);
+  font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+  font-size: var(--fs);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--fc);
+  opacity: 0;
+  transform: rotate(var(--fr));
+  text-shadow: 0 0 18px color-mix(in srgb, var(--fc) 45%, transparent);
+  animation: doodle-drift var(--fd) ease-in-out var(--fdelay) infinite;
+  user-select: none;
+  will-change: transform, opacity;
+}
+.ambient-study-item {
+  position: absolute;
+  left: var(--ix);
+  top: var(--iy);
+  display: inline-flex;
+  width: var(--is);
+  height: var(--is);
+  color: var(--ic);
+  opacity: 0;
+  transform: rotate(var(--ir));
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ic) 40%, transparent));
+  animation: study-float var(--id) ease-in-out var(--idelay) infinite;
+  will-change: transform, opacity;
+}
+.ambient-study-item svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes doodle-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--fr));
+    opacity: calc(var(--fo) * 0.5);
+  }
+  50% {
+    transform: translate3d(12px, -22px, 0) rotate(calc(var(--fr) + 5deg));
+    opacity: var(--fo);
+  }
+}
+@keyframes study-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--ir)) scale(1);
+    opacity: calc(var(--io) * 0.55);
+  }
+  50% {
+    transform: translate3d(-10px, -20px, 0) rotate(calc(var(--ir) - 7deg)) scale(1.07);
+    opacity: var(--io);
+  }
+}
 .ambient-particles {
   position: absolute;
   inset: 0;
@@ -1734,6 +1828,8 @@ html[data-theme="amber"] {
   .ambient-ring,
   .ambient-grid,
   .ambient-particle,
+  .ambient-doodle,
+  .ambient-study-item,
   .header-live::after,
   .scan-line,
   .scroll-progress-bar,
@@ -1742,6 +1838,12 @@ html[data-theme="amber"] {
   }
   .ambient-particle {
     display: none !important;
+  }
+  .ambient-doodle {
+    opacity: var(--fo);
+  }
+  .ambient-study-item {
+    opacity: var(--io);
   }
   [data-reveal],
   .auto-reveal {

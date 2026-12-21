@@ -1,8 +1,12 @@
 import {
+  Activity,
+  ArrowDownCircle,
+  ArrowUpCircle,
   BarChart3,
   BookHeart,
   CalendarDays,
   ChevronRight,
+  Crown,
   ExternalLink,
   HeartPulse,
   Languages as LanguagesIcon,
@@ -12,6 +16,7 @@ import {
   Menu,
   MessageSquareText,
   Mic,
+  NotebookPen,
   Pencil,
   Plus,
   RefreshCw,
@@ -30,6 +35,7 @@ import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
 import { Logo } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
+import { ReminderBell } from '../components/ReminderBell'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { Alert, ConfirmDialog, Modal, Skeleton, Spinner, Toast, Toggle } from '../components/ui'
@@ -37,12 +43,14 @@ import { useLanguages } from '../context/LanguageContext'
 import { useRevealOnScroll } from '../hooks/useReveal'
 import { adminApi, getAdminProfile, setAdminProfile, setAdminToken } from '../lib/adminApi'
 import type { AdminProfile } from '../lib/adminApi'
+import { dueMeta, formatDueDate, kindMeta } from '../lib/diary'
 import { formatDate, formatDateOnly, formatShortDate, initials } from '../lib/format'
 import { MOODS, moodOf } from '../lib/moods'
 import type {
   AdminAccount,
   AdminChat,
   AdminChatDetail,
+  AdminDiaryData,
   AdminJournalEntry,
   AdminLanguage,
   AdminMoodData,
@@ -50,17 +58,25 @@ import type {
   AdminUser,
 } from '../lib/types'
 
-type TabKey = 'overview' | 'users' | 'chats' | 'moods' | 'journals' | 'languages' | 'admins'
+type TabKey = 'overview' | 'users' | 'chats' | 'tracker' | 'diary' | 'languages' | 'admins'
 
 const TABS: { key: TabKey; label: string; sub: string; icon: typeof Users }[] = [
   { key: 'overview', label: 'Overview', sub: 'Platform summary', icon: LayoutDashboard },
   { key: 'users', label: 'Users', sub: 'All registered students', icon: Users },
   { key: 'chats', label: 'Chats', sub: 'Echo AI conversations', icon: MessageSquareText },
-  { key: 'moods', label: 'Mood Tracker', sub: 'Student mood data', icon: HeartPulse },
-  { key: 'journals', label: 'Journals', sub: 'Student journal entries', icon: BookHeart },
+  { key: 'tracker', label: 'Student Tracker', sub: 'Mood check-ins & journals', icon: Activity },
+  { key: 'diary', label: 'Study Diary', sub: 'Quizzes, tasks & deadlines', icon: NotebookPen },
   { key: 'languages', label: 'Languages', sub: 'Lecture & translation languages', icon: LanguagesIcon },
-  { key: 'admins', label: 'Admins', sub: 'Authorized admins only', icon: UserPlus },
+  { key: 'admins', label: 'Admins', sub: 'Super admins only', icon: UserPlus },
 ]
+
+const DUE_TONE_CHIP: Record<string, string> = {
+  bad: 'chip-bad',
+  warn: 'chip-warn',
+  ok: 'chip-ok',
+  primary: 'chip-primary',
+  muted: 'chip-neutral',
+}
 
 function formatDayKey(key: string): string {
   if (!key) return '—'
@@ -130,6 +146,8 @@ function AdminSidebar({
   profile: AdminProfile
   onSignOut: () => void
 }) {
+  const isSuper = profile.role === 'super_admin'
+  const visibleTabs = TABS.filter((item) => item.key !== 'admins' || isSuper)
   return (
     <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
       <div
@@ -149,7 +167,7 @@ function AdminSidebar({
       <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Monitor</p>
         <div className="space-y-1">
-          {TABS.map((item) => {
+          {visibleTabs.map((item) => {
             const active = tab === item.key
             return (
               <button
@@ -174,10 +192,12 @@ function AdminSidebar({
 
         <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold sidebar-accent">
-            <ShieldCheck size={13} /> Strict admin access
+            {isSuper ? <Crown size={13} /> : <ShieldCheck size={13} />} {isSuper ? 'Super admin access' : 'Admin access'}
           </p>
           <p className="mt-1 text-[11px] leading-5 sidebar-accent opacity-55">
-            Only the two authorized admin accounts can sign in. Admins can add, edit or remove student accounts.
+            {isSuper
+              ? 'You have full rights: manage students, admin accounts and languages, and monitor every study diary.'
+              : 'Admins manage student accounts and monitor moods, journals and study diaries. Only super admins can manage admins and languages.'}
           </p>
         </div>
       </nav>
@@ -190,6 +210,13 @@ function AdminSidebar({
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold leading-tight">{profile.name}</p>
             <p className="truncate text-[11px] sidebar-accent opacity-60">{profile.email}</p>
+            <span
+              className={`mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${
+                isSuper ? 'bg-amber-400/20 text-amber-200' : 'bg-white/10 sidebar-accent opacity-80'
+              }`}
+            >
+              {isSuper ? <Crown size={10} /> : <ShieldCheck size={10} />} {isSuper ? 'Super admin' : 'Admin'}
+            </span>
           </div>
           <button
             type="button"
@@ -216,8 +243,10 @@ export default function AdminPanel() {
   const navigate = useNavigate()
   const { refresh: refreshGlobalLanguages } = useLanguages()
   const [tab, setTab] = useState<TabKey>('overview')
+  const [trackerView, setTrackerView] = useState<'moods' | 'journals'>('moods')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const profile = getAdminProfile() ?? { name: 'Administrator', email: 'admin@echocare.ai', role: 'admin' }
+  const canManageAdmins = profile.role === 'super_admin'
   useRevealOnScroll('main.admin-main', tab)
 
   useEffect(() => {
@@ -287,6 +316,15 @@ export default function AdminPanel() {
   const [journalQuery, setJournalQuery] = useState('')
   const [openJournal, setOpenJournal] = useState<AdminJournalEntry | null>(null)
 
+  /* Study diary */
+  const [diaryData, setDiaryData] = useState<AdminDiaryData | null>(null)
+  const [diaryLoading, setDiaryLoading] = useState(false)
+  const [diaryLoaded, setDiaryLoaded] = useState(false)
+  const [diaryError, setDiaryError] = useState('')
+  const [diaryQuery, setDiaryQuery] = useState('')
+  const [diaryStatus, setDiaryStatus] = useState<'all' | 'open' | 'completed'>('all')
+  const [diaryKind, setDiaryKind] = useState('all')
+
   /* Languages */
   const [adminLanguages, setAdminLanguages] = useState<AdminLanguage[]>([])
   const [languagesLoading, setLanguagesLoading] = useState(false)
@@ -313,10 +351,12 @@ export default function AdminPanel() {
   const [adminName, setAdminName] = useState('')
   const [adminEmail, setAdminEmail] = useState('')
   const [adminPassword, setAdminPassword] = useState('')
+  const [adminRole, setAdminRole] = useState<'admin' | 'super_admin'>('admin')
   const [savingAdmin, setSavingAdmin] = useState(false)
   const [adminFormError, setAdminFormError] = useState('')
   const [adminToDelete, setAdminToDelete] = useState<AdminAccount | null>(null)
   const [deletingAdmin, setDeletingAdmin] = useState(false)
+  const [updatingAdminId, setUpdatingAdminId] = useState<number | null>(null)
 
   const loadStats = useCallback(async (silent = false) => {
     if (!silent) setStatsLoading(true)
@@ -456,6 +496,19 @@ export default function AdminPanel() {
     }
   }, [])
 
+  const loadDiary = useCallback(async () => {
+    setDiaryLoading(true)
+    try {
+      setDiaryData(await adminApi<AdminDiaryData>('/diary'))
+      setDiaryError('')
+    } catch (err: any) {
+      setDiaryError(err?.message ?? 'Could not load study diary data.')
+    } finally {
+      setDiaryLoaded(true)
+      setDiaryLoading(false)
+    }
+  }, [])
+
   const openChat = useCallback(async (id: number) => {
     setSelectedChatId(id)
     setChatDetailLoading(true)
@@ -575,6 +628,7 @@ export default function AdminPanel() {
     setAdminName('')
     setAdminEmail('')
     setAdminPassword('')
+    setAdminRole('admin')
     setAdminFormError('')
     setAdminModalOpen(true)
   }
@@ -605,10 +659,10 @@ export default function AdminPanel() {
     try {
       await adminApi('/admins', {
         method: 'POST',
-        body: JSON.stringify({ name, email, password: adminPassword }),
+        body: JSON.stringify({ name, email, password: adminPassword, role: adminRole }),
       })
       setAdminModalOpen(false)
-      setToast({ message: `${email} can now sign in to the admin console`, tone: 'ok' })
+      setToast({ message: `${email} can now sign in as ${adminRole === 'super_admin' ? 'a super admin' : 'an admin'}`, tone: 'ok' })
       await loadAdmins()
     } catch (err: any) {
       setAdminFormError(err?.message ?? 'Could not add this admin.')
@@ -632,6 +686,30 @@ export default function AdminPanel() {
     }
   }
 
+  const toggleAdminRole = async (account: AdminAccount) => {
+    if (account.id === null || updatingAdminId !== null) return
+    const nextRole = account.role === 'super_admin' ? 'admin' : 'super_admin'
+    setUpdatingAdminId(account.id)
+    try {
+      const updated = await adminApi<AdminAccount>(`/admins/${account.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: nextRole }),
+      })
+      setAdmins((previous) => previous.map((item) => (item.id === account.id ? { ...item, ...updated, role: updated?.role ?? nextRole } : item)))
+      setToast({
+        message:
+          nextRole === 'super_admin'
+            ? `${account.email} is now a super admin`
+            : `${account.email} is now a regular admin`,
+        tone: 'ok',
+      })
+    } catch (err: any) {
+      setToast({ message: err?.message ?? 'Could not change this admin role.', tone: 'bad' })
+    } finally {
+      setUpdatingAdminId(null)
+    }
+  }
+
   useEffect(() => {
     loadStats()
   }, [loadStats])
@@ -645,22 +723,28 @@ export default function AdminPanel() {
   }, [tab, chatsLoaded, chatsLoading, loadChats])
 
   useEffect(() => {
-    if (tab === 'moods' && !moodsLoaded && !moodsLoading) loadMoods()
-  }, [tab, moodsLoaded, moodsLoading, loadMoods])
+    if (tab === 'tracker' && trackerView === 'moods' && !moodsLoaded && !moodsLoading) loadMoods()
+  }, [tab, trackerView, moodsLoaded, moodsLoading, loadMoods])
 
   useEffect(() => {
-    if (tab === 'journals' && !journalsLoaded && !journalsLoading) loadJournals()
-  }, [tab, journalsLoaded, journalsLoading, loadJournals])
+    if (tab === 'tracker' && trackerView === 'journals' && !journalsLoaded && !journalsLoading) loadJournals()
+  }, [tab, trackerView, journalsLoaded, journalsLoading, loadJournals])
 
   useEffect(() => {
-    if (tab === 'admins' && !adminsLoaded && !adminsLoading) loadAdmins()
-  }, [tab, adminsLoaded, adminsLoading, loadAdmins])
+    if (tab === 'diary' && !diaryLoaded && !diaryLoading) loadDiary()
+  }, [tab, diaryLoaded, diaryLoading, loadDiary])
+
+  useEffect(() => {
+    if (tab === 'admins' && canManageAdmins && !adminsLoaded && !adminsLoading) loadAdmins()
+  }, [tab, canManageAdmins, adminsLoaded, adminsLoading, loadAdmins])
 
   useEffect(() => {
     if (tab === 'languages' && !languagesLoaded && !languagesLoading) loadLanguages()
   }, [tab, languagesLoaded, languagesLoading, loadLanguages])
 
-  const selectTab = (next: TabKey) => {
+  const selectTab = (next: TabKey, nextTrackerView?: 'moods' | 'journals') => {
+    if (next === 'tracker' && nextTrackerView) setTrackerView(nextTrackerView)
+    if (next === 'admins' && !canManageAdmins) return
     setTab(next)
     setDrawerOpen(false)
     window.scrollTo({ top: 0 })
@@ -673,6 +757,7 @@ export default function AdminPanel() {
     chatDetailLoading ||
     moodsLoading ||
     journalsLoading ||
+    diaryLoading ||
     languagesLoading ||
     adminsLoading
 
@@ -682,8 +767,10 @@ export default function AdminPanel() {
     else if (tab === 'chats') {
       loadChats()
       if (selectedChatId !== null) openChat(selectedChatId)
-    } else if (tab === 'moods') loadMoods()
-    else if (tab === 'journals') loadJournals()
+    } else if (tab === 'tracker') {
+      if (trackerView === 'moods') loadMoods()
+      else loadJournals()
+    } else if (tab === 'diary') loadDiary()
     else if (tab === 'languages') loadLanguages()
     else loadAdmins()
   }
@@ -731,6 +818,26 @@ export default function AdminPanel() {
         .includes(needle),
     )
   }, [journals, journalQuery])
+
+  const filteredDiary = useMemo(() => {
+    const entries = diaryData?.entries ?? []
+    const needle = diaryQuery.trim().toLowerCase()
+    return entries.filter((entry) => {
+      if (diaryStatus === 'open' && entry.completed) return false
+      if (diaryStatus === 'completed' && !entry.completed) return false
+      if (diaryKind !== 'all' && entry.kind !== diaryKind) return false
+      if (!needle) return true
+      return [entry.title, entry.subject, entry.details, entry.lecture_title, entry.user_name, entry.user_email, entry.kind, entry.due_date]
+        .join(' ')
+        .toLowerCase()
+        .includes(needle)
+    })
+  }, [diaryData, diaryStatus, diaryKind, diaryQuery])
+
+  const diaryKinds = useMemo(() => {
+    const counts = diaryData?.summary?.by_kind ?? {}
+    return Object.keys(counts).sort((a, b) => counts[b] - counts[a])
+  }, [diaryData])
 
   const filteredLanguages = useMemo(() => {
     const needle = languageQuery.trim().toLowerCase()
@@ -796,9 +903,16 @@ export default function AdminPanel() {
           </div>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark sm:inline-flex">
-              <ShieldCheck size={12} /> Admin
+            <span
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold sm:inline-flex ${
+                canManageAdmins
+                  ? 'border-amber-400/40 bg-amber-400/15 text-amber-600'
+                  : 'border-soft bg-primary-soft text-primary-dark'
+              }`}
+            >
+              {canManageAdmins ? <Crown size={12} /> : <ShieldCheck size={12} />} {canManageAdmins ? 'Super admin' : 'Admin'}
             </span>
+            <ReminderBell mode="admin" onOpenDiary={() => selectTab('diary')} />
             <button type="button" onClick={refreshCurrent} className="btn-soft px-3 py-2 text-xs" disabled={busy}>
               {busy ? <Spinner size={14} /> : <RefreshCw size={14} />}
               <span className="hidden sm:inline">Refresh</span>
@@ -817,8 +931,8 @@ export default function AdminPanel() {
                     {tab === 'overview' && 'Admin Overview'}
                     {tab === 'users' && 'All Users'}
                     {tab === 'chats' && 'All Chats'}
-                    {tab === 'moods' && 'Mood Tracker Data'}
-                    {tab === 'journals' && 'Journals'}
+                    {tab === 'tracker' && 'Student Tracker'}
+                    {tab === 'diary' && 'Study Diary'}
                     {tab === 'languages' && 'Languages'}
                     {tab === 'admins' && 'Admin Accounts'}
                   </h1>
@@ -827,13 +941,16 @@ export default function AdminPanel() {
                   </span>
                 </div>
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">
-                  {tab === 'overview' && 'A live snapshot of EchoCare AI — users, conversations, mood check-ins and journals.'}
+                  {tab === 'overview' && 'A live snapshot of EchoCare AI — users, conversations, mood check-ins, journals and study diary deadlines.'}
                   {tab === 'users' && 'Add, edit or remove student accounts and review their activity across the platform.'}
                   {tab === 'chats' && 'Browse every conversation students have had with the Echo AI assistant.'}
-                  {tab === 'moods' && 'How students are feeling — check-ins, averages and mood distribution across the platform.'}
-                  {tab === 'journals' && 'Reflections and notes students have saved to their private journal.'}
-                  {tab === 'languages' && 'Add or remove the languages students can use for live translation, recordings and AI notes.'}
-                  {tab === 'admins' && 'Manage who can sign in to this console — server-configured admins stay locked, additional admins can be added or removed.'}
+                  {tab === 'tracker' && 'How students are feeling and what they are reflecting on — mood check-ins and private journal entries in one tracker.'}
+                  {tab === 'diary' && 'Quizzes, tests, assignments, projects, presentations and deadlines detected in lectures — see what every student has to do next.'}
+                  {tab === 'languages' &&
+                    (canManageAdmins
+                      ? 'Add or remove the languages students can use for live translation, recordings and AI notes.'
+                      : 'Languages students can use for live translation, recordings and AI notes. Only super admins can add or remove languages.')}
+                  {tab === 'admins' && 'Super admins have full rights — manage admin accounts and languages. Regular admins manage students and view monitoring data.'}
                 </p>
               </div>
               <Link to="/" className="btn-soft hidden px-3.5 py-2 text-xs sm:inline-flex">
@@ -853,7 +970,7 @@ export default function AdminPanel() {
                   </Alert>
                 )}
 
-                <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
                   <AdminStat
                     icon={Users}
                     value={stats ? stats.totals.users.toLocaleString() : '—'}
@@ -886,6 +1003,14 @@ export default function AdminPanel() {
                     accent="from-[var(--grad-a)] to-[var(--grad-c)]"
                     loading={statsLoading && !stats}
                   />
+                  <AdminStat
+                    icon={NotebookPen}
+                    value={stats ? stats.totals.diary_entries.toLocaleString() : '—'}
+                    label="Diary items"
+                    hint={`${stats?.totals.diary_open ?? 0} open · ${stats?.engagement.diary_entries_7d ?? 0} in 7 days`}
+                    accent="from-[var(--grad-c)] to-[var(--grad-b)]"
+                    loading={statsLoading && !stats}
+                  />
                 </div>
 
                 {/* Secondary metrics */}
@@ -898,7 +1023,7 @@ export default function AdminPanel() {
                     { label: 'Planner tasks', value: stats?.totals.planner_tasks, hint: 'Study to-dos' },
                     { label: 'Bookmarks', value: stats?.totals.bookmarks, hint: 'Saved lecture moments' },
                     { label: 'Mood average', value: stats && stats.engagement.avg_mood_score > 0 ? `${stats.engagement.avg_mood_score}/5` : '—', hint: 'Across all check-ins' },
-                    { label: 'Active in moods', value: stats?.engagement.users_with_moods, hint: `${stats?.engagement.users_with_journals ?? 0} wrote journals` },
+                    { label: 'Active in moods', value: stats?.engagement.users_with_moods, hint: `${stats?.engagement.users_with_journals ?? 0} journals · ${stats?.engagement.users_with_diary ?? 0} diaries` },
                   ].map((item) => (
                     <div key={item.label} className="card px-4 py-3.5">
                       {statsLoading && !stats ? (
@@ -989,7 +1114,7 @@ export default function AdminPanel() {
                 </div>
 
                 {/* Recent activity */}
-                <div className="grid gap-6 xl:grid-cols-3">
+                <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
                   <div className="card overflow-hidden">
                     <div className="flex items-center justify-between border-b border-soft px-5 py-4">
                       <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
@@ -1036,7 +1161,7 @@ export default function AdminPanel() {
                       </h3>
                       <button
                         type="button"
-                        onClick={() => selectTab('moods')}
+                        onClick={() => selectTab('tracker', 'moods')}
                         className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-semibold text-primary transition hover:text-primary-dark"
                       >
                         View all <ChevronRight size={13} />
@@ -1080,7 +1205,7 @@ export default function AdminPanel() {
                       </h3>
                       <button
                         type="button"
-                        onClick={() => selectTab('journals')}
+                        onClick={() => selectTab('tracker', 'journals')}
                         className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-semibold text-primary transition hover:text-primary-dark"
                       >
                         View all <ChevronRight size={13} />
@@ -1108,6 +1233,54 @@ export default function AdminPanel() {
                             <span className="shrink-0 text-[10.5px] text-muted/70">{formatDateOnly(entry.created_at)}</span>
                           </li>
                         ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="card overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-soft px-5 py-4">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+                        <NotebookPen size={15} className="text-primary" /> Latest diary items
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => selectTab('diary')}
+                        className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-semibold text-primary transition hover:text-primary-dark"
+                      >
+                        View all <ChevronRight size={13} />
+                      </button>
+                    </div>
+                    {statsLoading && !stats ? (
+                      <div className="space-y-3 p-5">
+                        {Array.from({ length: 3 }).map((_, index) => (
+                          <Skeleton key={index} className="h-12 rounded-xl" />
+                        ))}
+                      </div>
+                    ) : (stats?.recent_diary ?? []).length === 0 ? (
+                      <EmptyState icon={NotebookPen} title="No diary items yet" description="Quizzes, tasks and deadlines found in lectures will appear here." compact />
+                    ) : (
+                      <ul className="divide-y divide-soft/70">
+                        {(stats?.recent_diary ?? []).map((entry) => {
+                          const meta = kindMeta(entry.kind)
+                          const Icon = meta.icon
+                          return (
+                            <li key={entry.id} className="flex items-start gap-3 px-5 py-3">
+                              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${meta.solid} text-white shadow-sm`}>
+                                <Icon size={15} />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[13px] font-semibold text-ink">{entry.title}</p>
+                                <p className="truncate text-[11px] text-muted">
+                                  {meta.label} · {entry.user_name}
+                                  {entry.due_date ? ` · due ${formatDueDate(entry.due_date)}` : ''}
+                                </p>
+                              </div>
+                              <span className={`chip shrink-0 px-2 py-0.5 text-[10px] ${entry.completed ? 'chip-ok' : 'chip-warn'}`}>
+                                {entry.completed ? 'Done' : 'Open'}
+                              </span>
+                            </li>
+                          )
+                        })}
                       </ul>
                     )}
                   </div>
@@ -1206,6 +1379,7 @@ export default function AdminPanel() {
                                 <CountPill label="Chats" value={user.conversation_count} />
                                 <CountPill label="Moods" value={user.mood_count} />
                                 <CountPill label="Journals" value={user.journal_count} />
+                                <CountPill label="Diary" value={user.diary_count ?? 0} />
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted">
@@ -1420,8 +1594,51 @@ export default function AdminPanel() {
               </div>
             )}
 
+            {/* ============ STUDENT TRACKER (moods + journals) ============ */}
+            {tab === 'tracker' && (
+              <div className="card mb-5 flex flex-col gap-3 p-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="grid flex-1 grid-cols-2 gap-1.5 rounded-2xl bg-surface2 p-1.5" role="tablist" aria-label="Student tracker sections">
+                  {(
+                    [
+                      { key: 'moods', label: 'Mood check-ins', hint: 'How students feel each day', icon: HeartPulse },
+                      { key: 'journals', label: 'Journal', hint: 'Private reflections & notes', icon: BookHeart },
+                    ] as const
+                  ).map((item) => {
+                    const active = trackerView === item.key
+                    const Icon = item.icon
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setTrackerView(item.key)}
+                        className={`flex cursor-pointer items-center justify-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all duration-200 ${
+                          active
+                            ? 'bg-surface-solid text-ink shadow-md ring-1 ring-soft'
+                            : 'text-muted hover:bg-surface-solid/50 hover:text-ink'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
+                            active ? 'bg-brand text-white shadow-brand' : 'bg-primary-soft text-primary'
+                          }`}
+                        >
+                          <Icon size={15} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-bold leading-tight">{item.label}</span>
+                          <span className="hidden truncate text-[10.5px] text-muted sm:block">{item.hint}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* ============ MOOD TRACKER ============ */}
-            {tab === 'moods' && (
+            {tab === 'tracker' && trackerView === 'moods' && (
               <div className="space-y-6">
                 {moodsError && (
                   <Alert tone="bad">
@@ -1627,7 +1844,7 @@ export default function AdminPanel() {
             )}
 
             {/* ============ JOURNALS ============ */}
-            {tab === 'journals' && (
+            {tab === 'tracker' && trackerView === 'journals' && (
               <div className="space-y-4">
                 {journalsError && (
                   <Alert tone="bad">
@@ -1729,6 +1946,217 @@ export default function AdminPanel() {
               </div>
             )}
 
+            {/* ============ STUDY DIARY ============ */}
+            {tab === 'diary' && (
+              <div className="space-y-6">
+                {diaryError && (
+                  <Alert tone="bad">
+                    {diaryError}{' '}
+                    <button type="button" className="cursor-pointer font-semibold underline" onClick={() => loadDiary()}>
+                      Try again
+                    </button>
+                  </Alert>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                  <AdminStat
+                    icon={NotebookPen}
+                    value={diaryData ? diaryData.summary.total.toLocaleString() : '—'}
+                    label="Total diary items"
+                    hint="All students"
+                    accent="from-[var(--grad-c)] to-[var(--grad-b)]"
+                    loading={diaryLoading && !diaryData}
+                  />
+                  <AdminStat
+                    icon={CalendarDays}
+                    value={diaryData ? diaryData.summary.open.toLocaleString() : '—'}
+                    label="Open items"
+                    hint="Not completed yet"
+                    accent="from-[var(--grad-b)] to-[var(--grad-c)]"
+                    loading={diaryLoading && !diaryData}
+                  />
+                  <AdminStat
+                    icon={ShieldCheck}
+                    value={diaryData ? diaryData.summary.completed.toLocaleString() : '—'}
+                    label="Completed"
+                    hint="Marked done by students"
+                    accent="from-[var(--grad-a)] to-[var(--grad-b)]"
+                    loading={diaryLoading && !diaryData}
+                  />
+                  <AdminStat
+                    icon={Sparkles}
+                    value={diaryData ? String(diaryKinds.length) : '—'}
+                    label="Types tracked"
+                    hint="Quizzes, tasks, projects…"
+                    accent="from-[var(--grad-c)] to-[var(--grad-a)]"
+                    loading={diaryLoading && !diaryData}
+                  />
+                </div>
+
+                <div className="card overflow-hidden">
+                  <div className="space-y-3 border-b border-soft px-5 py-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+                          <NotebookPen size={15} className="text-primary" /> Student diary items
+                        </h3>
+                        <p className="text-xs text-muted">
+                          Deadlines and tasks detected in lectures, plus items students added manually.
+                        </p>
+                      </div>
+                      <span className="chip chip-primary self-start sm:self-auto">
+                        {filteredDiary.length} of {diaryData?.entries.length ?? 0} items
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="relative w-full sm:max-w-sm">
+                        <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/70" />
+                        <input
+                          className="input pl-10"
+                          placeholder="Search by student, title, subject or lecture…"
+                          value={diaryQuery}
+                          onChange={(event) => setDiaryQuery(event.target.value)}
+                          aria-label="Search diary items"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { key: 'all', label: 'All' },
+                            { key: 'open', label: 'Open' },
+                            { key: 'completed', label: 'Completed' },
+                          ] as const
+                        ).map((option) => (
+                          <button
+                            key={option.key}
+                            type="button"
+                            onClick={() => setDiaryStatus(option.key)}
+                            className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                              diaryStatus === option.key
+                                ? 'border-transparent bg-brand-r text-white shadow-sm'
+                                : 'border-soft bg-surface2/60 text-muted hover:border-lilac hover:text-ink'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {diaryKinds.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDiaryKind('all')}
+                          className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                            diaryKind === 'all'
+                              ? 'border-transparent bg-brand-r text-white shadow-sm'
+                              : 'border-soft bg-surface2/60 text-muted hover:border-lilac hover:text-ink'
+                          }`}
+                        >
+                          All types
+                        </button>
+                        {diaryKinds.map((kind) => {
+                          const meta = kindMeta(kind)
+                          return (
+                            <button
+                              key={kind}
+                              type="button"
+                              onClick={() => setDiaryKind(kind)}
+                              className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                                diaryKind === kind
+                                  ? 'border-transparent bg-brand-r text-white shadow-sm'
+                                  : 'border-soft bg-surface2/60 text-muted hover:border-lilac hover:text-ink'
+                              }`}
+                            >
+                              {meta.label} · {diaryData?.summary.by_kind[kind] ?? 0}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {diaryLoading && !diaryLoaded ? (
+                    <div className="space-y-3 p-5">
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <Skeleton key={index} className="h-20 rounded-xl" />
+                      ))}
+                    </div>
+                  ) : !diaryError && filteredDiary.length === 0 ? (
+                    <EmptyState
+                      icon={NotebookPen}
+                      title={(diaryData?.entries.length ?? 0) === 0 ? 'No diary items yet' : 'No diary items match your filters'}
+                      description={
+                        (diaryData?.entries.length ?? 0) === 0
+                          ? 'When students attend live lectures or upload recordings, quizzes, assignments and deadlines mentioned by the teacher are added here automatically.'
+                          : 'Try another type, status or search keyword.'
+                      }
+                    />
+                  ) : !diaryError ? (
+                    <ul className="max-h-[680px] divide-y divide-soft/70 overflow-y-auto">
+                      {filteredDiary.map((entry) => {
+                        const meta = kindMeta(entry.kind)
+                        const Icon = meta.icon
+                        const due = dueMeta(entry.due_date, entry.completed)
+                        const steps = Array.isArray(entry.steps) ? entry.steps : []
+                        const doneSteps = (entry.done_steps ?? []).length
+                        return (
+                          <li key={entry.id} className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-lavender/40">
+                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${meta.solid} text-white shadow-sm`}>
+                              <Icon size={17} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className={`text-[13px] font-bold text-ink ${entry.completed ? 'line-through opacity-70' : ''}`}>
+                                  {entry.title}
+                                </p>
+                                <span className={`chip border px-2 py-0.5 text-[10.5px] ${meta.chip}`}>
+                                  <Icon size={10} /> {meta.label}
+                                </span>
+                                {entry.subject && <span className="chip chip-neutral px-2 py-0.5 text-[10.5px]">{entry.subject}</span>}
+                                {entry.due_date && (
+                                  <span className={`chip px-2 py-0.5 text-[10.5px] ${DUE_TONE_CHIP[due.tone] ?? 'chip-neutral'}`}>
+                                    <CalendarDays size={10} /> {entry.completed ? formatDueDate(entry.due_date) : due.label}
+                                  </span>
+                                )}
+                                <span className={`chip px-2 py-0.5 text-[10.5px] ${entry.completed ? 'chip-ok' : 'chip-warn'}`}>
+                                  {entry.completed ? 'Completed' : 'Open'}
+                                </span>
+                                <span className="ml-auto shrink-0 text-[10px] font-medium text-muted/70">
+                                  {entry.source === 'lecture' ? 'From lecture' : 'Manual'}
+                                </span>
+                              </div>
+                              <p className="mt-1 truncate text-[11.5px] font-semibold text-primary-dark">
+                                {entry.user_name} · <span className="font-normal text-muted">{entry.user_email}</span>
+                                {entry.lecture_title ? (
+                                  <span className="font-normal text-muted/80"> · {entry.lecture_title}</span>
+                                ) : null}
+                              </p>
+                              {entry.details && <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted">{entry.details}</p>}
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted/80">
+                                {entry.due_date && (
+                                  <span>
+                                    Due {formatDueDate(entry.due_date)}
+                                    {entry.due_text ? ` · “${entry.due_text}”` : ''}
+                                  </span>
+                                )}
+                                {steps.length > 0 && (
+                                  <span>
+                                    {doneSteps}/{steps.length} next steps done
+                                  </span>
+                                )}
+                                <span>Added {formatShortDate(entry.created_at)}</span>
+                              </div>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            )}
+
             {/* ============ LANGUAGES ============ */}
             {tab === 'languages' && (
               <div className="space-y-6">
@@ -1742,11 +2170,18 @@ export default function AdminPanel() {
                       Languages listed here appear across the student app — spoken language for live lectures, translation
                       language for explanations and AI notes, and recording uploads. Gemini translates and explains for every
                       language listed here. Changes take effect for students the next time they load the app.
+                      {!canManageAdmins && ' Only super admins can add or remove languages.'}
                     </p>
                   </div>
-                  <button type="button" className="btn-primary shrink-0 px-3.5 py-2 text-xs" onClick={openAddLanguage}>
-                    <Plus size={14} /> Add language
-                  </button>
+                  {canManageAdmins ? (
+                    <button type="button" className="btn-primary shrink-0 px-3.5 py-2 text-xs" onClick={openAddLanguage}>
+                      <Plus size={14} /> Add language
+                    </button>
+                  ) : (
+                    <span className="chip chip-neutral shrink-0 self-start px-3 py-1.5 text-[11px] sm:self-auto">
+                      <Lock size={12} /> Super admin only
+                    </span>
+                  )}
                 </div>
 
                 <div className="card overflow-hidden">
@@ -1825,20 +2260,22 @@ export default function AdminPanel() {
                               {language.native}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setLanguageToDelete(language)}
-                            disabled={adminLanguages.length <= 1}
-                            className="btn-icon shrink-0 text-muted hover:bg-bad-soft hover:text-bad disabled:cursor-not-allowed disabled:opacity-40"
-                            aria-label={`Remove ${language.name}`}
-                            title={
-                              adminLanguages.length <= 1
-                                ? 'At least one language must remain'
-                                : `Remove ${language.name}`
-                            }
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {canManageAdmins && (
+                            <button
+                              type="button"
+                              onClick={() => setLanguageToDelete(language)}
+                              disabled={adminLanguages.length <= 1}
+                              className="btn-icon shrink-0 text-muted hover:bg-bad-soft hover:text-bad disabled:cursor-not-allowed disabled:opacity-40"
+                              aria-label={`Remove ${language.name}`}
+                              title={
+                                adminLanguages.length <= 1
+                                  ? 'At least one language must remain'
+                                  : `Remove ${language.name}`
+                              }
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -1848,7 +2285,7 @@ export default function AdminPanel() {
             )}
 
             {/* ============ ADMINS ============ */}
-            {tab === 'admins' && (
+            {tab === 'admins' && canManageAdmins && (
               <div className="space-y-6">
                 <div className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-md">
@@ -1859,9 +2296,12 @@ export default function AdminPanel() {
                     <p className="mt-1 max-w-3xl text-xs leading-6 text-muted">
                       Only the admin accounts listed below can sign in at{' '}
                       <span className="font-semibold text-ink">/admin/login</span>. Any other email sees{' '}
-                      <span className="font-semibold text-ink">“Access Denied. Only authorized admins allowed.”</span> Admins
-                      configured on the server are locked and cannot be removed from this console. Additional admins you add
-                      below can sign in immediately and can be removed at any time.
+                      <span className="font-semibold text-ink">“Access Denied. Only authorized admins allowed.”</span>{' '}
+                      <span className="font-semibold text-ink">Super admins</span> have all rights — they manage admin accounts and
+                      languages on top of student management. <span className="font-semibold text-ink">Admins</span> can manage
+                      students and view monitoring data, but cannot manage admins or change languages. Server-configured admins are
+                      super admins and stay locked. Additional admins you add below can sign in immediately and can be promoted,
+                      demoted or removed at any time.
                     </p>
                   </div>
                   <button type="button" className="btn-primary shrink-0 px-3.5 py-2 text-xs" onClick={openAddAdmin}>
@@ -1933,6 +2373,15 @@ export default function AdminPanel() {
                                 {isSelf && (
                                   <span className="chip chip-ok px-2 py-0.5 text-[10px]">You</span>
                                 )}
+                                {account.role === 'super_admin' ? (
+                                  <span className="chip border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-[10px] text-amber-600">
+                                    <Crown size={10} /> Super admin
+                                  </span>
+                                ) : (
+                                  <span className="chip chip-neutral px-2 py-0.5 text-[10px]">
+                                    <ShieldCheck size={10} /> Admin
+                                  </span>
+                                )}
                                 {account.id === null ? (
                                   <span className="chip chip-neutral px-2 py-0.5 text-[10px]">
                                     <Lock size={10} /> Server config
@@ -1945,24 +2394,48 @@ export default function AdminPanel() {
                               <p className="mt-1 text-[10.5px] text-muted/70">
                                 {account.id === null
                                   ? account.is_primary
-                                    ? 'Primary authorized admin · configured on the server'
-                                    : 'Authorized admin · configured on the server'
+                                    ? 'Primary super admin · configured on the server'
+                                    : 'Super admin · configured on the server'
                                   : `Added by ${account.created_by || 'an admin'}${
                                       account.created_at ? ` · ${formatShortDate(account.created_at)}` : ''
                                     }`}
                               </p>
                             </div>
-                            {removable && (
-                              <button
-                                type="button"
-                                onClick={() => setAdminToDelete(account)}
-                                className="btn-icon shrink-0 text-muted hover:bg-bad-soft hover:text-bad"
-                                aria-label={`Remove admin ${account.email}`}
-                                title={`Remove admin ${account.email}`}
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            )}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {account.id !== null && !isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleAdminRole(account)}
+                                  disabled={updatingAdminId !== null}
+                                  className="btn-icon text-muted hover:bg-primary-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                  aria-label={
+                                    account.role === 'super_admin'
+                                      ? `Make ${account.email} a regular admin`
+                                      : `Make ${account.email} a super admin`
+                                  }
+                                  title={account.role === 'super_admin' ? 'Demote to admin' : 'Promote to super admin'}
+                                >
+                                  {updatingAdminId === account.id ? (
+                                    <Spinner size={14} />
+                                  ) : account.role === 'super_admin' ? (
+                                    <ArrowDownCircle size={15} />
+                                  ) : (
+                                    <ArrowUpCircle size={15} />
+                                  )}
+                                </button>
+                              )}
+                              {removable && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAdminToDelete(account)}
+                                  className="btn-icon shrink-0 text-muted hover:bg-bad-soft hover:text-bad"
+                                  aria-label={`Remove admin ${account.email}`}
+                                  title={`Remove admin ${account.email}`}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              )}
+                            </div>
                           </li>
                         )
                       })}
@@ -2235,6 +2708,47 @@ export default function AdminPanel() {
             <p className="mt-1 text-[10.5px] text-muted/70">
               Share this email and password privately with the new admin. They sign in at /admin/login.
             </p>
+          </div>
+          <div>
+            <span className="label">Role</span>
+            <div className="mt-1 grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setAdminRole('admin')}
+                disabled={savingAdmin}
+                aria-pressed={adminRole === 'admin'}
+                className={`cursor-pointer rounded-xl border px-3.5 py-3 text-left transition ${
+                  adminRole === 'admin'
+                    ? 'border-transparent bg-primary-soft ring-2 ring-primary/50'
+                    : 'border-soft bg-surface2/40 hover:border-lilac'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
+                  <ShieldCheck size={14} /> Admin
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-5 text-muted">
+                  Manages students and views monitoring data (chats, tracker, diary, languages).
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminRole('super_admin')}
+                disabled={savingAdmin}
+                aria-pressed={adminRole === 'super_admin'}
+                className={`cursor-pointer rounded-xl border px-3.5 py-3 text-left transition ${
+                  adminRole === 'super_admin'
+                    ? 'border-transparent bg-amber-400/15 ring-2 ring-amber-400/60'
+                    : 'border-soft bg-surface2/40 hover:border-lilac'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
+                  <Crown size={14} /> Super admin
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-5 text-muted">
+                  All rights — manage admin accounts, promote or demote admins, add or remove languages.
+                </span>
+              </button>
+            </div>
           </div>
           {adminFormError && (
             <p className="rounded-xl border border-bad-border bg-bad-soft px-3.5 py-2.5 text-xs font-medium text-bad">{adminFormError}</p>

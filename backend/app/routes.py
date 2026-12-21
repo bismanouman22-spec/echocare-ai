@@ -11,8 +11,17 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from . import gemini, languages, recorded
-from .auth import create_admin_token, create_token, current_admin, current_user, hash_password, verify_password
+from . import diary, gemini, languages, recorded
+from .auth import (
+    ADMIN_ROLES,
+    create_admin_token,
+    create_token,
+    current_admin,
+    current_super_admin,
+    current_user,
+    hash_password,
+    verify_password,
+)
 from .config import (
     ADMIN_ACCOUNTS,
     GEMINI_API_KEY,
@@ -210,6 +219,30 @@ class JournalPatchBody(BaseModel):
     content: str | None = None
     mood: str | None = None
     tags: str | None = None
+
+
+class DiaryCreateBody(BaseModel):
+    kind: str = "task"
+    title: str = ""
+    subject: str = ""
+    details: str = ""
+    due_date: str = ""
+    steps: list[str] = []
+
+
+class DiaryPatchBody(BaseModel):
+    kind: str | None = None
+    title: str | None = None
+    subject: str | None = None
+    details: str | None = None
+    due_date: str | None = None
+    steps: list[str] | None = None
+    done_steps: list[int] | None = None
+    completed: bool | None = None
+
+
+class DiaryScanBody(BaseModel):
+    lecture_id: int
 
 
 # ------------------------------------------------------------------- health & auth
@@ -1734,6 +1767,220 @@ async def delete_journal(journal_id: int, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# ------------------------------------------------------------------- study diary
+
+
+def _clean_diary_steps(raw: list[str]) -> str:
+    steps: list[str] = []
+    for item in (raw or [])[:10]:
+        text = re.sub(r"\s+", " ", str(item or "")).strip()[:160]
+        if text and text not in steps:
+            steps.append(text)
+    return json.dumps(steps, ensure_ascii=False)
+
+
+def _clean_due_date(value: str) -> str:
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    try:
+        return date.fromisoformat(raw[:10]).isoformat()
+    except ValueError:
+        raise HTTPException(400, "Please choose a valid due date (YYYY-MM-DD)")
+
+
+def _diary_summary(entries: list[dict]) -> dict:
+    today = date.today()
+    open_entries = [entry for entry in entries if not entry["completed"]]
+    by_kind: dict[str, int] = {}
+    for entry in entries:
+        by_kind[entry["kind"]] = by_kind.get(entry["kind"], 0) + 1
+    upcoming = 0
+    for entry in open_entries:
+        if not entry["due_date"]:
+            continue
+        try:
+            days_left = (date.fromisoformat(entry["due_date"][:10]) - today).days
+        except ValueError:
+            continue
+        if 0 <= days_left <= 2:
+            upcoming += 1
+    return {
+        "total": len(entries),
+        "open": len(open_entries),
+        "completed": len(entries) - len(open_entries),
+        "upcoming": upcoming,
+        "by_kind": by_kind,
+    }
+
+
+def _diary_sort_key(entry: dict):
+    due = entry["due_date"] or "9999-12-31"
+    return (1 if entry["completed"] else 0, due, "" if entry["due_date"] else "~", entry["created_at"] or "")
+
+
+def _owned_diary_entry(conn, entry_id: int, user_id: int):
+    row = conn.execute(
+        "SELECT * FROM diary_entries WHERE id = ? AND user_id = ?", (entry_id, user_id)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Diary entry not found")
+    return row
+
+
+@router.get("/diary")
+async def get_diary(user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM diary_entries WHERE user_id = ?", (user["id"],)
+        ).fetchall()
+        lectures = conn.execute(
+            """SELECT l.id, l.title, l.created_at, l.kind,
+                      (SELECT COUNT(*) FROM segments s WHERE s.lecture_id = l.id) AS segment_count,
+                      (SELECT COUNT(*) FROM diary_entries d WHERE d.lecture_id = l.id) AS diary_count
+               FROM lectures l
+               WHERE l.user_id = ? AND EXISTS (SELECT 1 FROM segments s WHERE s.lecture_id = l.id)
+               ORDER BY l.created_at DESC, l.id DESC""",
+            (user["id"],),
+        ).fetchall()
+    finally:
+        conn.close()
+    entries = sorted((diary.entry_row(row) for row in rows), key=_diary_sort_key)
+    return {
+        "entries": entries,
+        "summary": _diary_summary(entries),
+        "lectures": [dict(row) for row in lectures],
+    }
+
+
+@router.post("/diary")
+async def create_diary_entry(body: DiaryCreateBody, user: dict = Depends(current_user)):
+    title = re.sub(r"\s+", " ", body.title).strip()
+    if len(title) < 2:
+        raise HTTPException(400, "Please give this entry a title")
+    if len(title) > 200:
+        raise HTTPException(400, "Title must be 200 characters or fewer")
+    details = body.details.strip()
+    if len(details) > 2000:
+        raise HTTPException(400, "Details must be 2,000 characters or fewer")
+    subject = body.subject.strip()[:60]
+    kind = diary.normalize_kind(body.kind)
+    due_date = _clean_due_date(body.due_date)
+    steps = _clean_diary_steps(body.steps or diary.STEPS.get(kind, diary.STEPS["task"]))
+    timestamp = now_iso()
+    conn = get_conn()
+    try:
+        cursor = conn.execute(
+            """INSERT INTO diary_entries
+               (user_id, lecture_id, lecture_title, kind, title, subject, details, due_date, due_text, steps, source, mention, completed, created_at, updated_at)
+               VALUES (?, NULL, '', ?, ?, ?, ?, ?, '', ?, 'manual', '', 0, ?, ?)""",
+            (user["id"], kind, title, subject, details, due_date, steps, timestamp, timestamp),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM diary_entries WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    finally:
+        conn.close()
+    return diary.entry_row(row)
+
+
+@router.patch("/diary/{entry_id}")
+async def patch_diary_entry(entry_id: int, body: DiaryPatchBody, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        row = _owned_diary_entry(conn, entry_id, user["id"])
+        updates: list[str] = []
+        params: list = []
+        if body.kind is not None:
+            updates.append("kind = ?")
+            params.append(diary.normalize_kind(body.kind))
+        if body.title is not None:
+            title = re.sub(r"\s+", " ", body.title).strip()
+            if len(title) < 2:
+                raise HTTPException(400, "Please give this entry a title")
+            if len(title) > 200:
+                raise HTTPException(400, "Title must be 200 characters or fewer")
+            updates.append("title = ?")
+            params.append(title)
+        if body.subject is not None:
+            updates.append("subject = ?")
+            params.append(body.subject.strip()[:60])
+        if body.details is not None:
+            details = body.details.strip()
+            if len(details) > 2000:
+                raise HTTPException(400, "Details must be 2,000 characters or fewer")
+            updates.append("details = ?")
+            params.append(details)
+        if body.due_date is not None:
+            updates.append("due_date = ?")
+            params.append(_clean_due_date(body.due_date))
+        if body.steps is not None:
+            updates.append("steps = ?")
+            params.append(_clean_diary_steps(body.steps))
+            if body.done_steps is None:
+                updates.append("done_steps = ?")
+                params.append("[]")
+        if body.done_steps is not None:
+            updates.append("done_steps = ?")
+            params.append(json.dumps(sorted({int(index) for index in body.done_steps if 0 <= int(index) < 20})))
+        if body.completed is not None:
+            updates.append("completed = ?")
+            params.append(1 if body.completed else 0)
+            updates.append("completed_at = ?")
+            params.append(now_iso() if body.completed else None)
+        if updates:
+            updates.append("updated_at = ?")
+            params.append(now_iso())
+            params.extend([entry_id, user["id"]])
+            conn.execute(
+                f"UPDATE diary_entries SET {', '.join(updates)} WHERE id = ? AND user_id = ?", params
+            )
+            conn.commit()
+        row = _owned_diary_entry(conn, entry_id, user["id"])
+    finally:
+        conn.close()
+    return diary.entry_row(row)
+
+
+@router.delete("/diary/{entry_id}")
+async def delete_diary_entry(entry_id: int, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        _owned_diary_entry(conn, entry_id, user["id"])
+        conn.execute("DELETE FROM diary_entries WHERE id = ? AND user_id = ?", (entry_id, user["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@router.post("/diary/scan")
+async def scan_diary_lecture(body: DiaryScanBody, user: dict = Depends(current_user)):
+    conn = get_conn()
+    try:
+        lecture = _owned_lecture(conn, body.lecture_id, user["id"])
+        segment_count = conn.execute(
+            "SELECT COUNT(*) FROM segments WHERE lecture_id = ?", (lecture["id"],)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    if not segment_count:
+        raise HTTPException(400, "This lecture has no transcript to scan yet.")
+    created, warning = await diary.scan_lecture(lecture["id"], replace_unfinished=True)
+    return {
+        "lecture_id": lecture["id"],
+        "lecture_title": lecture["title"],
+        "entries": created,
+        "warning": warning,
+    }
+
+
+@router.get("/notifications")
+async def get_notifications(user: dict = Depends(current_user)):
+    reminders = diary.student_reminders(user["id"])
+    return {"reminders": reminders, "count": len(reminders)}
+
+
 # ------------------------------------------------------------------- admin panel
 
 
@@ -1750,13 +1997,14 @@ async def admin_login(body: LoginBody):
         email_ok = hmac.compare_digest(email.encode(), account["email"].encode())
         password_ok = hmac.compare_digest(password.encode(), account["password"].encode())
         if email_ok and password_ok:
+            account_role = account.get("role", "super_admin")
             return {
-                "token": create_admin_token(account["email"], account["name"], account["is_primary"]),
+                "token": create_admin_token(account["email"], account["name"], account["is_primary"], account_role),
                 "admin": {
                     "id": None,
                     "email": account["email"],
                     "name": account["name"],
-                    "role": "admin",
+                    "role": account_role,
                     "is_primary": account["is_primary"],
                 },
             }
@@ -1772,13 +2020,14 @@ async def admin_login(body: LoginBody):
         await asyncio.sleep(0.5)
         raise HTTPException(403, ADMIN_ACCESS_DENIED)
     if verify_password(password, row["password_hash"]):
+        account_role = row["role"] if "role" in row.keys() and row["role"] in ADMIN_ROLES else "admin"
         return {
-            "token": create_admin_token(row["email"], row["name"], False),
+            "token": create_admin_token(row["email"], row["name"], False, account_role),
             "admin": {
                 "id": row["id"],
                 "email": row["email"],
                 "name": row["name"],
-                "role": "admin",
+                "role": account_role,
                 "is_primary": False,
             },
         }
@@ -1807,6 +2056,8 @@ async def admin_stats(_admin: dict = Depends(current_admin)):
             "vocabulary": count("SELECT COUNT(*) FROM vocabulary"),
             "planner_tasks": count("SELECT COUNT(*) FROM planner_tasks"),
             "bookmarks": count("SELECT COUNT(*) FROM bookmarks"),
+            "diary_entries": count("SELECT COUNT(*) FROM diary_entries"),
+            "diary_open": count("SELECT COUNT(*) FROM diary_entries WHERE completed = 0"),
         }
         since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
         engagement = {
@@ -1814,9 +2065,11 @@ async def admin_stats(_admin: dict = Depends(current_admin)):
             "users_with_chats": count("SELECT COUNT(DISTINCT user_id) FROM conversations"),
             "users_with_moods": count("SELECT COUNT(DISTINCT user_id) FROM moods"),
             "users_with_journals": count("SELECT COUNT(DISTINCT user_id) FROM journals"),
+            "users_with_diary": count("SELECT COUNT(DISTINCT user_id) FROM diary_entries"),
             "new_users_7d": count("SELECT COUNT(*) FROM users WHERE created_at >= ?", (since,)),
             "mood_entries_7d": count("SELECT COUNT(*) FROM moods WHERE created_at >= ?", (since,)),
             "journals_7d": count("SELECT COUNT(*) FROM journals WHERE created_at >= ?", (since,)),
+            "diary_entries_7d": count("SELECT COUNT(*) FROM diary_entries WHERE created_at >= ?", (since,)),
             "avg_mood_score": round(conn.execute("SELECT COALESCE(AVG(score), 0) FROM moods").fetchone()[0], 1),
         }
         mood_rows = conn.execute(
@@ -1854,6 +2107,12 @@ async def admin_stats(_admin: dict = Depends(current_admin)):
                FROM journals j JOIN users u ON u.id = j.user_id
                ORDER BY j.created_at DESC, j.id DESC LIMIT 5"""
         ).fetchall()
+        recent_diary = conn.execute(
+            """SELECT d.id, d.kind, d.title, d.due_date, d.completed, d.created_at,
+                      u.name AS user_name, u.email AS user_email
+               FROM diary_entries d JOIN users u ON u.id = d.user_id
+               ORDER BY d.created_at DESC, d.id DESC LIMIT 5"""
+        ).fetchall()
     finally:
         conn.close()
 
@@ -1865,6 +2124,7 @@ async def admin_stats(_admin: dict = Depends(current_admin)):
         "recent_users": [dict(row) for row in recent_users],
         "recent_moods": [dict(row) for row in recent_moods],
         "recent_journals": [dict(row) for row in recent_journals],
+        "recent_diary": [dict(row) for row in recent_diary],
     }
 
 
@@ -1880,6 +2140,7 @@ async def admin_users(q: str = "", _admin: dict = Depends(current_admin)):
               (SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.user_id = u.id) AS message_count,
               (SELECT COUNT(*) FROM moods mo WHERE mo.user_id = u.id) AS mood_count,
               (SELECT COUNT(*) FROM journals j WHERE j.user_id = u.id) AS journal_count,
+              (SELECT COUNT(*) FROM diary_entries d WHERE d.user_id = u.id) AS diary_count,
               (SELECT COUNT(*) FROM flashcards f WHERE f.user_id = u.id) AS flashcard_count,
               (SELECT COUNT(*) FROM planner_tasks t WHERE t.user_id = u.id) AS task_count
             FROM users u
@@ -1897,6 +2158,7 @@ async def admin_users(q: str = "", _admin: dict = Depends(current_admin)):
                    UNION ALL SELECT c.user_id, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id
                    UNION ALL SELECT user_id, created_at FROM moods
                    UNION ALL SELECT user_id, updated_at FROM journals
+                   UNION ALL SELECT user_id, updated_at FROM diary_entries
                    UNION ALL SELECT user_id, created_at FROM flashcards
                    UNION ALL SELECT user_id, created_at FROM planner_tasks
                ) GROUP BY uid"""
@@ -1923,6 +2185,7 @@ async def admin_users(q: str = "", _admin: dict = Depends(current_admin)):
             "message_count": row["message_count"],
             "mood_count": row["mood_count"],
             "journal_count": row["journal_count"],
+            "diary_count": row["diary_count"],
             "flashcard_count": row["flashcard_count"],
             "task_count": row["task_count"],
             "last_active_at": activity.get(row["id"]) or row["created_at"],
@@ -2161,6 +2424,60 @@ async def admin_journals(q: str = "", _admin: dict = Depends(current_admin)):
     return [dict(row) for row in rows]
 
 
+@router.get("/admin/diary")
+async def admin_diary(q: str = "", kind: str = "", status: str = "", _admin: dict = Depends(current_admin)):
+    query = q.strip()
+    kind_filter = kind.strip().lower()
+    status_filter = status.strip().lower()
+    conn = get_conn()
+    try:
+        sql = """
+            SELECT d.id, d.user_id, d.lecture_id, d.lecture_title, d.kind, d.title, d.subject, d.details,
+                   d.due_date, d.due_text, d.steps, d.source, d.mention, d.completed, d.created_at,
+                   d.updated_at, d.completed_at, u.name AS user_name, u.email AS user_email
+            FROM diary_entries d JOIN users u ON u.id = d.user_id
+        """
+        clauses: list[str] = []
+        params: list = []
+        if kind_filter and kind_filter != "all":
+            clauses.append("d.kind = ?")
+            params.append(kind_filter)
+        if status_filter == "open":
+            clauses.append("d.completed = 0")
+        elif status_filter == "completed":
+            clauses.append("d.completed = 1")
+        elif status_filter == "dated":
+            clauses.append("d.due_date != '' AND d.completed = 0")
+        if query:
+            clauses.append("(d.title LIKE ? OR d.details LIKE ? OR d.subject LIKE ? OR d.lecture_title LIKE ? OR u.name LIKE ? OR u.email LIKE ?)")
+            params.extend([f"%{query}%"] * 6)
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY (d.completed != 0) ASC, CASE WHEN d.due_date = '' THEN 1 ELSE 0 END ASC, d.due_date ASC, d.created_at DESC, d.id DESC"
+        rows = conn.execute(sql, params).fetchall()
+        kind_rows = conn.execute("SELECT kind, COUNT(*) AS count FROM diary_entries GROUP BY kind").fetchall()
+        totals = conn.execute(
+            "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN completed = 0 THEN 1 ELSE 0 END), 0) AS open, COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS completed FROM diary_entries"
+        ).fetchone()
+    finally:
+        conn.close()
+    return {
+        "entries": [diary.entry_row(row) for row in rows],
+        "summary": {
+            "total": totals["total"],
+            "open": totals["open"],
+            "completed": totals["completed"],
+            "by_kind": {row["kind"]: row["count"] for row in kind_rows},
+        },
+    }
+
+
+@router.get("/admin/reminders")
+async def admin_reminder_list(_admin: dict = Depends(current_admin)):
+    reminders = diary.admin_reminders()
+    return {"reminders": reminders, "count": len(reminders)}
+
+
 # ---------------------------------------------------------------- admin languages
 
 LANGUAGE_CODE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
@@ -2194,7 +2511,7 @@ async def admin_list_languages(_admin: dict = Depends(current_admin)):
 
 
 @router.post("/admin/languages")
-async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(current_admin)):
+async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(current_super_admin)):
     code = body.code.strip()
     name = body.name.strip()
     native = body.native.strip() or name
@@ -2232,7 +2549,7 @@ async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(cur
 
 
 @router.delete("/admin/languages/{code}")
-async def admin_delete_language(code: str, _admin: dict = Depends(current_admin)):
+async def admin_delete_language(code: str, _admin: dict = Depends(current_super_admin)):
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM languages WHERE lower(code) = lower(?)", (code.strip(),)).fetchone()
@@ -2259,16 +2576,41 @@ class AdminAccountCreateBody(BaseModel):
     name: str = ""
     email: str = ""
     password: str = ""
+    role: str = "admin"
+
+
+class AdminAccountRoleBody(BaseModel):
+    role: str = "admin"
+
+
+def _clean_admin_role(value: str) -> str:
+    role = (value or "").strip().lower()
+    if role not in ADMIN_ROLES:
+        raise HTTPException(400, "Role must be 'admin' or 'super_admin'")
+    return role
+
+
+def _admin_account_dict(row) -> dict:
+    role = row["role"] if "role" in row.keys() and row["role"] in ADMIN_ROLES else "admin"
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "email": row["email"],
+        "role": role,
+        "is_primary": False,
+        "created_by": row["created_by"],
+        "created_at": row["created_at"],
+    }
 
 
 @router.get("/admin/admins")
-async def list_admins(_admin: dict = Depends(current_admin)):
+async def list_admins(_admin: dict = Depends(current_super_admin)):
     admins = [
         {
             "id": None,
             "name": account["name"],
             "email": account["email"],
-            "role": "admin",
+            "role": "super_admin",
             "is_primary": account["is_primary"],
             "created_by": "Server configuration",
             "created_at": None,
@@ -2280,26 +2622,16 @@ async def list_admins(_admin: dict = Depends(current_admin)):
         rows = conn.execute("SELECT * FROM admins ORDER BY created_at ASC, id ASC").fetchall()
     finally:
         conn.close()
-    admins.extend(
-        {
-            "id": row["id"],
-            "name": row["name"],
-            "email": row["email"],
-            "role": "admin",
-            "is_primary": False,
-            "created_by": row["created_by"],
-            "created_at": row["created_at"],
-        }
-        for row in rows
-    )
+    admins.extend(_admin_account_dict(row) for row in rows)
     return admins
 
 
 @router.post("/admin/admins")
-async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_admin)):
+async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_super_admin)):
     name = body.name.strip()
     email = _clean_student_email(body.email)
     password = body.password
+    role = _clean_admin_role(body.role)
     if len(name) < 2:
         raise HTTPException(400, "Please enter the admin's full name")
     if len(name) > 80:
@@ -2317,26 +2649,41 @@ async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_
         if existing:
             raise HTTPException(409, "An admin with this email already exists.")
         cursor = conn.execute(
-            "INSERT INTO admins (name, email, password_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
-            (name, email, hash_password(password), admin["email"], now_iso()),
+            "INSERT INTO admins (name, email, password_hash, created_by, created_at, role) VALUES (?, ?, ?, ?, ?, ?)",
+            (name, email, hash_password(password), admin["email"], now_iso(), role),
         )
         conn.commit()
         row = conn.execute("SELECT * FROM admins WHERE id = ?", (cursor.lastrowid,)).fetchone()
     finally:
         conn.close()
-    return {
-        "id": row["id"],
-        "name": row["name"],
-        "email": row["email"],
-        "role": "admin",
-        "is_primary": False,
-        "created_by": row["created_by"],
-        "created_at": row["created_at"],
-    }
+    return _admin_account_dict(row)
+
+
+@router.patch("/admin/admins/{admin_id}")
+async def update_admin_role(admin_id: int, body: AdminAccountRoleBody, admin: dict = Depends(current_super_admin)):
+    role = _clean_admin_role(body.role)
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM admins WHERE id = ?", (admin_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Admin account not found.")
+        if admin.get("id") == admin_id:
+            raise HTTPException(400, "You cannot change your own role.")
+        if role == "admin":
+            super_count = conn.execute("SELECT COUNT(*) FROM admins WHERE role = 'super_admin'").fetchone()[0]
+            super_count += sum(1 for account in ADMIN_ACCOUNTS if account.get("role") == "super_admin")
+            if row["role"] == "super_admin" and super_count <= 1:
+                raise HTTPException(400, "At least one super admin must remain.")
+        conn.execute("UPDATE admins SET role = ? WHERE id = ?", (role, admin_id))
+        conn.commit()
+        updated = conn.execute("SELECT * FROM admins WHERE id = ?", (admin_id,)).fetchone()
+    finally:
+        conn.close()
+    return _admin_account_dict(updated)
 
 
 @router.delete("/admin/admins/{admin_id}")
-async def delete_admin(admin_id: int, admin: dict = Depends(current_admin)):
+async def delete_admin(admin_id: int, admin: dict = Depends(current_super_admin)):
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM admins WHERE id = ?", (admin_id,)).fetchone()
@@ -2347,6 +2694,11 @@ async def delete_admin(admin_id: int, admin: dict = Depends(current_admin)):
             )
         if admin.get("id") == admin_id:
             raise HTTPException(400, "You cannot remove your own admin account.")
+        if row["role"] == "super_admin":
+            super_count = conn.execute("SELECT COUNT(*) FROM admins WHERE role = 'super_admin'").fetchone()[0]
+            super_count += sum(1 for account in ADMIN_ACCOUNTS if account.get("role") == "super_admin")
+            if super_count <= 1:
+                raise HTTPException(400, "At least one super admin must remain.")
         conn.execute("DELETE FROM admins WHERE id = ?", (admin_id,))
         conn.commit()
     finally:

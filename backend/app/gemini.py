@@ -283,6 +283,54 @@ Respond ONLY with JSON:
     return {"summary": summary, "notes": notes}
 
 
+async def extract_diary_events(
+    segments: list[tuple[str, str]],
+    source_lang: str,
+    target_lang: str,
+    lecture_date: str,
+    lecture_title: str = "",
+    subject: str = "",
+) -> list[dict]:
+    transcript = _transcript_plain(segments or [])
+    tgt = lang_name(target_lang)
+    prompt = f"""You are EchoCare AI. Below is the transcript of a lecture titled "{lecture_title}" (subject: {subject or "unknown"}) spoken in {lang_name(source_lang)} and translated to {tgt}.
+The lecture took place on {lecture_date} (date format YYYY-MM-DD).
+
+Find every academic item the teacher announced that a student must act on: quizzes, tests, exams, assignments, homework, class tasks, projects, presentations, and submission deadlines.
+
+Rules:
+- Resolve relative dates ("tomorrow", "day after tomorrow", "on Friday", "next week", "in 3 days", Urdu "kal" / "parson" / "aaj") into an exact YYYY-MM-DD date, using {lecture_date} as "today".
+- If an item has no date, set due_date to "".
+- "title" is a short action title (under 9 words) written in {tgt}.
+- "details" is one short sentence explaining what the teacher said, in {tgt}.
+- "steps" are 3-4 short, concrete things the student should do next to prepare, in {tgt}.
+- "mention" is a short direct quote from the transcript where the item was announced.
+- Only include items that are really announced in the transcript. Do not invent items.
+
+Transcript:
+{transcript}
+
+Respond ONLY with JSON:
+{{
+  "items": [
+    {{
+      "kind": "quiz|test|exam|assignment|homework|task|project|presentation|submission",
+      "title": "short title",
+      "subject": "course or subject name if mentioned, else empty",
+      "details": "one sentence",
+      "due_date": "YYYY-MM-DD or empty",
+      "due_text": "exact date phrase from the transcript or empty",
+      "steps": ["step 1", "step 2", "step 3"],
+      "mention": "short quote"
+    }}
+  ]
+}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.2, max_output=2048, timeout=40)
+    data = _parse_json(raw)
+    items = data.get("items")
+    return items if isinstance(items, list) else []
+
+
 # ------------------------------------------------------------ recorded lectures
 
 AUDIO_MIME_MAP = {

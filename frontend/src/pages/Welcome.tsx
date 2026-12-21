@@ -134,15 +134,15 @@ const FEATURES = [
     accent: 'from-[#0d9488] to-[#7c3aed]',
   },
   {
-    icon: HeartPulse,
-    title: 'Mood tracker',
-    text: 'Log how you feel each study day, spot patterns over time and keep a healthy check-in streak.',
-    accent: 'from-[var(--grad-c)] to-[var(--grad-a)]',
+    icon: NotebookPen,
+    title: 'Study diary that listens',
+    text: 'EchoCare spots quizzes, assignments, projects, presentations and deadlines in your lectures, dates them and reminds you 2 days before, 1 day before and on the day.',
+    accent: 'from-[var(--grad-c)] to-[var(--grad-b)]',
   },
   {
-    icon: NotebookPen,
-    title: 'Journal',
-    text: 'Reflect on lectures and study days with moods, tags and private entries saved to your account.',
+    icon: HeartPulse,
+    title: 'Student tracker',
+    text: 'Log how you feel each study day, spot mood patterns and keep a private journal — all in one calm tracker.',
     accent: 'from-[#f59e0b] to-[#db2777]',
   },
   {

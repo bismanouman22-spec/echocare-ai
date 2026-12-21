@@ -2,7 +2,7 @@ import base64
 import logging
 from datetime import datetime, timezone
 
-from . import gemini
+from . import diary, gemini
 from .config import UPLOAD_DIR
 from .db import get_conn
 
@@ -92,6 +92,11 @@ async def process_recorded_lecture(lecture_id: int) -> None:
 
     _save_segments(lecture_id, pairs)
     _update(lecture_id, progress=90)
+
+    try:
+        await diary.scan_lecture(lecture_id, replace_unfinished=True)
+    except Exception:
+        logger.exception("Diary scan failed for recorded lecture %s", lecture_id)
 
     warning = ""
     summary = ""

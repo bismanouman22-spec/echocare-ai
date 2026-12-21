@@ -10,7 +10,6 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
-import { PageHeader } from '../components/PageHeader'
 import { Alert, Skeleton, Spinner, Toast } from '../components/ui'
 import { api } from '../lib/api'
 import { formatShortDate } from '../lib/format'
@@ -34,7 +33,7 @@ function formatLogged(key: string): string {
   return parsed.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export default function MoodTracker() {
+export function MoodTrackerView() {
   const [data, setData] = useState<MoodData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -146,11 +145,6 @@ export default function MoodTracker() {
 
   return (
     <div>
-      <PageHeader
-        title="Mood Tracker"
-        subtitle="Log how you feel each day and watch your mood patterns over time — private to your account."
-      />
-
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
 
       {error && (

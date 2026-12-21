@@ -26,11 +26,11 @@ def _build_admin_accounts() -> list[dict]:
     accounts: list[dict] = []
     if ADMIN_EMAIL and ADMIN_PASSWORD:
         accounts.append(
-            {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD, "name": ADMIN_NAME, "is_primary": True}
+            {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD, "name": ADMIN_NAME, "is_primary": True, "role": "super_admin"}
         )
     if ADMIN_EMAIL_2 and ADMIN_PASSWORD_2 and ADMIN_EMAIL_2 != ADMIN_EMAIL:
         accounts.append(
-            {"email": ADMIN_EMAIL_2, "password": ADMIN_PASSWORD_2, "name": ADMIN_NAME_2, "is_primary": False}
+            {"email": ADMIN_EMAIL_2, "password": ADMIN_PASSWORD_2, "name": ADMIN_NAME_2, "is_primary": False, "role": "super_admin"}
         )
     return accounts
 

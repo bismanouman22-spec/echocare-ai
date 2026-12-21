@@ -122,6 +122,27 @@ CREATE TABLE IF NOT EXISTS journals (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS diary_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lecture_id INTEGER REFERENCES lectures(id) ON DELETE SET NULL,
+    lecture_title TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'task',
+    title TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
+    due_date TEXT NOT NULL DEFAULT '',
+    due_text TEXT NOT NULL DEFAULT '',
+    steps TEXT NOT NULL DEFAULT '[]',
+    done_steps TEXT NOT NULL DEFAULT '[]',
+    source TEXT NOT NULL DEFAULT 'lecture',
+    mention TEXT NOT NULL DEFAULT '',
+    completed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS admins (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -149,6 +170,8 @@ CREATE INDEX IF NOT EXISTS idx_planner_tasks_user ON planner_tasks(user_id, comp
 CREATE INDEX IF NOT EXISTS idx_bookmarks_lecture ON bookmarks(lecture_id);
 CREATE INDEX IF NOT EXISTS idx_moods_user ON moods(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_journals_user ON journals(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_diary_user ON diary_entries(user_id, due_date, completed);
+CREATE INDEX IF NOT EXISTS idx_diary_lecture ON diary_entries(lecture_id);
 """
 
 # Columns added to `lectures` after the original release; applied idempotently.
@@ -164,6 +187,11 @@ LECTURE_COLUMNS = {
     "progress": "INTEGER NOT NULL DEFAULT 0",
 }
 
+# Columns added after the original release; applied idempotently.
+ADMIN_COLUMNS = {
+    "role": "TEXT NOT NULL DEFAULT 'admin'",
+}
+
 
 def get_conn() -> sqlite3.Connection:
     path = database_path()
@@ -174,11 +202,16 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
-def _migrate(conn: sqlite3.Connection) -> None:
-    existing = {row["name"] for row in conn.execute("PRAGMA table_info(lectures)")}
-    for name, ddl in LECTURE_COLUMNS.items():
+def _add_missing_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    for name, ddl in columns.items():
         if name not in existing:
-            conn.execute(f"ALTER TABLE lectures ADD COLUMN {name} {ddl}")
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    _add_missing_columns(conn, "lectures", LECTURE_COLUMNS)
+    _add_missing_columns(conn, "admins", ADMIN_COLUMNS)
 
 
 def init_db() -> None:

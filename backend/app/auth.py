@@ -5,13 +5,14 @@ import time
 from typing import Optional
 
 import jwt
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
 from .config import ADMIN_ACCOUNTS, SECRET_KEY
 from .db import get_conn
 
 TOKEN_LIFETIME_SECONDS = 60 * 60 * 24 * 30
 ADMIN_TOKEN_LIFETIME_SECONDS = 60 * 60 * 12
+ADMIN_ROLES = ("admin", "super_admin")
 
 
 def hash_password(password: str) -> str:
@@ -53,11 +54,12 @@ def user_from_token(token: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
-def create_admin_token(email: str, name: str = "", is_primary: bool = False) -> str:
+def create_admin_token(email: str, name: str = "", is_primary: bool = False, admin_role: str = "admin") -> str:
     email = email.strip().lower()
     payload = {
         "sub": "admin" if is_primary else f"admin:{email}",
         "role": "admin",
+        "admin_role": admin_role,
         "email": email,
         "name": name,
         "is_primary": bool(is_primary),
@@ -86,7 +88,7 @@ def admin_from_token(token: str) -> Optional[dict]:
             "id": None,
             "email": account["email"],
             "name": account["name"],
-            "role": "admin",
+            "role": account.get("role", "super_admin"),
             "is_primary": account["is_primary"],
         }
     if sub != f"admin:{email}":
@@ -98,11 +100,12 @@ def admin_from_token(token: str) -> Optional[dict]:
         conn.close()
     if row is None:
         return None
+    role = row["role"] if "role" in row.keys() and row["role"] in ADMIN_ROLES else "admin"
     return {
         "id": row["id"],
         "email": row["email"],
         "name": row["name"],
-        "role": "admin",
+        "role": role,
         "is_primary": False,
     }
 
@@ -122,4 +125,10 @@ async def current_admin(authorization: Optional[str] = Header(default=None)) -> 
     admin = admin_from_token(authorization[7:].strip())
     if not admin:
         raise HTTPException(status_code=401, detail="Admin session expired — please sign in again")
+    return admin
+
+
+async def current_super_admin(admin: dict = Depends(current_admin)) -> dict:
+    if admin.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Only super admins can perform this action")
     return admin

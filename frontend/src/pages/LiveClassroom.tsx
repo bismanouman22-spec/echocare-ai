@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   Mic,
   MicOff,
+  NotebookPen,
   Pause,
   Play,
   Presentation,
@@ -31,6 +32,7 @@ import { usePageAssistantContext } from '../context/AssistantContext'
 import { useAuth } from '../context/AuthContext'
 import { useLanguages } from '../context/LanguageContext'
 import { api, getToken, wsUrl } from '../lib/api'
+import { dueMeta, kindMeta } from '../lib/diary'
 import { formatClock, isUrduText, normalizeForDedupe } from '../lib/format'
 import { canonicalLanguage, languageName } from '../lib/languages'
 import { disposeSlideDeck, loadSlideDeck, slideKindForName } from '../lib/slides'
@@ -1078,6 +1080,43 @@ export default function LiveClassroom() {
                   ? 'Generating your summary and notes…'
                   : 'Your transcript is saved. Open AI Notes to generate study notes for this lecture.'}
               </p>
+            )}
+
+            {summary?.diary && summary.diary.length > 0 && (
+              <div className="rounded-2xl border border-primary/25 bg-primary-soft/50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+                    <NotebookPen size={13} /> Added to your Study Diary
+                  </p>
+                  <span className="chip chip-primary">{summary.diary.length} found</span>
+                </div>
+                <ul className="mt-2 space-y-1.5">
+                  {summary.diary.map((item) => {
+                    const meta = kindMeta(item.kind)
+                    const Icon = meta.icon
+                    const due = dueMeta(item.due_date, item.completed)
+                    return (
+                      <li key={item.id} className="flex items-start gap-2 rounded-xl bg-surface-solid/70 px-2.5 py-2">
+                        <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${meta.ring}`}>
+                          <Icon size={12} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold leading-5 text-ink">{item.title}</p>
+                          <p className="text-[10.5px] text-muted">
+                            {meta.label}
+                            {item.due_date ? ` · ${due.label} (${item.due_date})` : ' · no date mentioned'}
+                            {item.steps.length ? ` · ${item.steps.length} next steps` : ''}
+                          </p>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <Link to="/diary" className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary transition hover:text-primary-dark">
+                  Open Study Diary <ArrowRight size={12} />
+                </Link>
+                {summary.diary_warning && <p className="mt-1.5 text-[10.5px] text-warn">{summary.diary_warning}</p>}
+              </div>
             )}
             <div className="grid gap-2">
               {savedId ? (
