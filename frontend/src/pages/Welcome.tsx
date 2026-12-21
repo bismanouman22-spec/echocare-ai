@@ -22,10 +22,13 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { Ambient } from '../components/Ambient'
 import { FloatingChatbot } from '../components/FloatingChatbot'
 import { Logo } from '../components/Logo'
+import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { useLanguages } from '../context/LanguageContext'
+import { useRevealOnScroll } from '../hooks/useReveal'
 
 const NAV_LINKS = [
   { href: '#how-it-works', label: 'How it works' },
@@ -156,31 +159,6 @@ const FEATURES = [
   },
 ]
 
-function useScrollReveal() {
-  useEffect(() => {
-    const root = document.querySelector('.landing-root')
-    if (!root) return
-    const elements = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
-    if (!('IntersectionObserver' in window)) {
-      elements.forEach((element) => element.classList.add('is-visible'))
-      return
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible')
-            observer.unobserve(entry.target)
-          }
-        })
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
-    )
-    elements.forEach((element) => observer.observe(element))
-    return () => observer.disconnect()
-  }, [])
-}
-
 function CountUp({ value, suffix = '', duration = 1300 }: { value: number; suffix?: string; duration?: number }) {
   const ref = useRef<HTMLSpanElement | null>(null)
   const [display, setDisplay] = useState(0)
@@ -248,6 +226,7 @@ function LivePreview() {
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/12 bg-white/[0.055] p-3 shadow-[0_30px_80px_-30px_rgba(10,5,22,0.9)] backdrop-blur-xl sm:p-4">
+      <span className="scan-line" aria-hidden="true" />
       <div className="flex items-center justify-between gap-2 px-1 pb-3">
         <div className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-[#fb7185]/80" />
@@ -263,8 +242,17 @@ function LivePreview() {
         <div className="rounded-2xl border border-white/10 bg-[#120a24]/80 p-3.5 sm:p-4">
           <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#c4b5fd]/60">
             <span>Teacher · Urdu</span>
-            <span className="inline-flex items-center gap-1 text-[#c4b5fd]/80">
-              <Waves size={11} className="animate-sparkle" /> listening
+            <span className="inline-flex items-center gap-1.5 text-[#c4b5fd]/80">
+              <span className="flex h-3 items-end gap-[2px]" aria-hidden="true">
+                {[7, 12, 9, 5].map((height, bar) => (
+                  <span
+                    key={bar}
+                    className="soundbar"
+                    style={{ height, width: 2, animationDelay: `${bar * 0.14}s` }}
+                  />
+                ))}
+              </span>
+              listening
             </span>
           </div>
           <div key={`ur-${index}`} className="animate-fade-up mt-2">
@@ -317,7 +305,7 @@ function revealDelay(index: number, step = 70): CSSProperties {
 }
 
 export default function Welcome() {
-  useScrollReveal()
+  useRevealOnScroll('.landing-root', 'welcome')
   const { languages, speechLanguages } = useLanguages()
   const totalLanguages = languages.length
   const speechCount = speechLanguages.length
@@ -347,12 +335,11 @@ export default function Welcome() {
 
   return (
     <div className="landing-root relative min-h-screen overflow-x-hidden bg-app text-ink">
-      <div className="aurora" aria-hidden="true">
-        <span />
-      </div>
+      <Ambient />
+      <ScrollProgress />
 
       {/* Top navigation */}
-      <header className="sticky top-0 z-40 border-b border-soft/70 bg-app/75 backdrop-blur-xl">
+      <header className="header-live sticky top-0 z-40 border-b border-soft/70 bg-app/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="EchoCare AI home">
             <Logo size={34} />
@@ -390,12 +377,12 @@ export default function Welcome() {
         {/* Hero */}
         <section className="relative overflow-hidden">
           <div
-            className="orb -left-24 top-10 h-80 w-80 opacity-40"
+            className="orb -left-24 top-10 h-80 w-80 opacity-45"
             style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
             aria-hidden="true"
           />
           <div
-            className="orb -right-28 top-40 h-96 w-96 opacity-35"
+            className="orb -right-28 top-40 h-96 w-96 opacity-40"
             style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }}
             aria-hidden="true"
           />
@@ -453,10 +440,35 @@ export default function Welcome() {
               <div className="hero-panel hero-accent mb-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold shadow-lg">
                 <Sparkles size={12} className="animate-sparkle" /> A real preview of the Live Classroom
               </div>
-              <div className="hero-panel shadow-brand-lg rounded-[1.75rem] p-2">
+              <div className="hero-panel animated-border shadow-brand-lg rounded-[1.75rem] p-2">
                 <LivePreview />
               </div>
+              <div className="animate-float-soft pointer-events-none absolute -left-10 top-28 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur xl:flex">
+                <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-lg text-white">
+                  <Mic size={12} />
+                </span>
+                Live translated
+              </div>
+              <div
+                className="animate-float-soft pointer-events-none absolute -bottom-5 -right-5 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur sm:flex"
+                style={{ animationDelay: '-2.6s' }}
+              >
+                <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-lg text-white">
+                  <BookOpenCheck size={12} />
+                </span>
+                Notes &amp; slides ready
+              </div>
             </div>
+          </div>
+
+          <div className="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 sm:block">
+            <a
+              href="#how-it-works"
+              aria-label="Scroll to how it works"
+              className="animate-bob pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-soft bg-surface-solid/80 text-primary shadow-md backdrop-blur transition hover:border-lilac hover:text-primary-dark"
+            >
+              <ChevronDown size={17} />
+            </a>
           </div>
         </section>
 
@@ -493,7 +505,7 @@ export default function Welcome() {
         <section id="how-it-works" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div className="max-w-2xl" data-reveal>
             <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
-              <Waves size={12} /> How it works
+              <Waves size={12} className="animate-sparkle" /> How it works
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               From spoken lecture to study material in <span className="text-gradient-light">four steps.</span>
@@ -529,7 +541,7 @@ export default function Welcome() {
         <section id="features" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div className="max-w-2xl" data-reveal>
             <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
-              <Sparkles size={12} /> Everything in one place
+              <Sparkles size={12} className="animate-sparkle" /> Everything in one place
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               One workspace for lectures, notes and <span className="text-gradient-light">wellbeing.</span>
@@ -574,13 +586,14 @@ export default function Welcome() {
               aria-hidden="true"
             />
             <div
-              className="orb -bottom-28 -left-16 h-72 w-72 opacity-40"
+              className="orb -bottom-28 -left-16 h-72 w-72 opacity-45"
               style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }}
               aria-hidden="true"
             />
+            <div className="animate-spin-slow pointer-events-none absolute -right-32 -top-36 h-96 w-96 rounded-full border border-dashed border-white/15" aria-hidden="true" />
             <div className="relative mx-auto max-w-2xl text-center">
               <p className="hero-accent inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur">
-                <LanguagesIcon size={13} /> {totalLanguages} languages and growing
+                <LanguagesIcon size={13} className="animate-sparkle" /> {totalLanguages} languages and growing
               </p>
               <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Learn in the language <span className="text-shine">that feels like home.</span>
@@ -590,7 +603,7 @@ export default function Welcome() {
                 explanations. Administrators can add new languages or retire old ones from the Admin Console at any time.
               </p>
             </div>
-            <div className="marquee relative mt-8" style={{ ['--marquee-duration' as string]: '46s' } as CSSProperties}>
+            <div className="marquee relative mt-8" style={{ ['--marquee-duration' as string]: '34s' } as CSSProperties}>
               <div className="marquee-track">
                 {[0, 1].map((copy) => (
                   <div
@@ -629,7 +642,7 @@ export default function Welcome() {
         <section id="faq" className="relative mx-auto max-w-3xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div className="text-center" data-reveal>
             <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
-              <MessageSquareText size={12} /> Frequently asked questions
+              <MessageSquareText size={12} className="animate-sparkle" /> Frequently asked questions
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               Everything you might be <span className="text-gradient-light">wondering.</span>
@@ -667,8 +680,13 @@ export default function Welcome() {
               aria-hidden="true"
             />
             <div
-              className="orb -bottom-24 -right-16 h-72 w-72 opacity-45"
+              className="orb -bottom-24 -right-16 h-72 w-72 opacity-50"
               style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-6s' }}
+              aria-hidden="true"
+            />
+            <div
+              className="animate-spin-slow pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full border border-dashed border-white/15"
+              style={{ animationDirection: 'reverse' }}
               aria-hidden="true"
             />
             <div className="relative mx-auto flex max-w-2xl flex-col items-center">

@@ -12,7 +12,9 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Ambient } from '../components/Ambient'
 import { Logo } from '../components/Logo'
+import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { adminApi, setAdminProfile, setAdminToken } from '../lib/adminApi'
 import type { AdminLoginResponse } from '../lib/types'
@@ -76,15 +78,20 @@ export default function AdminLogin() {
 
   return (
     <div className="relative min-h-screen bg-app lg:grid lg:grid-cols-[1.08fr_1fr]">
-      <div className="aurora" aria-hidden="true">
-        <span />
-      </div>
+      <Ambient />
+      <ScrollProgress />
 
       {/* Brand showcase */}
       <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }} />
-        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)', animationDelay: '-5s' }} />
-        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-30" style={{ background: 'radial-gradient(circle, var(--grad-a) 0%, transparent 70%)', animationDelay: '-8s' }} />
+        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-45" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)', animationDelay: '-5s' }} />
+        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-35" style={{ background: 'radial-gradient(circle, var(--grad-a) 0%, transparent 70%)', animationDelay: '-8s' }} />
+        <div className="animate-spin-slow pointer-events-none absolute -bottom-48 -right-40 h-[460px] w-[460px] rounded-full border border-dashed border-white/15" aria-hidden="true" />
+        <div
+          className="animate-spin-slow pointer-events-none absolute -left-32 top-1/4 h-64 w-64 rounded-full border border-dashed border-white/10"
+          style={{ animationDirection: 'reverse' }}
+          aria-hidden="true"
+        />
 
         <div className="relative flex items-center gap-3">
           <Logo size={44} />
@@ -151,7 +158,7 @@ export default function AdminLogin() {
 
           <div className="mb-7">
             <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
-              <ShieldCheck size={12} /> Admin access
+              <ShieldCheck size={12} className="animate-sparkle" /> Admin access
             </p>
             <h2 className="text-[26px] font-extrabold tracking-tight text-ink sm:text-3xl">Admin sign in</h2>
             <p className="mt-2 text-sm leading-6 text-muted">
@@ -159,7 +166,7 @@ export default function AdminLogin() {
             </p>
           </div>
 
-          <div className="card p-6 sm:p-7">
+          <div className="card animated-border p-6 sm:p-7">
             <form onSubmit={submit} className="space-y-4">
               <div>
                 <label className="label" htmlFor="admin-email">

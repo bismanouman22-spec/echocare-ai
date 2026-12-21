@@ -26,12 +26,15 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
 import { Logo } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
+import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { Alert, ConfirmDialog, Modal, Skeleton, Spinner, Toast, Toggle } from '../components/ui'
 import { useLanguages } from '../context/LanguageContext'
+import { useRevealOnScroll } from '../hooks/useReveal'
 import { adminApi, getAdminProfile, setAdminProfile, setAdminToken } from '../lib/adminApi'
 import type { AdminProfile } from '../lib/adminApi'
 import { formatDate, formatDateOnly, formatShortDate, initials } from '../lib/format'
@@ -215,6 +218,7 @@ export default function AdminPanel() {
   const [tab, setTab] = useState<TabKey>('overview')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const profile = getAdminProfile() ?? { name: 'Administrator', email: 'admin@echocare.ai', role: 'admin' }
+  useRevealOnScroll('main.admin-main', tab)
 
   useEffect(() => {
     const onUnauthorized = () => navigate('/admin/login', { replace: true })
@@ -753,9 +757,8 @@ export default function AdminPanel() {
 
   return (
     <div className="relative min-h-screen bg-app text-ink">
-      <div className="aurora" aria-hidden="true">
-        <span />
-      </div>
+      <Ambient />
+      <ScrollProgress />
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
         <AdminSidebar tab={tab} onSelect={selectTab} profile={profile} onSignOut={signOut} />
@@ -779,7 +782,7 @@ export default function AdminPanel() {
       )}
 
       <div className="relative lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
             <Menu size={18} />
           </button>
@@ -804,7 +807,7 @@ export default function AdminPanel() {
           </div>
         </header>
 
-        <main className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="admin-main relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div key={tab} className="animate-page-in">
             {/* Page heading */}
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

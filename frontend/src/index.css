@@ -598,14 +598,14 @@ html[data-theme="amber"] {
   }
   .card-hover {
     transition:
-      transform 0.25s ease,
-      box-shadow 0.25s ease,
-      border-color 0.25s ease;
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.35s ease,
+      border-color 0.35s ease;
   }
   .card-hover:hover {
-    transform: translateY(-2px);
+    transform: translateY(-4px) scale(1.008);
     box-shadow: var(--card-shadow-hover);
-    border-color: color-mix(in srgb, var(--c-primary) 38%, var(--c-soft));
+    border-color: color-mix(in srgb, var(--c-primary) 45%, var(--c-soft));
   }
   .btn,
   .btn-primary,
@@ -624,19 +624,23 @@ html[data-theme="amber"] {
   }
   .btn-primary {
     @apply relative overflow-hidden text-white;
-    background-image: linear-gradient(120deg, var(--grad-a) 0%, var(--grad-b) 55%, var(--grad-c) 100%);
+    background-image: linear-gradient(120deg, var(--grad-a) 0%, var(--grad-b) 40%, var(--grad-c) 70%, var(--grad-a) 100%);
+    background-size: 220% 100%;
+    animation: gradient-move 7s ease infinite;
     box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--grad-b) 75%, transparent);
   }
   .btn-primary::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.3) 50%, transparent 70%);
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.32) 50%, transparent 70%);
     transform: translateX(-130%);
     transition: transform 0.75s ease;
+    animation: btn-sheen 5.5s ease-in-out 1.4s infinite;
     pointer-events: none;
   }
   .btn-primary:hover:not(:disabled)::after {
+    animation: none;
     transform: translateX(130%);
   }
   .btn-primary:hover:not(:disabled) {
@@ -761,10 +765,14 @@ html[data-theme="amber"] {
     color: #fff;
   }
   .bg-brand {
-    background-image: linear-gradient(135deg, var(--grad-a) 0%, var(--grad-b) 55%, var(--grad-c) 100%);
+    background-image: linear-gradient(135deg, var(--grad-a) 0%, var(--grad-b) 40%, var(--grad-c) 70%, var(--grad-a) 100%);
+    background-size: 220% 220%;
+    animation: gradient-move 8s ease infinite;
   }
   .bg-brand-r {
-    background-image: linear-gradient(90deg, var(--grad-a) 0%, var(--grad-b) 100%);
+    background-image: linear-gradient(90deg, var(--grad-a) 0%, var(--grad-b) 50%, var(--grad-c) 100%, var(--grad-a) 100%);
+    background-size: 220% 100%;
+    animation: gradient-move 6s ease infinite;
   }
   .shadow-brand {
     box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--grad-b) 80%, transparent);
@@ -773,13 +781,17 @@ html[data-theme="amber"] {
     box-shadow: 0 14px 36px -10px color-mix(in srgb, var(--grad-a) 85%, transparent);
   }
   .sidebar-panel {
-    background-image: linear-gradient(to bottom, var(--sidebar-from), var(--sidebar-via), var(--sidebar-to));
+    background-image: linear-gradient(to bottom, var(--sidebar-from), var(--sidebar-via), var(--sidebar-to), var(--sidebar-from));
+    background-size: 100% 180%;
+    animation: gradient-move-y 18s ease-in-out infinite;
   }
   .sidebar-accent {
     color: var(--sidebar-accent);
   }
   .hero-panel {
-    background-image: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 50%, var(--hero-to) 100%);
+    background-image: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 40%, var(--hero-to) 70%, var(--hero-from) 100%);
+    background-size: 200% 200%;
+    animation: gradient-move 13s ease infinite;
   }
   .hero-accent {
     color: var(--hero-accent);
@@ -792,15 +804,19 @@ html[data-theme="amber"] {
   }
   .text-gradient {
     background-image: linear-gradient(100deg, var(--hero-grad-a) 0%, var(--hero-grad-b) 50%, var(--hero-grad-c) 100%);
+    background-size: 220% auto;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    animation: text-pan 7s ease-in-out infinite;
   }
   .text-gradient-light {
     background-image: linear-gradient(100deg, var(--text-grad-a) 0%, var(--text-grad-b) 55%, var(--text-grad-c) 100%);
+    background-size: 220% auto;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    animation: text-pan 7s ease-in-out infinite;
   }
 }
 
@@ -993,7 +1009,7 @@ html[data-theme="amber"] {
   border-radius: 999px;
   filter: blur(60px);
   pointer-events: none;
-  animation: float-slow 12s ease-in-out infinite;
+  animation: orb-drift 13s ease-in-out infinite;
 }
 
 /* ------------------------------------------------------------ flashcards flip */
@@ -1349,7 +1365,9 @@ html[data-theme="amber"] {
   background: linear-gradient(180deg, var(--grad-a), var(--grad-c));
   box-shadow: 0 0 14px color-mix(in srgb, var(--grad-b) 55%, transparent);
   transform-origin: bottom;
-  animation: title-bar 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation:
+    title-bar 0.5s cubic-bezier(0.22, 1, 0.36, 1) both,
+    title-pulse 3.2s ease-in-out 0.6s infinite;
 }
 
 .text-shine {
@@ -1421,6 +1439,282 @@ html[data-theme="amber"] {
   animation: fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ------------------------------------------------------------ live motion system */
+
+@property --ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes gradient-move-y {
+  0%, 100% { background-position: 50% 0%; }
+  50% { background-position: 50% 100%; }
+}
+@keyframes text-pan {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes btn-sheen {
+  0%, 55% { transform: translateX(-130%); }
+  100% { transform: translateX(130%); }
+}
+@keyframes title-pulse {
+  0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--grad-b) 45%, transparent); transform: scaleY(1); }
+  50% { box-shadow: 0 0 22px color-mix(in srgb, var(--grad-b) 95%, transparent); transform: scaleY(1.15); }
+}
+@keyframes orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(28px, -26px, 0) scale(1.14); }
+  66% { transform: translate3d(-20px, 14px, 0) scale(0.92); }
+}
+@keyframes ambient-drift-1 {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); opacity: 0.55; }
+  50% { transform: translate3d(90px, 60px, 0) scale(1.16) rotate(12deg); opacity: 0.85; }
+  100% { transform: translate3d(30px, -50px, 0) scale(0.95) rotate(-8deg); opacity: 0.6; }
+}
+@keyframes ambient-drift-2 {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.5; }
+  50% { transform: translate3d(-80px, 70px, 0) scale(1.2); opacity: 0.8; }
+  100% { transform: translate3d(-20px, -40px, 0) scale(0.92); opacity: 0.55; }
+}
+@keyframes ambient-drift-3 {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.45; }
+  50% { transform: translate3d(60px, -70px, 0) scale(1.15); opacity: 0.75; }
+  100% { transform: translate3d(-70px, 20px, 0) scale(0.9); opacity: 0.5; }
+}
+@keyframes ambient-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes grid-pan {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 56px 56px, 56px 56px; }
+}
+@keyframes particle-float {
+  0% { transform: translate3d(0, 24px, 0) scale(0.5); opacity: 0; }
+  15% { opacity: var(--po, 0.8); }
+  50% { transform: translate3d(18px, -30px, 0) scale(1.15); opacity: var(--po, 0.8); }
+  80% { opacity: var(--po, 0.8); }
+  100% { transform: translate3d(-14px, -70px, 0) scale(0.6); opacity: 0; }
+}
+@keyframes header-sweep {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes scan-x {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20%, 80% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+@keyframes ring-rotate {
+  to { --ring-angle: 360deg; }
+}
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(22px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes wiggle {
+  0%, 86%, 100% { transform: rotate(0deg); }
+  90% { transform: rotate(-9deg); }
+  94% { transform: rotate(8deg); }
+  97% { transform: rotate(-4deg); }
+}
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.14); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.1); }
+  48% { transform: scale(1); }
+}
+
+/* Always-on ambient background: drifting gradient blobs, rotating glow ring, moving grid and particles */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ambient-blob {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(72px);
+  opacity: 0.6;
+  will-change: transform, opacity;
+}
+.ambient-blob-1 {
+  width: 600px;
+  height: 600px;
+  top: -220px;
+  left: -160px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-a) 60%, transparent) 0%, transparent 68%);
+  animation: ambient-drift-1 16s ease-in-out infinite;
+}
+.ambient-blob-2 {
+  width: 540px;
+  height: 540px;
+  top: 8%;
+  right: -190px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-c) 52%, transparent) 0%, transparent 68%);
+  animation: ambient-drift-2 20s ease-in-out infinite;
+}
+.ambient-blob-3 {
+  width: 560px;
+  height: 560px;
+  bottom: -240px;
+  left: 28%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-b) 46%, transparent) 0%, transparent 68%);
+  animation: ambient-drift-3 24s ease-in-out infinite;
+}
+.ambient-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 96vmax;
+  height: 96vmax;
+  margin: -48vmax 0 0 -48vmax;
+  border-radius: 999px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    color-mix(in srgb, var(--grad-a) 30%, transparent) 55deg,
+    transparent 130deg,
+    color-mix(in srgb, var(--grad-c) 26%, transparent) 215deg,
+    transparent 295deg,
+    color-mix(in srgb, var(--grad-b) 20%, transparent) 345deg,
+    transparent 360deg
+  );
+  filter: blur(52px);
+  opacity: 0.7;
+  will-change: transform;
+  animation: ambient-spin 46s linear infinite;
+}
+.ambient-grid {
+  position: absolute;
+  inset: -56px;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--c-primary) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--c-primary) 8%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 0%, transparent 78%);
+  animation: grid-pan 24s linear infinite;
+}
+.ambient-particles {
+  position: absolute;
+  inset: 0;
+}
+.ambient-particle {
+  position: absolute;
+  left: var(--px);
+  top: var(--py);
+  width: var(--ps);
+  height: var(--ps);
+  border-radius: 999px;
+  background: var(--pc);
+  box-shadow: 0 0 10px var(--pc);
+  opacity: 0;
+  animation: particle-float var(--pd) ease-in-out var(--pdelay) infinite;
+  will-change: transform, opacity;
+}
+
+/* Scroll progress bar */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 70;
+  pointer-events: none;
+}
+.scroll-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--grad-a), var(--grad-b), var(--grad-c), var(--grad-a));
+  background-size: 200% 100%;
+  animation: header-sweep 4.5s linear infinite;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--grad-b) 75%, transparent);
+  transition: transform 0.1s linear;
+  will-change: transform;
+}
+
+/* Animated hairline under sticky headers */
+.header-live::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--grad-a), var(--grad-b), var(--grad-c), transparent);
+  background-size: 200% 100%;
+  animation: header-sweep 7s linear infinite;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+/* Rotating conic gradient border */
+.animated-border {
+  position: relative;
+}
+.animated-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--ring-angle), var(--grad-c), var(--grad-a), var(--grad-b), var(--grad-c));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: ring-rotate 6s linear infinite;
+  pointer-events: none;
+}
+
+/* Auto reveal applied by the scroll reveal hook */
+.auto-reveal {
+  opacity: 0;
+}
+.auto-reveal.is-visible {
+  opacity: 1;
+  animation: reveal-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+/* Sweeping highlight line for live preview surfaces */
+.scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--grad-b), var(--grad-c), transparent);
+  animation: scan-x 3.6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.animate-float-soft { animation: float-soft 5.5s ease-in-out infinite; }
+.animate-sway { animation: sway 6s ease-in-out infinite; }
+.animate-wiggle { animation: wiggle 3.6s ease-in-out infinite; }
+.animate-heartbeat { animation: heartbeat 2s ease-in-out infinite; }
+.animate-bob { animation: float-y 1.8s ease-in-out infinite; }
+.animate-gradient {
+  background-size: 220% 220%;
+  animation: gradient-move 8s ease infinite;
+}
+
 /* ------------------------------------------------------------ reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1435,12 +1729,25 @@ html[data-theme="amber"] {
   .aurora::before,
   .aurora::after,
   .aurora > span,
-  .orb {
+  .orb,
+  .ambient-blob,
+  .ambient-ring,
+  .ambient-grid,
+  .ambient-particle,
+  .header-live::after,
+  .scan-line,
+  .scroll-progress-bar,
+  .animated-border::before {
     animation: none !important;
   }
-  [data-reveal] {
+  .ambient-particle {
+    display: none !important;
+  }
+  [data-reveal],
+  .auto-reveal {
     opacity: 1 !important;
     transform: none !important;
+    animation: none !important;
   }
   .marquee-track {
     animation: none !important;

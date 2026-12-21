@@ -291,9 +291,10 @@ export default function Dashboard() {
       )}
 
       {/* Hero */}
-      <section className="hero-panel shadow-brand-lg relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
+      <section className="hero-panel animated-border shadow-brand-lg relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
         <div className="orb -right-16 -top-20 h-72 w-72 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
-        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-4s' }} />
+        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-45" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-4s' }} />
+        <div className="animate-spin-slow pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-dashed border-white/15" aria-hidden="true" />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 hero-accent rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[11px] font-semibold backdrop-blur">
@@ -321,8 +322,12 @@ export default function Dashboard() {
               { label: 'Words heard', value: words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words) },
               { label: 'Sentences', value: String(stats?.segment_count ?? 0) },
               { label: 'Subjects', value: String(stats?.subjects.length ?? 0) },
-            ].map((item) => (
-              <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-center backdrop-blur">
+            ].map((item, index) => (
+              <div
+                key={item.label}
+                className="animate-float-soft rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-center backdrop-blur"
+                style={{ animationDelay: `${index * -1.5}s` }}
+              >
                 <p className="text-xl font-extrabold">{loading ? '—' : item.value}</p>
                 <p className="mt-0.5 hero-accent text-[10px] font-semibold uppercase tracking-wider opacity-70">{item.label}</p>
               </div>

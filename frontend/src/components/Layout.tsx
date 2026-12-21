@@ -22,9 +22,12 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useRevealOnScroll } from '../hooks/useReveal'
 import { initials } from '../lib/format'
+import { Ambient } from './Ambient'
 import { FloatingChatbot } from './FloatingChatbot'
 import { Logo } from './Logo'
+import { ScrollProgress } from './ScrollProgress'
 import { ThemePicker } from './ThemePicker'
 
 const COLLAPSE_KEY = 'echocare.sidebar'
@@ -215,6 +218,7 @@ export function Layout() {
     }
   })
   const mainScrollRef = useRef<HTMLDivElement | null>(null)
+  useRevealOnScroll('main.app-main', location.pathname)
 
   useEffect(() => {
     setDrawerOpen(false)
@@ -239,9 +243,8 @@ export function Layout() {
 
   return (
     <div className="relative min-h-screen bg-app text-ink">
-      <div className="aurora" aria-hidden="true">
-        <span />
-      </div>
+      <Ambient />
+      <ScrollProgress />
 
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-300 ease-out lg:block ${
@@ -269,7 +272,7 @@ export function Layout() {
       )}
 
       <div className={`relative transition-[padding] duration-300 ease-out ${collapsed ? 'lg:pl-[78px]' : 'lg:pl-64'}`}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -302,7 +305,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main ref={mainScrollRef} className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main ref={mainScrollRef} className="app-main relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div key={location.pathname} className="animate-page-in">
             <Outlet />
           </div>
