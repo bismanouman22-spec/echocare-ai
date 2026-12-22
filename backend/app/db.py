@@ -299,7 +299,10 @@ CREATE TABLE IF NOT EXISTS teacher_test_attempts (
     started_at TEXT NOT NULL,
     submitted_at TEXT
 );
+"""
 
+# Indexes run after column migrations so older databases gain new columns first.
+INDEXES = """
 CREATE INDEX IF NOT EXISTS idx_contact_created ON contact_messages(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_classroom_status ON classroom_sessions(status);
 CREATE INDEX IF NOT EXISTS idx_classroom_teacher ON classroom_sessions(teacher_id, status);
@@ -377,6 +380,7 @@ def init_db() -> None:
     try:
         conn.executescript(SCHEMA)
         _migrate(conn)
+        conn.executescript(INDEXES)
         languages.seed_languages(conn)
         languages.sync_gemini_languages(conn)
         conn.commit()
