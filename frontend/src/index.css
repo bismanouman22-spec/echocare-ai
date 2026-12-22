@@ -253,6 +253,61 @@ html[data-theme="emerald"] {
   --stage-to: #071812;
 }
 
+html[data-theme="calm"] {
+  color-scheme: dark;
+  --c-app: #06141b;
+  --c-surface: rgba(11, 34, 44, 0.74);
+  --c-surface-solid: #0b222c;
+  --c-surface2: rgba(94, 234, 212, 0.08);
+  --c-soft: rgba(94, 234, 212, 0.18);
+  --c-ink: #ecfeff;
+  --c-muted: #8fb8bf;
+  --c-primary: #5eead4;
+  --c-primary-dark: #99f6e4;
+  --c-primary-soft: rgba(45, 212, 191, 0.18);
+  --c-lavender: rgba(45, 212, 191, 0.08);
+  --c-lilac: #3a6b74;
+  --c-deep: #031017;
+  --c-ok: #6ee7b7;
+  --c-ok-soft: rgba(16, 185, 129, 0.13);
+  --c-ok-border: rgba(110, 231, 183, 0.28);
+  --c-warn: #fcd34d;
+  --c-warn-soft: rgba(245, 158, 11, 0.12);
+  --c-warn-border: rgba(252, 211, 77, 0.28);
+  --c-bad: #fda4af;
+  --c-bad-soft: rgba(244, 63, 94, 0.13);
+  --c-bad-border: rgba(253, 164, 175, 0.3);
+  --glow-1: rgba(20, 184, 166, 0.26);
+  --glow-2: rgba(56, 189, 248, 0.15);
+  --glow-3: rgba(251, 191, 36, 0.08);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.65);
+  --card-shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 22px 50px -20px rgba(13, 148, 136, 0.42);
+  --scrollbar-thumb: #1f4a52;
+  --selection-bg: rgba(94, 234, 212, 0.35);
+  --shimmer-a: rgba(94, 234, 212, 0.1);
+  --shimmer-b: rgba(94, 234, 212, 0.2);
+  --grad-a: #0f766e;
+  --grad-b: #14b8a6;
+  --grad-c: #67e8f9;
+  --text-grad-a: #99f6e4;
+  --text-grad-b: #cffafe;
+  --text-grad-c: #a7f3d0;
+  --hero-grad-a: #99f6e4;
+  --hero-grad-b: #cffafe;
+  --hero-grad-c: #bfdbfe;
+  --sidebar-from: #0c2a33;
+  --sidebar-via: #071a22;
+  --sidebar-to: #04101a;
+  --sidebar-orb: #14b8a6;
+  --sidebar-accent: #cffafe;
+  --hero-from: #0e3a44;
+  --hero-via: #082730;
+  --hero-to: #04141c;
+  --hero-accent: #d5faf5;
+  --stage-from: #0d2e38;
+  --stage-to: #071a22;
+}
+
 html[data-theme="sunset"] {
   color-scheme: dark;
   --c-app: #150a07;
@@ -1495,11 +1550,11 @@ html[data-theme="amber"] {
   to { background-position: 56px 56px, 56px 56px; }
 }
 @keyframes particle-float {
-  0% { transform: translate3d(0, 24px, 0) scale(0.5); opacity: 0; }
-  15% { opacity: var(--po, 0.8); }
-  50% { transform: translate3d(18px, -30px, 0) scale(1.15); opacity: var(--po, 0.8); }
-  80% { opacity: var(--po, 0.8); }
-  100% { transform: translate3d(-14px, -70px, 0) scale(0.6); opacity: 0; }
+  0% { transform: translate3d(0, 20px, 0) scale(0.6); opacity: 0; }
+  18% { opacity: var(--po, 0.6); }
+  50% { transform: translate3d(14px, -26px, 0) scale(1.08); opacity: var(--po, 0.6); }
+  82% { opacity: var(--po, 0.6); }
+  100% { transform: translate3d(-10px, -64px, 0) scale(0.7); opacity: 0; }
 }
 @keyframes header-sweep {
   from { background-position: 200% 0; }
@@ -1539,7 +1594,7 @@ html[data-theme="amber"] {
   48% { transform: scale(1); }
 }
 
-/* Always-on ambient background: drifting gradient blobs, rotating glow ring, moving grid and particles */
+/* Always-on calm ambient background: slow aurora blobs, soft glow ring, faint study doodles, fireflies and waves */
 .ambient {
   position: fixed;
   inset: 0;
@@ -1550,33 +1605,33 @@ html[data-theme="amber"] {
 .ambient-blob {
   position: absolute;
   border-radius: 999px;
-  filter: blur(72px);
-  opacity: 0.6;
+  filter: blur(96px);
+  opacity: 0.55;
   will-change: transform, opacity;
 }
 .ambient-blob-1 {
-  width: 600px;
-  height: 600px;
-  top: -220px;
-  left: -160px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--grad-a) 60%, transparent) 0%, transparent 68%);
-  animation: ambient-drift-1 16s ease-in-out infinite;
+  width: 640px;
+  height: 640px;
+  top: -240px;
+  left: -180px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-a) 52%, transparent) 0%, transparent 70%);
+  animation: ambient-drift-1 30s ease-in-out infinite;
 }
 .ambient-blob-2 {
-  width: 540px;
-  height: 540px;
-  top: 8%;
-  right: -190px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--grad-c) 52%, transparent) 0%, transparent 68%);
-  animation: ambient-drift-2 20s ease-in-out infinite;
+  width: 580px;
+  height: 580px;
+  top: 6%;
+  right: -210px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-c) 44%, transparent) 0%, transparent 70%);
+  animation: ambient-drift-2 36s ease-in-out infinite;
 }
 .ambient-blob-3 {
-  width: 560px;
-  height: 560px;
-  bottom: -240px;
-  left: 28%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--grad-b) 46%, transparent) 0%, transparent 68%);
-  animation: ambient-drift-3 24s ease-in-out infinite;
+  width: 600px;
+  height: 600px;
+  bottom: -260px;
+  left: 26%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-b) 38%, transparent) 0%, transparent 70%);
+  animation: ambient-drift-3 42s ease-in-out infinite;
 }
 .ambient-ring {
   position: absolute;
@@ -1589,61 +1644,27 @@ html[data-theme="amber"] {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    color-mix(in srgb, var(--grad-a) 30%, transparent) 55deg,
+    color-mix(in srgb, var(--grad-a) 22%, transparent) 55deg,
     transparent 130deg,
-    color-mix(in srgb, var(--grad-c) 26%, transparent) 215deg,
+    color-mix(in srgb, var(--grad-c) 18%, transparent) 215deg,
     transparent 295deg,
-    color-mix(in srgb, var(--grad-b) 20%, transparent) 345deg,
+    color-mix(in srgb, var(--grad-b) 14%, transparent) 345deg,
     transparent 360deg
   );
-  filter: blur(52px);
-  opacity: 0.7;
+  filter: blur(64px);
+  opacity: 0.55;
   will-change: transform;
-  animation: ambient-spin 46s linear infinite;
+  animation: ambient-spin 90s linear infinite;
 }
-.ambient-grid {
-  position: absolute;
-  inset: -56px;
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--c-primary) 8%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--c-primary) 8%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 0%, transparent 78%);
-  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 0%, transparent 78%);
-  animation: grid-pan 24s linear infinite;
-}
-/* Study-material background: notebook paper, ruled lines, formulas and school icons */
+/* Faint dotted paper texture */
 .ambient-paper {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--c-primary) 5.5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--c-primary) 5.5%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 42%, #000 25%, transparent 88%);
-  mask-image: radial-gradient(ellipse 95% 85% at 50% 42%, #000 25%, transparent 88%);
-}
-.ambient-ruled {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(
-      90deg,
-      transparent 0,
-      transparent 62px,
-      color-mix(in srgb, var(--c-bad) 22%, transparent) 62px,
-      color-mix(in srgb, var(--c-bad) 22%, transparent) 63.5px,
-      transparent 63.5px
-    ),
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 35px,
-      color-mix(in srgb, var(--c-primary) 9%, transparent) 35px,
-      color-mix(in srgb, var(--c-primary) 9%, transparent) 36px
-    );
-  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 45%, #000 20%, transparent 90%);
-  mask-image: radial-gradient(ellipse 90% 85% at 50% 45%, #000 20%, transparent 90%);
+  background-image: radial-gradient(color-mix(in srgb, var(--c-primary) 14%, transparent) 1px, transparent 1.4px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 10%, transparent 82%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 10%, transparent 82%);
+  opacity: 0.55;
 }
 .ambient-formulas,
 .ambient-study {
@@ -1663,7 +1684,6 @@ html[data-theme="amber"] {
   color: var(--fc);
   opacity: 0;
   transform: rotate(var(--fr));
-  text-shadow: 0 0 18px color-mix(in srgb, var(--fc) 45%, transparent);
   animation: doodle-drift var(--fd) ease-in-out var(--fdelay) infinite;
   user-select: none;
   will-change: transform, opacity;
@@ -1678,7 +1698,6 @@ html[data-theme="amber"] {
   color: var(--ic);
   opacity: 0;
   transform: rotate(var(--ir));
-  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ic) 40%, transparent));
   animation: study-float var(--id) ease-in-out var(--idelay) infinite;
   will-change: transform, opacity;
 }
@@ -1689,10 +1708,10 @@ html[data-theme="amber"] {
 @keyframes doodle-drift {
   0%, 100% {
     transform: translate3d(0, 0, 0) rotate(var(--fr));
-    opacity: calc(var(--fo) * 0.5);
+    opacity: calc(var(--fo) * 0.55);
   }
   50% {
-    transform: translate3d(12px, -22px, 0) rotate(calc(var(--fr) + 5deg));
+    transform: translate3d(8px, -16px, 0) rotate(calc(var(--fr) + 3deg));
     opacity: var(--fo);
   }
 }
@@ -1702,7 +1721,7 @@ html[data-theme="amber"] {
     opacity: calc(var(--io) * 0.55);
   }
   50% {
-    transform: translate3d(-10px, -20px, 0) rotate(calc(var(--ir) - 7deg)) scale(1.07);
+    transform: translate3d(-8px, -16px, 0) rotate(calc(var(--ir) - 5deg)) scale(1.04);
     opacity: var(--io);
   }
 }
@@ -1718,10 +1737,50 @@ html[data-theme="amber"] {
   height: var(--ps);
   border-radius: 999px;
   background: var(--pc);
-  box-shadow: 0 0 10px var(--pc);
+  box-shadow: 0 0 14px 3px color-mix(in srgb, var(--pc) 55%, transparent);
   opacity: 0;
   animation: particle-float var(--pd) ease-in-out var(--pdelay) infinite;
   will-change: transform, opacity;
+}
+/* Slow rolling aurora waves along the bottom edge */
+.ambient-waves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ambient-wave {
+  position: absolute;
+  left: -35%;
+  width: 170%;
+  border-radius: 50%;
+  filter: blur(46px);
+  will-change: transform;
+}
+.ambient-wave-1 {
+  bottom: -190px;
+  height: 320px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--grad-a) 15%, transparent), transparent 78%);
+  animation: wave-drift 26s ease-in-out infinite alternate;
+}
+.ambient-wave-2 {
+  bottom: -230px;
+  left: -15%;
+  width: 140%;
+  height: 340px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--grad-c) 12%, transparent), transparent 78%);
+  animation: wave-drift 34s ease-in-out -8s infinite alternate-reverse;
+}
+.ambient-wave-3 {
+  bottom: -260px;
+  left: -55%;
+  width: 190%;
+  height: 360px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--grad-b) 11%, transparent), transparent 80%);
+  animation: wave-drift 42s ease-in-out -16s infinite alternate;
+}
+@keyframes wave-drift {
+  0% { transform: translate3d(-3%, 0, 0) scaleX(1); }
+  100% { transform: translate3d(3%, -18px, 0) scaleX(1.05); }
 }
 
 /* Scroll progress bar */
@@ -1813,6 +1872,94 @@ html[data-theme="amber"] {
   animation: gradient-move 8s ease infinite;
 }
 
+/* ------------------------------------------------------------ calm & relaxing accents */
+
+@keyframes breathe-soft {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 0.95; transform: scale(1.04); }
+}
+@keyframes aurora-sway {
+  0%, 100% { transform: translate3d(-2%, 0, 0) rotate(-1.5deg) scale(1); }
+  50% { transform: translate3d(2%, -1.5%, 0) rotate(1.5deg) scale(1.05); }
+}
+@keyframes sheen-slow {
+  0% { transform: translateX(-60%) rotate(12deg); opacity: 0; }
+  35% { opacity: 0.55; }
+  100% { transform: translateX(160%) rotate(12deg); opacity: 0; }
+}
+.animate-breathe { animation: breathe-soft 9s ease-in-out infinite; }
+.animate-aurora { animation: aurora-sway 22s ease-in-out infinite; }
+
+/* Soft breathing halo behind hero content */
+.calm-halo {
+  position: relative;
+  isolation: isolate;
+}
+.calm-halo::before {
+  content: "";
+  position: absolute;
+  inset: -22% -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side at 30% 40%, color-mix(in srgb, var(--grad-a) 32%, transparent), transparent),
+    radial-gradient(closest-side at 72% 62%, color-mix(in srgb, var(--grad-c) 26%, transparent), transparent),
+    radial-gradient(closest-side at 52% 25%, color-mix(in srgb, var(--grad-b) 20%, transparent), transparent);
+  filter: blur(46px);
+  animation: breathe-soft 12s ease-in-out infinite;
+}
+
+/* Gentle glass surface for calm highlight panels */
+.calm-panel {
+  border: 1px solid color-mix(in srgb, var(--c-primary) 18%, var(--c-soft));
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--c-primary) 10%, transparent), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--grad-c) 9%, transparent), transparent 55%),
+    var(--c-surface);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--card-shadow);
+}
+
+/* Slow shimmer sweep across banners */
+.sheen-sweep {
+  position: relative;
+  overflow: hidden;
+}
+.sheen-sweep::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: 0;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, white 16%, transparent), transparent);
+  animation: sheen-slow 9s ease-in-out infinite;
+}
+
+/* Scrollable areas get a slim, friendly scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--c-primary) 40%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-primary) 34%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--c-primary) 55%, transparent);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 /* ------------------------------------------------------------ reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1830,10 +1977,12 @@ html[data-theme="amber"] {
   .orb,
   .ambient-blob,
   .ambient-ring,
-  .ambient-grid,
+  .ambient-wave,
   .ambient-particle,
   .ambient-doodle,
   .ambient-study-item,
+  .calm-halo::before,
+  .sheen-sweep::after,
   .header-live::after,
   .scan-line,
   .scroll-progress-bar,

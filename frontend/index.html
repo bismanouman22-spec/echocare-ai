@@ -10,7 +10,7 @@
     <script>
       try {
         var storedTheme = localStorage.getItem('echocare.theme')
-        var themeIds = { dark: 1, light: 1, midnight: 1, emerald: 1, sunset: 1, cyber: 1, rose: 1, ocean: 1, amber: 1 }
+        var themeIds = { dark: 1, light: 1, midnight: 1, emerald: 1, calm: 1, sunset: 1, cyber: 1, rose: 1, ocean: 1, amber: 1 }
         var lightThemes = { light: 1, rose: 1, ocean: 1, amber: 1 }
         if (storedTheme && themeIds[storedTheme]) {
           document.documentElement.setAttribute('data-theme', storedTheme)

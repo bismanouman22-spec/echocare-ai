@@ -139,20 +139,36 @@ export function FloatingChatbot() {
   const copyTimer = useRef<number | null>(null)
   const greetedRef = useRef(false)
 
-  // Greet the visitor once shortly after they arrive, like a real assistant waving hello.
+  // Greet the visitor once per session, then fade away so it never blocks page content.
   useEffect(() => {
+    const greetKey = `echocare.greeting.seen.${user?.id ?? 'guest'}`
+    try {
+      if (sessionStorage.getItem(greetKey)) {
+        greetedRef.current = true
+        return
+      }
+    } catch {
+      /* storage unavailable */
+    }
     const timer = window.setTimeout(() => {
-      if (!greetedRef.current) setGreeting(true)
-    }, 1000)
+      if (!greetedRef.current) {
+        setGreeting(true)
+        try {
+          sessionStorage.setItem(greetKey, '1')
+        } catch {
+          /* storage unavailable */
+        }
+      }
+    }, 1200)
     const hideTimer = window.setTimeout(() => {
       greetedRef.current = true
       setGreeting(false)
-    }, 15000)
+    }, 9500)
     return () => {
       window.clearTimeout(timer)
       window.clearTimeout(hideTimer)
     }
-  }, [])
+  }, [user?.id])
 
   const openChat = useCallback(() => {
     greetedRef.current = true
@@ -307,7 +323,7 @@ export function FloatingChatbot() {
     <>
       {view === 'closed' && greeting && (
         <div
-          className="chat-greeting animate-greeting fixed bottom-[5.75rem] right-4 z-40 w-[min(300px,calc(100vw-2rem))] rounded-2xl border border-soft p-1 sm:bottom-[6.4rem] sm:right-6"
+          className="chat-greeting animate-greeting pointer-events-none fixed bottom-[5.75rem] right-4 z-40 w-[min(290px,calc(100vw-2rem))] rounded-2xl border border-soft p-1 sm:bottom-[6.4rem] sm:right-6"
           role="region"
           aria-label="Greeting from Echo AI"
         >
@@ -326,17 +342,17 @@ export function FloatingChatbot() {
                   <Hand size={13} className="inline-block animate-wiggle text-amber-500" aria-hidden="true" />
                 </span>
               </p>
-              <button
-                type="button"
-                onClick={openChat}
-                className="mt-1 block w-full cursor-pointer text-left text-[11.5px] leading-5 text-muted transition hover:text-ink"
-              >
+              <p className="mt-1 text-[11.5px] leading-5 text-muted">
                 {user
                   ? 'Ask me anything about this page, a slide, or any topic you are studying.'
                   : 'Sign in and I will help you understand every lecture — translations, slides, notes and practice.'}
-                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-primary">
-                  {user ? 'Tap to chat' : 'Tap to get started'} <ArrowRight size={11} />
-                </span>
+              </p>
+              <button
+                type="button"
+                onClick={openChat}
+                className="pointer-events-auto mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded-lg text-[11px] font-bold text-primary transition hover:underline"
+              >
+                {user ? 'Tap to chat' : 'Tap to get started'} <ArrowRight size={11} />
               </button>
             </div>
             <button
@@ -344,7 +360,7 @@ export function FloatingChatbot() {
               onClick={dismissGreeting}
               aria-label="Dismiss Echo AI greeting"
               title="Dismiss"
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-lavender hover:text-ink"
+              className="pointer-events-auto flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-lavender hover:text-ink"
             >
               <X size={13} />
             </button>

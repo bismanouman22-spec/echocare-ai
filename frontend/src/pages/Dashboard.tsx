@@ -292,22 +292,22 @@ export default function Dashboard() {
       )}
 
       {/* Hero */}
-      <section className="hero-panel animated-border shadow-brand-lg relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
-        <div className="orb -right-16 -top-20 h-72 w-72 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
-        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-45" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-4s' }} />
-        <div className="animate-spin-slow pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-dashed border-white/15" aria-hidden="true" />
+      <section className="hero-panel animated-border shadow-brand-lg calm-halo relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
+        <div className="orb -right-16 -top-20 h-72 w-72 opacity-40 animate-breathe" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
+        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-35" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-4s' }} />
+        <div className="animate-spin-slow pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-dashed border-white/10" aria-hidden="true" />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 hero-accent rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[11px] font-semibold backdrop-blur">
-              <Sparkles size={12} className="animate-sparkle" /> EchoCare AI 2.0
+              <Sparkles size={12} className="animate-sparkle" /> Your calm study space
             </p>
-            <h2 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
-              Turn every Urdu lecture into understanding,
-              <span className="text-gradient"> notes and practice.</span>
+            <h2 className="mt-4 text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
+              Everything from today&apos;s lecture,
+              <span className="text-gradient"> made simple.</span>
             </h2>
             <p className="mt-3 hero-accent max-w-xl text-sm leading-6 opacity-80">
-              Capture a class live or upload a recording — EchoCare transcribes, translates, explains and builds your
-              study kit automatically.
+              Record a class or upload an audio file. EchoCare writes the transcript, translates it, explains the
+              difficult parts and builds your notes and practice — automatically.
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
               <Link to="/live" className="btn bg-white text-[color:var(--hero-from)] hover:bg-white/90">

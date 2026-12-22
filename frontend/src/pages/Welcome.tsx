@@ -411,12 +411,12 @@ export default function Welcome() {
         {/* Hero */}
         <section className="relative overflow-hidden">
           <div
-            className="orb -left-24 top-10 h-80 w-80 opacity-45"
+            className="orb animate-breathe -left-24 top-10 h-80 w-80 opacity-35"
             style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
             aria-hidden="true"
           />
           <div
-            className="orb -right-28 top-40 h-96 w-96 opacity-40"
+            className="orb animate-breathe -right-28 top-40 h-96 w-96 opacity-30"
             style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }}
             aria-hidden="true"
           />
@@ -424,10 +424,10 @@ export default function Welcome() {
             <div>
               <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-soft bg-surface px-3.5 py-1.5 text-[11px] font-semibold text-primary-dark shadow-sm backdrop-blur">
                 <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
-                AI learning platform · Version 2.0
+                Your calm study companion · Version 2.0
               </p>
               <h1
-                className="animate-fade-up mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[54px]"
+                className="animate-fade-up mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[54px]"
                 style={{ animationDelay: '80ms' }}
               >
                 Understand every lecture, in the language{' '}
@@ -437,9 +437,8 @@ export default function Welcome() {
                 className="animate-fade-up mt-5 max-w-xl text-[15px] leading-7 text-muted sm:text-base"
                 style={{ animationDelay: '160ms' }}
               >
-                Your teacher speaks Urdu or another language — EchoCare listens in real time, translates each sentence,
-                explains it simply, shows your slides beside the translation, and turns every class into notes,
-                flashcards and quizzes.
+                Your teacher speaks — EchoCare listens in real time. You get a live translation, a simple explanation,
+                your slides beside it, and study notes ready when class ends.
               </p>
 
               <div
@@ -519,12 +518,8 @@ export default function Welcome() {
                 key={stat.label}
                 data-reveal
                 style={revealDelay(index, 80)}
-                className="card card-hover relative overflow-hidden p-5"
+                className="card card-hover calm-panel relative overflow-hidden p-5"
               >
-                <div
-                  className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand opacity-[0.14] blur-2xl"
-                  aria-hidden="true"
-                />
                 <p className="relative text-3xl font-extrabold tracking-tight text-ink">
                   <CountUp value={stat.value} suffix={stat.suffix} />
                 </p>
@@ -888,6 +883,11 @@ export default function Welcome() {
               <li>
                 <Link to="/terms" className="text-muted transition hover:text-primary">
                   Terms &amp; Conditions
+                </Link>
+              </li>
+              <li>
+                <Link to="/teacher/login" className="text-muted transition hover:text-primary">
+                  Teacher Panel
                 </Link>
               </li>
               <li>

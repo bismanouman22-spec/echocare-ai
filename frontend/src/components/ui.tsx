@@ -1,6 +1,7 @@
 import { CheckCircle2, CircleAlert, Info, Loader2, TriangleAlert, X } from 'lucide-react'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={`shimmer rounded-lg ${className}`} />
@@ -138,7 +139,8 @@ export function Modal({
 
   const width = size === 'md' ? 'max-w-md' : size === 'lg' ? 'max-w-2xl' : size === 'xl' ? 'max-w-4xl' : 'max-w-5xl'
 
-  return (
+  // Portaled so animated page wrappers (which create a containing block) cannot clip the overlay.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 animate-fade-in bg-[#070310]/70 backdrop-blur-sm" onClick={onClose} />
       <div
@@ -166,7 +168,8 @@ export function Modal({
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
         {footer && <div className="border-t border-soft bg-surface2/60 px-5 py-3.5 sm:px-6">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

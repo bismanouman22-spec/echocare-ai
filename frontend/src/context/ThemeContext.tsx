@@ -56,6 +56,15 @@ export const THEMES: ThemeOption[] = [
     themeColor: '#03120d',
   },
   {
+    id: 'calm',
+    label: 'Calm Lagoon',
+    mode: 'dark',
+    hint: 'Slow teal water and soft sea-glass tones for relaxed, focused study.',
+    swatch: ['#06141b', '#0b222c', '#5eead4'],
+    accent: ['#0d9488', '#22d3ee'],
+    themeColor: '#06141b',
+  },
+  {
     id: 'sunset',
     label: 'Sunset Ember',
     mode: 'dark',
