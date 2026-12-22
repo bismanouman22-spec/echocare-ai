@@ -130,3 +130,10 @@ export function wsUrl(token: string): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${protocol}//${window.location.host}/ws/live?token=${encodeURIComponent(token)}`
 }
+
+export function classroomWsUrl(token: string): string {
+  const configured = import.meta.env.VITE_WS_URL
+  if (configured) return `${configured}/ws/classroom?token=${encodeURIComponent(token)}`
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${window.location.host}/ws/classroom?token=${encodeURIComponent(token)}`
+}

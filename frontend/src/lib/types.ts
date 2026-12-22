@@ -500,3 +500,27 @@ export interface AdminJournalEntry {
   user_name: string
   user_email: string
 }
+
+export interface ClassroomSession {
+  id: number
+  title: string
+  teacher_name: string
+  deck_name: string
+  deck_kind: 'pdf' | 'pptx'
+  deck_size: number
+  total_slides: number
+  slide_index: number
+  started_at: string
+}
+
+export interface ContactMessage {
+  id: number
+  name: string
+  email: string
+  subject: string
+  category: string
+  message: string
+  status: 'new' | 'read' | 'resolved'
+  created_at: string
+  updated_at: string
+}

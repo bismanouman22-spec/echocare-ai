@@ -110,6 +110,19 @@ def admin_from_token(token: str) -> Optional[dict]:
     }
 
 
+async def current_student_or_admin(authorization: Optional[str] = Header(default=None)) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    token = authorization[7:].strip()
+    user = user_from_token(token)
+    if user:
+        return {"kind": "user", "email": user["email"], "name": user["name"]}
+    admin = admin_from_token(token)
+    if admin:
+        return {"kind": "admin", "email": admin["email"], "name": admin["name"], "role": admin.get("role", "admin")}
+    raise HTTPException(status_code=401, detail="Session expired — please sign in again")
+
+
 async def current_user(authorization: Optional[str] = Header(default=None)) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Not authenticated")

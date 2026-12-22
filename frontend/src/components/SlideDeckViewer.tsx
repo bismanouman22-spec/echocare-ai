@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Loader2,
   Presentation,
+  Radio,
   ShieldCheck,
   Trash2,
   Upload,
@@ -103,13 +104,15 @@ export function SlideViewer({
   onChangeDeck,
   onClose,
   onTextsUpdate,
+  readOnly = false,
 }: {
   deck: LoadedSlideDeck
   slideIndex: number
   onSlideChange: (index: number) => void
-  onChangeDeck: () => void
-  onClose: () => void
+  onChangeDeck?: () => void
+  onClose?: () => void
   onTextsUpdate: (texts: string[]) => void
+  readOnly?: boolean
 }) {
   const stageRef = useRef<HTMLDivElement | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -200,11 +203,13 @@ export function SlideViewer({
   }, [deck, deck.pdf, deck.name, deck.slideCount, safeIndex, stageSize.w, stageSize.h])
 
   const goTo = (index: number) => {
+    if (readOnly) return
     const next = Math.min(Math.max(index, 0), deck.slideCount - 1)
     if (next !== safeIndex) onSlideChange(next)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (readOnly) return
     const target = event.target as HTMLElement | null
     if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
     if (target?.isContentEditable) return
@@ -259,18 +264,31 @@ export function SlideViewer({
             {deck.slideCount === 1 ? '' : 's'} · {formatSlideBytes(deck.size)}
           </p>
         </div>
-        <button type="button" className="btn-ghost px-2.5 py-1.5 text-[11px]" onClick={onChangeDeck} title="Open or upload different slides">
-          <FolderOpen size={13} /> <span className="hidden sm:inline">Change</span>
-        </button>
-        <button
-          type="button"
-          className="btn-icon h-8 w-8 shrink-0"
-          onClick={onClose}
-          aria-label="Close lecture slides"
-          title="Close lecture slides"
-        >
-          <X size={14} />
-        </button>
+        {readOnly ? (
+          <span className="chip chip-ok shrink-0 py-1.5 text-[10.5px]">
+            <Radio size={11} className="animate-pulse" /> <span className="hidden sm:inline">Following teacher</span>
+            <span className="sm:hidden">Live</span>
+          </span>
+        ) : (
+          <>
+            {onChangeDeck && (
+              <button type="button" className="btn-ghost px-2.5 py-1.5 text-[11px]" onClick={onChangeDeck} title="Open or upload different slides">
+                <FolderOpen size={13} /> <span className="hidden sm:inline">Change</span>
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                className="btn-icon h-8 w-8 shrink-0"
+                onClick={onClose}
+                aria-label="Close lecture slides"
+                title="Close lecture slides"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       <div ref={stageRef} className="slide-stage relative flex min-h-[240px] flex-1 items-center justify-center overflow-hidden p-2 sm:p-3">
@@ -302,17 +320,19 @@ export function SlideViewer({
         {pptx && pptxWidth === 0 && <Spinner size={20} className="text-primary" />}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-soft px-2.5 py-2.5 sm:px-4">
-        <button
-          type="button"
-          className="btn-ghost px-2.5 py-2 text-xs sm:px-3.5"
-          onClick={() => goTo(safeIndex - 1)}
-          disabled={safeIndex <= 0}
-          aria-label="Previous slide"
-        >
-          <ChevronLeft size={16} />
-          <span className="hidden sm:inline">Previous</span>
-        </button>
+      <div className={`flex items-center gap-2 border-t border-soft px-2.5 py-2.5 sm:px-4 ${readOnly ? 'justify-center' : 'justify-between'}`}>
+        {!readOnly && (
+          <button
+            type="button"
+            className="btn-ghost px-2.5 py-2 text-xs sm:px-3.5"
+            onClick={() => goTo(safeIndex - 1)}
+            disabled={safeIndex <= 0}
+            aria-label="Previous slide"
+          >
+            <ChevronLeft size={16} />
+            <span className="hidden sm:inline">Previous</span>
+          </button>
+        )}
 
         <div className="flex min-w-0 flex-col items-center gap-1.5">
           <span className="text-xs font-bold text-ink" aria-live="polite">
@@ -321,21 +341,24 @@ export function SlideViewer({
           <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface2 sm:w-36" aria-hidden="true">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#7c3aed] to-[#c084fc] transition-[width] duration-300 ease-out"
-              style={{ width: `${((safeIndex + 1) / deck.slideCount) * 100}%` }}
+              style={{ width: `${((safeIndex + 1) / Math.max(deck.slideCount, 1)) * 100}%` }}
             />
           </div>
+          {readOnly && <span className="text-[10px] font-medium text-muted">Slides advance automatically with your teacher</span>}
         </div>
 
-        <button
-          type="button"
-          className="btn-ghost px-2.5 py-2 text-xs sm:px-3.5"
-          onClick={() => goTo(safeIndex + 1)}
-          disabled={safeIndex >= deck.slideCount - 1}
-          aria-label="Next slide"
-        >
-          <span className="hidden sm:inline">Next</span>
-          <ChevronRight size={16} />
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="btn-ghost px-2.5 py-2 text-xs sm:px-3.5"
+            onClick={() => goTo(safeIndex + 1)}
+            disabled={safeIndex >= deck.slideCount - 1}
+            aria-label="Next slide"
+          >
+            <span className="hidden sm:inline">Next</span>
+            <ChevronRight size={16} />
+          </button>
+        )}
       </div>
     </section>
   )

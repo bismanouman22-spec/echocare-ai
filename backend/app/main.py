@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .classroom import router_api as classroom_api_router
+from .classroom import router_ws as classroom_ws_router
 from .config import FRONTEND_ORIGINS
 from .db import init_db
 from .routes import router as api_router
@@ -19,7 +21,9 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+app.include_router(classroom_api_router)
 app.include_router(ws_router)
+app.include_router(classroom_ws_router)
 
 
 @app.on_event("startup")

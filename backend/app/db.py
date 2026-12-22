@@ -162,6 +162,36 @@ CREATE TABLE IF NOT EXISTS languages (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS classroom_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    admin_email TEXT NOT NULL DEFAULT '',
+    admin_name TEXT NOT NULL DEFAULT '',
+    deck_name TEXT NOT NULL,
+    deck_kind TEXT NOT NULL,
+    deck_path TEXT NOT NULL,
+    deck_size INTEGER NOT NULL DEFAULT 0,
+    total_slides INTEGER NOT NULL DEFAULT 0,
+    slide_index INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL,
+    ended_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_contact_created ON contact_messages(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_classroom_status ON classroom_sessions(status);
 CREATE INDEX IF NOT EXISTS idx_segments_lecture ON segments(lecture_id, seq);
 CREATE INDEX IF NOT EXISTS idx_lectures_user ON lectures(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);

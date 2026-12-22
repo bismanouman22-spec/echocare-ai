@@ -49,6 +49,8 @@ export default function Login() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [mode, setMode] = useState<'login' | 'register'>(searchParams.get('mode') === 'register' ? 'register' : 'login')
+  const nextParam = searchParams.get('next')
+  const nextPath = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/'
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -74,7 +76,7 @@ export default function Login() {
     try {
       if (mode === 'login') await login(email.trim(), password)
       else await register(name.trim(), email.trim(), password)
-      navigate('/', { replace: true })
+      navigate(nextPath, { replace: true })
     } catch (err: any) {
       setError(err?.message ?? 'Something went wrong. Please try again.')
     } finally {

@@ -27,13 +27,13 @@ import { FloatingChatbot } from '../components/FloatingChatbot'
 import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
 import { ScrollProgress } from '../components/ScrollProgress'
+import { SiteNav } from '../components/SiteNav'
 import { ThemePicker } from '../components/ThemePicker'
 import { useLanguages } from '../context/LanguageContext'
 import { useRevealOnScroll } from '../hooks/useReveal'
 
 const NAV_LINKS = [
   { href: '#how-it-works', label: 'How it works' },
-  { href: '#features', label: 'Features' },
   { href: '#languages', label: 'Languages' },
   { href: '#faq', label: 'FAQ' },
 ]
@@ -344,14 +344,15 @@ export default function Welcome() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="EchoCare AI home">
             <Logo size={34} />
-            <span>
+            <span className="hidden sm:block">
               <span className="block text-sm font-extrabold leading-tight tracking-tight">EchoCare AI</span>
-              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted sm:block">
+              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted md:block">
                 Understand Every Lecture
               </span>
             </span>
           </Link>
-          <nav className="ml-6 hidden items-center gap-1 lg:flex" aria-label="Page sections">
+          <SiteNav className="ml-1 sm:ml-2" />
+          <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Page sections">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
@@ -718,7 +719,7 @@ export default function Welcome() {
 
       {/* Footer */}
       <footer className="relative z-10 border-t border-soft bg-surface/50 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <div className="flex items-center gap-2.5">
               <Logo size={34} />
@@ -757,9 +758,29 @@ export default function Welcome() {
                   Create free account
                 </Link>
               </li>
+            </ul>
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Legal &amp; help</p>
+            <ul className="mt-3 space-y-2 text-[13px] font-medium">
+              <li>
+                <Link to="/contact" className="text-muted transition hover:text-primary">
+                  Contact Us
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy" className="text-muted transition hover:text-primary">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms" className="text-muted transition hover:text-primary">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
               <li>
                 <Link to="/admin/login" className="text-muted transition hover:text-primary">
-                  Admin console
+                  Admin Panel
                 </Link>
               </li>
             </ul>

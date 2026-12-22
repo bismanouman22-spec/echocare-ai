@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
+import { PublicLayout } from './components/PublicLayout'
 import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
 import { getAdminToken } from './lib/adminApi'
@@ -8,6 +9,7 @@ import About from './pages/About'
 import AdminLogin from './pages/AdminLogin'
 import AdminPanel from './pages/AdminPanel'
 import Assistant from './pages/Assistant'
+import { Contact } from './pages/Contact'
 import Dashboard from './pages/Dashboard'
 import Diary from './pages/Diary'
 import Languages from './pages/Languages'
@@ -17,11 +19,20 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Notes from './pages/Notes'
 import Planner from './pages/Planner'
+import { Privacy } from './pages/Privacy'
 import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
 import StudentTracker from './pages/StudentTracker'
+import { Terms } from './pages/Terms'
 import Tools from './pages/Tools'
+import { Translate } from './pages/Translate'
 import Welcome from './pages/Welcome'
+
+const PUBLIC_PATHS = ['/privacy', '/terms', '/contact']
+
+function safeNext(value: string | null): string {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+}
 
 function Splash() {
   return (
@@ -54,17 +65,21 @@ function Protected() {
   const location = useLocation()
   if (loading) return <Splash />
   if (!user) {
+    // Legal and contact pages are readable before signing in, inside the public site shell.
+    if (PUBLIC_PATHS.includes(location.pathname)) return <PublicLayout />
     // Visitors who land on the home page see the intro site instead of being sent straight to login.
     if (location.pathname === '/') return <Welcome />
-    return <Navigate to="/" replace />
+    const target = `${location.pathname}${location.search}${location.hash}`
+    return <Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />
   }
   return <Layout />
 }
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
+  const [searchParams] = useSearchParams()
   if (loading) return <Splash />
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={safeNext(searchParams.get('next'))} replace />
   return <>{children}</>
 }
 
@@ -95,6 +110,7 @@ export default function App() {
         <Route element={<Protected />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/live" element={<LiveClassroom />} />
+          <Route path="/translate" element={<Translate />} />
           <Route path="/library" element={<Library />} />
           <Route path="/history" element={<LegacyHistoryRedirect />} />
           <Route path="/notes" element={<Notes />} />
@@ -109,6 +125,9 @@ export default function App() {
           <Route path="/languages" element={<Languages />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

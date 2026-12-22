@@ -15,6 +15,8 @@ import {
   Pause,
   Play,
   Presentation,
+  Radio,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Square,
@@ -32,7 +34,7 @@ import { Alert, Modal } from '../components/ui'
 import { usePageAssistantContext } from '../context/AssistantContext'
 import { useAuth } from '../context/AuthContext'
 import { useLanguages } from '../context/LanguageContext'
-import { api, getToken, wsUrl } from '../lib/api'
+import { api, classroomWsUrl, fetchBlob, getToken, wsUrl } from '../lib/api'
 import { dueMeta, kindMeta } from '../lib/diary'
 import { formatClock, isUrduText, normalizeForDedupe } from '../lib/format'
 import { canonicalLanguage, languageName } from '../lib/languages'
@@ -46,7 +48,7 @@ import {
   rememberLastDeck,
 } from '../lib/slideStore'
 import { LiveTranscriber, requestMicrophone, speechSupported, isEmbeddedBrowser } from '../lib/speech'
-import type { LiveSegment, LiveSummary } from '../lib/types'
+import type { ClassroomSession, LiveSegment, LiveSummary } from '../lib/types'
 
 type Phase = 'idle' | 'connecting' | 'live' | 'paused' | 'stopping' | 'finished'
 type Connection = 'offline' | 'connecting' | 'online'
@@ -150,6 +152,14 @@ export default function LiveClassroom() {
   const [slidesError, setSlidesError] = useState('')
   const [splitPct, setSplitPct] = useState(initialSplitPct)
   const [draggingSplit, setDraggingSplit] = useState(false)
+  const [classSession, setClassSession] = useState<ClassroomSession | null>(null)
+  const [classroomConnected, setClassroomConnected] = useState(false)
+  const [teacherDeck, setTeacherDeck] = useState<LoadedSlideDeck | null>(null)
+  const [teacherSlide, setTeacherSlide] = useState(0)
+  const [teacherSlideTexts, setTeacherSlideTexts] = useState<string[]>([])
+  const [teacherDeckLoading, setTeacherDeckLoading] = useState(false)
+  const [teacherDeckError, setTeacherDeckError] = useState('')
+  const [classNotice, setClassNotice] = useState('')
 
   const wsRef = useRef<WebSocket | null>(null)
   const transcriberRef = useRef<LiveTranscriber | null>(null)
@@ -169,6 +179,11 @@ export default function LiveClassroom() {
   const mountedRef = useRef(true)
   const splitPctRef = useRef(splitPct)
   const splitContainerRef = useRef<HTMLDivElement | null>(null)
+  const classSessionRef = useRef<ClassroomSession | null>(null)
+  const teacherDeckRef = useRef<LoadedSlideDeck | null>(null)
+  const teacherOpeningRef = useRef(0)
+  const classNoticeTimerRef = useRef<number | null>(null)
+  const classEventHandlerRef = useRef<((message: any) => void) | null>(null)
 
   const showExplanations = prefs.showExplanations !== false
   const fontClass =
@@ -671,6 +686,10 @@ export default function LiveClassroom() {
       const current = deckRef.current
       deckRef.current = null
       if (current) disposeSlideDeck(current)
+      const teacher = teacherDeckRef.current
+      teacherDeckRef.current = null
+      if (teacher) disposeSlideDeck(teacher)
+      if (classNoticeTimerRef.current) window.clearTimeout(classNoticeTimerRef.current)
     }
   }, [openDeckSource])
 
@@ -683,6 +702,178 @@ export default function LiveClassroom() {
   }, [])
 
   const handleSlideTextsUpdate = useCallback((texts: string[]) => setSlideTexts(texts), [])
+  const handleTeacherSlideTextsUpdate = useCallback((texts: string[]) => setTeacherSlideTexts(texts), [])
+
+  /* ------------------------------------------------------ teacher-hosted live class */
+
+  const clearTeacherClass = useCallback((noticeText: string) => {
+    classSessionRef.current = null
+    teacherOpeningRef.current += 1
+    setClassSession(null)
+    setTeacherSlide(0)
+    setTeacherDeckError('')
+    setTeacherDeckLoading(false)
+    const previous = teacherDeckRef.current
+    teacherDeckRef.current = null
+    setTeacherDeck(null)
+    setTeacherSlideTexts([])
+    if (previous) disposeSlideDeck(previous)
+    if (noticeText) {
+      setClassNotice(noticeText)
+      if (classNoticeTimerRef.current) window.clearTimeout(classNoticeTimerRef.current)
+      classNoticeTimerRef.current = window.setTimeout(() => setClassNotice(''), 12000)
+    }
+  }, [])
+
+  const loadTeacherDeck = useCallback(async (sessionId: number) => {
+    const token = ++teacherOpeningRef.current
+    setTeacherDeckLoading(true)
+    setTeacherDeckError('')
+    try {
+      const meta = classSessionRef.current
+      if (!meta || meta.id !== sessionId) return
+      const blob = await fetchBlob(`/classroom/deck?session_id=${sessionId}`)
+      const source: SlideDeckSource = {
+        id: `classroom-${sessionId}`,
+        name: meta.deck_name,
+        size: blob.size,
+        createdAt: Date.now(),
+        file: blob,
+      }
+      const loaded = await loadSlideDeck(source, meta.deck_kind)
+      if (!mountedRef.current || token !== teacherOpeningRef.current || classSessionRef.current?.id !== sessionId) {
+        disposeSlideDeck(loaded)
+        return
+      }
+      const previous = teacherDeckRef.current
+      teacherDeckRef.current = loaded
+      setTeacherDeck(loaded)
+      setTeacherSlideTexts(loaded.slideTexts)
+      const wanted = classSessionRef.current?.slide_index ?? 0
+      setTeacherSlide(Math.min(Math.max(wanted, 0), Math.max(loaded.slideCount - 1, 0)))
+      if (previous) disposeSlideDeck(previous)
+    } catch (err: any) {
+      if (token !== teacherOpeningRef.current || !mountedRef.current) return
+      setTeacherDeckError(err?.message ?? 'Could not load the teacher presentation.')
+    } finally {
+      if (mountedRef.current && token === teacherOpeningRef.current) setTeacherDeckLoading(false)
+    }
+  }, [])
+
+  const applyClassSession = useCallback(
+    async (session: ClassroomSession) => {
+      setClassNotice('')
+      const current = classSessionRef.current
+      if (current && current.id === session.id) {
+        classSessionRef.current = session
+        setClassSession(session)
+        setTeacherSlide(Math.max(0, session.slide_index || 0))
+        if (!teacherDeckRef.current) await loadTeacherDeck(session.id)
+        return
+      }
+      classSessionRef.current = session
+      setClassSession(session)
+      setTeacherSlide(Math.max(0, session.slide_index || 0))
+      const previous = teacherDeckRef.current
+      teacherDeckRef.current = null
+      setTeacherDeck(null)
+      setTeacherSlideTexts([])
+      if (previous) disposeSlideDeck(previous)
+      await loadTeacherDeck(session.id)
+    },
+    [loadTeacherDeck],
+  )
+
+  classEventHandlerRef.current = (message: any) => {
+    if (!message || typeof message !== 'object') return
+    if (message.type === 'class_state') {
+      if (message.active && message.session) void applyClassSession(message.session as ClassroomSession)
+      else if (classSessionRef.current) clearTeacherClass('')
+      return
+    }
+    if (message.type === 'class_started' && message.session) {
+      void applyClassSession(message.session as ClassroomSession)
+      return
+    }
+    if (message.type === 'class_slide') {
+      const current = classSessionRef.current
+      if (!current) return
+      if (message.session_id != null && Number(message.session_id) !== current.id) return
+      const loaded = teacherDeckRef.current
+      const maxIndex = Math.max((loaded ? loaded.slideCount : current.total_slides || 1) - 1, 0)
+      const next = Math.min(Math.max(Number(message.slide_index) || 0, 0), maxIndex)
+      const updated = { ...current, slide_index: next }
+      classSessionRef.current = updated
+      setClassSession(updated)
+      setTeacherSlide(next)
+      return
+    }
+    if (message.type === 'class_ended') {
+      const current = classSessionRef.current
+      if (!current) return
+      if (message.session_id != null && Number(message.session_id) !== current.id) return
+      clearTeacherClass('The live class has ended. Your own slides and transcript are back.')
+    }
+  }
+
+  useEffect(() => {
+    const token = getToken()
+    if (!token) return
+    let disposed = false
+    let socket: WebSocket | null = null
+    let retry: number | null = null
+    const connect = () => {
+      if (disposed) return
+      try {
+        socket = new WebSocket(classroomWsUrl(token))
+      } catch {
+        retry = window.setTimeout(connect, 4000)
+        return
+      }
+      socket.onopen = () => {
+        if (!disposed) setClassroomConnected(true)
+      }
+      socket.onmessage = (event) => {
+        let message: any
+        try {
+          message = JSON.parse(event.data)
+        } catch {
+          return
+        }
+        classEventHandlerRef.current?.(message)
+      }
+      socket.onclose = () => {
+        setClassroomConnected(false)
+        socket = null
+        if (!disposed) retry = window.setTimeout(connect, 4000)
+      }
+      socket.onerror = () => {
+        try {
+          socket?.close()
+        } catch {
+          /* already closed */
+        }
+      }
+    }
+    connect()
+    return () => {
+      disposed = true
+      if (retry) window.clearTimeout(retry)
+      const active = socket
+      socket = null
+      classEventHandlerRef.current = null
+      if (active) {
+        active.onmessage = null
+        active.onclose = null
+        active.onerror = null
+        try {
+          active.close()
+        } catch {
+          /* already closed */
+        }
+      }
+    }
+  }, [])
 
   const applySplit = useCallback((value: number) => {
     const clamped = clampSplit(value)
@@ -750,7 +941,16 @@ export default function LiveClassroom() {
     }
   }
 
+  const classActive = Boolean(classSession)
+  const showingTeacher = Boolean(classSession && teacherDeck)
+  const activeDeck = showingTeacher ? teacherDeck : classActive ? null : deck
+  const activeSlideIndex = showingTeacher ? teacherSlide : slideIndex
+  const activeSlideTexts = showingTeacher ? teacherSlideTexts : slideTexts
+
   const assistantContext = useMemo(() => {
+    const deck = activeDeck
+    const slideIndex = activeSlideIndex
+    const slideTexts = activeSlideTexts
     const transcriptLines = segments
       .filter((segment) => segment.original.trim())
       .slice(-12)
@@ -789,9 +989,13 @@ export default function LiveClassroom() {
       }
       relatedText = parts.join('\n\n').slice(0, 6000)
     }
+    const classNote =
+      classActive && classSession
+        ? ` A live class hosted by ${classSession.teacher_name || 'the teacher'} ("${classSession.title}") is in progress; the teacher's presentation is synced to the student's screen automatically.`
+        : ''
     const deckSummary = deck
-      ? `Live Classroom with lecture slides open side by side with live translation. Slides: "${deck.name}" (${deck.slideCount} slides). The student is viewing slide ${slideIndex + 1} of ${deck.slideCount}. ${phaseNote}`
-      : `Live Classroom translation page. ${phaseNote} The student can upload lecture slides to view them beside the live translation.`
+      ? `Live Classroom with lecture slides open side by side with live translation. Slides: "${deck.name}" (${deck.slideCount} slides). The student is viewing slide ${slideIndex + 1} of ${deck.slideCount}. ${phaseNote}${classNote}`
+      : `Live Classroom translation page. ${phaseNote}${classNote} The student can upload lecture slides to view them beside the live translation.`
     return {
       title: deck ? deck.name : title.trim() || 'Live Classroom',
       summary: deckSummary,
@@ -806,7 +1010,7 @@ export default function LiveClassroom() {
         : undefined,
       transcript: transcriptLines.length > 0 ? transcriptLines : undefined,
     }
-  }, [deck, slideIndex, slideTexts, segments, phase, title])
+  }, [activeDeck, activeSlideIndex, activeSlideTexts, segments, phase, title, classActive, classSession])
 
   usePageAssistantContext(assistantContext)
 
@@ -846,7 +1050,7 @@ export default function LiveClassroom() {
         </div>
       </div>
 
-      <div ref={scrollRef} className="@container flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: deck ? '70vh' : '62vh' }}>
+      <div ref={scrollRef} className="@container flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: activeDeck || classActive ? '70vh' : '62vh' }}>
         {segments.length === 0 && !interim && (
           <div className="flex h-full min-h-[380px] flex-col items-center justify-center px-6 text-center">
             <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary">
@@ -1166,6 +1370,13 @@ export default function LiveClassroom() {
       <PageHeader
         title="Live Classroom"
         subtitle="Speak or play your lecture — Urdu text, English translation and simple explanations appear live."
+        badge={
+          classActive ? (
+            <span className="chip chip-ok">
+              <Radio size={11} className="animate-pulse" /> Live class
+            </span>
+          ) : undefined
+        }
         actions={
           <span className="chip chip-neutral">
             <LanguagesIcon size={12} /> <LanguagePair source={languageName(sourceLang)} target={languageName(targetLang)} />
@@ -1341,20 +1552,70 @@ export default function LiveClassroom() {
               <CircleAlert size={11} /> Gemini key missing
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setSlidesError('')
-              setPickerOpen(true)
-            }}
-            className="btn-soft ml-auto px-3 py-1.5 text-xs"
-            title="Open your lecture slides side by side with the live translation"
-          >
-            {slidesLoading ? <Loader2 size={13} className="animate-spin" /> : <Presentation size={13} />}
-            {slidesLoading ? 'Opening slides…' : deck ? 'Change lecture slides' : 'Open Lecture Slides'}
-          </button>
+          {!classActive && (
+            <button
+              type="button"
+              onClick={() => {
+                setSlidesError('')
+                setPickerOpen(true)
+              }}
+              className="btn-soft ml-auto px-3 py-1.5 text-xs"
+              title="Open your lecture slides side by side with the live translation"
+            >
+              {slidesLoading ? <Loader2 size={13} className="animate-spin" /> : <Presentation size={13} />}
+              {slidesLoading ? 'Opening slides…' : deck ? 'Change lecture slides' : 'Open Lecture Slides'}
+            </button>
+          )}
         </div>
       </div>
+
+      {classActive && classSession && (
+        <div className="card relative mb-5 overflow-hidden border-primary/30 p-4 sm:p-5">
+          <div className="orb -right-10 -top-16 h-48 w-48 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} aria-hidden="true" />
+          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="live-dot mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-ok" />
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-ok">Live class in progress</p>
+                <p className="mt-0.5 text-base font-extrabold tracking-tight text-ink">{classSession.title}</p>
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  Hosted by <strong className="font-semibold text-ink">{classSession.teacher_name || 'your teacher'}</strong> · the
+                  teacher&apos;s presentation is shared with your classroom and the slides change automatically.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+              <span className="chip chip-ok">
+                <Radio size={11} className="animate-pulse" />
+                {teacherDeck
+                  ? `Slide ${Math.min(teacherSlide + 1, Math.max(teacherDeck.slideCount, 1))} / ${teacherDeck.slideCount}`
+                  : teacherDeckError
+                    ? 'Slides unavailable'
+                    : 'Loading teacher slides…'}
+              </span>
+              <span className={`chip ${classroomConnected ? 'chip-neutral' : 'chip-warn'}`}>
+                {classroomConnected ? (
+                  <>
+                    <Wifi size={11} /> Synced
+                  </>
+                ) : (
+                  <>
+                    <Loader2 size={11} className="animate-spin" /> Reconnecting…
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {classNotice && (
+        <div className="mb-5">
+          <Alert tone="info" onDismiss={() => setClassNotice('')}>
+            {classNotice}
+          </Alert>
+        </div>
+      )}
 
       {error && (
         <div className="mb-5">
@@ -1378,7 +1639,7 @@ export default function LiveClassroom() {
         </div>
       )}
 
-      {deck ? (
+      {activeDeck || classActive ? (
         <div className="space-y-5">
           <div
             ref={splitContainerRef}
@@ -1402,17 +1663,60 @@ export default function LiveClassroom() {
               className="split-handle hidden shrink-0 cursor-col-resize items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 lg:flex"
             />
             <div className="split-slides">
-              <SlideViewer
-                deck={deck}
-                slideIndex={slideIndex}
-                onSlideChange={handleSlideChange}
-                onChangeDeck={() => {
-                  setSlidesError('')
-                  setPickerOpen(true)
-                }}
-                onClose={closeDeck}
-                onTextsUpdate={handleSlideTextsUpdate}
-              />
+              {showingTeacher && teacherDeck ? (
+                <SlideViewer
+                  deck={teacherDeck}
+                  slideIndex={teacherSlide}
+                  readOnly
+                  onSlideChange={() => {}}
+                  onTextsUpdate={handleTeacherSlideTextsUpdate}
+                />
+              ) : classActive && classSession ? (
+                <section
+                  className="card flex min-h-[420px] flex-1 flex-col items-center justify-center gap-3 p-6 text-center md:min-h-[560px]"
+                  aria-live="polite"
+                >
+                  {teacherDeckError ? (
+                    <>
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-bad-soft text-bad">
+                        <CircleAlert size={22} />
+                      </span>
+                      <p className="text-sm font-bold text-ink">Could not load the teacher&apos;s slides</p>
+                      <p className="max-w-sm text-xs leading-6 text-muted">{teacherDeckError}</p>
+                      <button
+                        type="button"
+                        className="btn-primary px-4 py-2 text-xs"
+                        onClick={() => void loadTeacherDeck(classSession.id)}
+                      >
+                        <RefreshCw size={13} /> Try again
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                        <Loader2 size={22} className="animate-spin" />
+                      </span>
+                      <p className="text-sm font-bold text-ink">Loading {classSession.deck_name}…</p>
+                      <p className="max-w-sm text-xs leading-6 text-muted">
+                        Your teacher started a live class. The presentation is being downloaded to your screen and will
+                        follow your teacher&apos;s slides automatically.
+                      </p>
+                    </>
+                  )}
+                </section>
+              ) : deck ? (
+                <SlideViewer
+                  deck={deck}
+                  slideIndex={slideIndex}
+                  onSlideChange={handleSlideChange}
+                  onChangeDeck={() => {
+                    setSlidesError('')
+                    setPickerOpen(true)
+                  }}
+                  onClose={closeDeck}
+                  onTextsUpdate={handleSlideTextsUpdate}
+                />
+              ) : null}
             </div>
           </div>
           <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">{sidePanels}</div>

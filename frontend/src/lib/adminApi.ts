@@ -81,3 +81,31 @@ export async function adminApi<T>(path: string, options: RequestInit = {}): Prom
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
+
+export async function adminFetchBlob(path: string): Promise<Blob> {
+  const headers = new Headers()
+  const token = getAdminToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}/api${path}`, { headers })
+  } catch {
+    throw new ApiError('Cannot reach the EchoCare server. Is the backend running?', 0)
+  }
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`
+    try {
+      const data = await response.json()
+      if (typeof data.detail === 'string') message = data.detail
+    } catch {
+      /* non-JSON error */
+    }
+    if (response.status === 401) {
+      setAdminToken(null)
+      setAdminProfile(null)
+      window.dispatchEvent(new Event('echocare:admin-unauthorized'))
+    }
+    throw new ApiError(message, response.status)
+  }
+  return response.blob()
+}

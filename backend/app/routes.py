@@ -2058,6 +2058,8 @@ async def admin_stats(_admin: dict = Depends(current_admin)):
             "bookmarks": count("SELECT COUNT(*) FROM bookmarks"),
             "diary_entries": count("SELECT COUNT(*) FROM diary_entries"),
             "diary_open": count("SELECT COUNT(*) FROM diary_entries WHERE completed = 0"),
+            "contact_messages": count("SELECT COUNT(*) FROM contact_messages"),
+            "unread_messages": count("SELECT COUNT(*) FROM contact_messages WHERE status = 'new'"),
         }
         since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
         engagement = {
@@ -2704,3 +2706,158 @@ async def delete_admin(admin_id: int, admin: dict = Depends(current_super_admin)
     finally:
         conn.close()
     return {"ok": True, "id": admin_id}
+
+
+# ------------------------------------------------------------------- contact, translation & site info
+
+
+CONTACT_CATEGORIES = {"general", "technical", "account", "feedback", "other"}
+CONTACT_STATUSES = {"new", "read", "resolved"}
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+
+
+class ContactBody(BaseModel):
+    name: str
+    email: str
+    subject: str = ""
+    category: str = "general"
+    message: str
+
+
+class ContactStatusBody(BaseModel):
+    status: str
+
+
+class TranslateBody(BaseModel):
+    text: str
+    source_lang: str = "ur-PK"
+    target_lang: str = "en-US"
+
+
+def _contact_message_dict(row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "email": row["email"],
+        "subject": row["subject"],
+        "category": row["category"],
+        "message": row["message"],
+        "status": row["status"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+@router.post("/contact")
+async def submit_contact(body: ContactBody):
+    name = re.sub(r"\s+", " ", body.name).strip()
+    email = body.email.strip().lower()
+    subject = re.sub(r"\s+", " ", body.subject).strip()
+    category = body.category.strip().lower()
+    message = body.message.strip()
+    if len(name) < 2 or len(name) > 80:
+        raise HTTPException(400, "Please enter your name (2–80 characters).")
+    if not EMAIL_PATTERN.match(email) or len(email) > 160:
+        raise HTTPException(400, "Please enter a valid email address.")
+    if len(subject) < 3 or len(subject) > 120:
+        raise HTTPException(400, "Please add a subject (3–120 characters).")
+    if category not in CONTACT_CATEGORIES:
+        category = "general"
+    if len(message) < 10:
+        raise HTTPException(400, "Please write a message of at least 10 characters.")
+    if len(message) > 4000:
+        raise HTTPException(400, "Message must be 4,000 characters or fewer.")
+    stamp = now_iso()
+    conn = get_conn()
+    try:
+        cursor = conn.execute(
+            """INSERT INTO contact_messages (name, email, subject, category, message, status, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, 'new', ?, ?)""",
+            (name, email, subject, category, message, stamp, stamp),
+        )
+        conn.commit()
+        message_id = cursor.lastrowid
+    finally:
+        conn.close()
+    return {
+        "ok": True,
+        "id": message_id,
+        "message": "Thanks — your message was sent to the EchoCare admin team.",
+    }
+
+
+@router.post("/translate")
+async def translate_text(body: TranslateBody, _user: dict = Depends(current_user)):
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Enter some text to translate.")
+    if len(text) > 4000:
+        raise HTTPException(400, "Text must be 4,000 characters or fewer.")
+    source_lang = (body.source_lang or "ur-PK").strip() or "ur-PK"
+    target_lang = (body.target_lang or "en-US").strip() or "en-US"
+    if source_lang == target_lang:
+        raise HTTPException(400, "Pick two different languages.")
+    try:
+        result = await gemini.translate_and_explain(text, source_lang, target_lang, [])
+    except gemini.GeminiError as error:
+        raise HTTPException(502, str(error))
+    return {
+        "translation": result.get("translation", ""),
+        "explanation": result.get("explanation", ""),
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+    }
+
+
+@router.get("/admin/messages")
+async def admin_list_messages(_admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM contact_messages ORDER BY created_at DESC, id DESC").fetchall()
+    finally:
+        conn.close()
+    messages = [_contact_message_dict(row) for row in rows]
+    return {
+        "messages": messages,
+        "total": len(messages),
+        "unread": sum(1 for item in messages if item["status"] == "new"),
+    }
+
+
+@router.patch("/admin/messages/{message_id}")
+async def admin_update_message(
+    message_id: int,
+    body: ContactStatusBody,
+    _admin: dict = Depends(current_admin),
+):
+    status = body.status.strip().lower()
+    if status not in CONTACT_STATUSES:
+        raise HTTPException(400, "Unknown message status.")
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM contact_messages WHERE id = ?", (message_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Message not found.")
+        conn.execute(
+            "UPDATE contact_messages SET status = ?, updated_at = ? WHERE id = ?",
+            (status, now_iso(), message_id),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM contact_messages WHERE id = ?", (message_id,)).fetchone()
+    finally:
+        conn.close()
+    return _contact_message_dict(updated)
+
+
+@router.delete("/admin/messages/{message_id}")
+async def admin_delete_message(message_id: int, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id FROM contact_messages WHERE id = ?", (message_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Message not found.")
+        conn.execute("DELETE FROM contact_messages WHERE id = ?", (message_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "id": message_id}

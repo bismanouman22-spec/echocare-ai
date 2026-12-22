@@ -2,9 +2,11 @@ import {
   Activity,
   BookOpenCheck,
   CalendarCheck,
+  FileText,
   GraduationCap,
   Info,
   Languages,
+  Mail,
   LayoutDashboard,
   Library,
   LogOut,
@@ -16,6 +18,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -29,6 +32,7 @@ import { FloatingChatbot } from './FloatingChatbot'
 import { Logo } from './Logo'
 import { ReminderBell } from './ReminderBell'
 import { ScrollProgress } from './ScrollProgress'
+import { SiteNav } from './SiteNav'
 import { ThemePicker } from './ThemePicker'
 
 const COLLAPSE_KEY = 'echocare.sidebar'
@@ -46,6 +50,7 @@ const SECTIONS: { title: string; items: NavEntry[] }[] = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/live', label: 'Live Classroom', icon: Mic },
+      { to: '/translate', label: 'Translate', icon: Languages },
       { to: '/library', label: 'Lecture Library', icon: Library },
       { to: '/notes', label: 'AI Notes', icon: BookOpenCheck },
       { to: '/assistant', label: 'Echo AI Assistant', icon: MessageSquareText },
@@ -62,6 +67,9 @@ const SECTIONS: { title: string; items: NavEntry[] }[] = [
       { to: '/languages', label: 'Languages', icon: Languages },
       { to: '/settings', label: 'Settings', icon: Settings },
       { to: '/about', label: 'About', icon: Info },
+      { to: '/contact', label: 'Contact Us', icon: Mail },
+      { to: '/privacy', label: 'Privacy Policy', icon: ShieldCheck },
+      { to: '/terms', label: 'Terms & Conditions', icon: FileText },
     ],
   },
 ]
@@ -296,6 +304,7 @@ export function Layout() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">EchoCare AI 2.0</p>
             <p className="truncate text-sm font-bold text-ink">{current}</p>
           </div>
+          <SiteNav className="hidden md:flex lg:ml-3" />
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link to="/assistant" className="btn-soft hidden px-3 py-2 text-xs sm:inline-flex">

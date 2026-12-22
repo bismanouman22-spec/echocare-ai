@@ -13,12 +13,14 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  Mail,
   Menu,
   MessageSquareText,
   Mic,
   NotebookPen,
   Pencil,
   Plus,
+  Presentation,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -31,6 +33,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AdminLiveClass } from '../components/AdminLiveClass'
+import { AdminMessages } from '../components/AdminMessages'
 import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
 import { LanguagePair } from '../components/LanguagePair'
@@ -60,11 +64,13 @@ import type {
   AdminUser,
 } from '../lib/types'
 
-type TabKey = 'overview' | 'users' | 'chats' | 'tracker' | 'diary' | 'languages' | 'admins'
+type TabKey = 'overview' | 'users' | 'classroom' | 'messages' | 'chats' | 'tracker' | 'diary' | 'languages' | 'admins'
 
 const TABS: { key: TabKey; label: string; sub: string; icon: typeof Users }[] = [
   { key: 'overview', label: 'Overview', sub: 'Platform summary', icon: LayoutDashboard },
   { key: 'users', label: 'Users', sub: 'All registered students', icon: Users },
+  { key: 'classroom', label: 'Live Class', sub: 'Teacher console & slide broadcast', icon: Presentation },
+  { key: 'messages', label: 'Messages', sub: 'Contact form inbox', icon: Mail },
   { key: 'chats', label: 'Chats', sub: 'Echo AI conversations', icon: MessageSquareText },
   { key: 'tracker', label: 'Student Tracker', sub: 'Mood check-ins & journals', icon: Activity },
   { key: 'diary', label: 'Study Diary', sub: 'Quizzes, tasks & deadlines', icon: NotebookPen },
@@ -283,7 +289,11 @@ export default function AdminPanel() {
   const [studentFormError, setStudentFormError] = useState('')
   const [studentToDelete, setStudentToDelete] = useState<AdminUser | null>(null)
   const [deletingStudent, setDeletingStudent] = useState(false)
-  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' } | null>(null)
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' | 'warn' } | null>(null)
+  const [sectionRefresh, setSectionRefresh] = useState(0)
+  const notify = useCallback((message: string, tone: 'ok' | 'bad' | 'warn' = 'ok') => {
+    setToast({ message, tone })
+  }, [])
 
   useEffect(() => {
     if (!toast) return
@@ -774,6 +784,7 @@ export default function AdminPanel() {
       else loadJournals()
     } else if (tab === 'diary') loadDiary()
     else if (tab === 'languages') loadLanguages()
+    else if (tab === 'classroom' || tab === 'messages') setSectionRefresh((value) => value + 1)
     else loadAdmins()
   }
 
@@ -932,6 +943,8 @@ export default function AdminPanel() {
                   <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">
                     {tab === 'overview' && 'Admin Overview'}
                     {tab === 'users' && 'All Users'}
+                    {tab === 'classroom' && 'Live Class'}
+                    {tab === 'messages' && 'Contact Messages'}
                     {tab === 'chats' && 'All Chats'}
                     {tab === 'tracker' && 'Student Tracker'}
                     {tab === 'diary' && 'Study Diary'}
@@ -945,6 +958,9 @@ export default function AdminPanel() {
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">
                   {tab === 'overview' && 'A live snapshot of EchoCare AI — users, conversations, mood check-ins, journals and study diary deadlines.'}
                   {tab === 'users' && 'Add, edit or remove student accounts and review their activity across the platform.'}
+                  {tab === 'classroom' &&
+                    'Open a presentation from your desktop, start the class, and every student in Live Classroom receives the deck and follows your slides automatically.'}
+                  {tab === 'messages' && 'Messages sent through the public Contact Us form — review, resolve and clean up the inbox.'}
                   {tab === 'chats' && 'Browse every conversation students have had with the Echo AI assistant.'}
                   {tab === 'tracker' && 'How students are feeling and what they are reflecting on — mood check-ins and private journal entries in one tracker.'}
                   {tab === 'diary' && 'Quizzes, tests, assignments, projects, presentations and deadlines detected in lectures — see what every student has to do next.'}
@@ -2448,6 +2464,11 @@ export default function AdminPanel() {
                 </div>
               </div>
             )}
+            {/* ============ LIVE CLASS (teacher console) ============ */}
+            {tab === 'classroom' && <AdminLiveClass notify={notify} refreshKey={sectionRefresh} />}
+
+            {/* ============ CONTACT MESSAGES ============ */}
+            {tab === 'messages' && <AdminMessages notify={notify} refreshKey={sectionRefresh} />}
           </div>
         </main>
       </div>
