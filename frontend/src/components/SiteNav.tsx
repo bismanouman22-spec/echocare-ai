@@ -3,17 +3,13 @@ import {
   BookOpenCheck,
   CalendarCheck,
   ChevronDown,
-  FileText,
   GraduationCap,
   Home,
-  Info,
   Languages,
   Library,
-  Mail,
   MessageSquareText,
   Mic,
   NotebookPen,
-  Shield,
   ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -27,8 +23,6 @@ interface FeatureLink {
   description: string
   icon: typeof Home
   iconClass: string
-  isPublic?: boolean
-  external?: boolean
 }
 
 const LEARNING_LINKS: FeatureLink[] = [
@@ -42,13 +36,6 @@ const LEARNING_LINKS: FeatureLink[] = [
   { to: '/diary', label: 'Study Diary', description: 'Quizzes, assignments & reminders', icon: NotebookPen, iconClass: 'bg-warn-soft text-warn' },
   { to: '/tracker', label: 'Student Tracker', description: 'Mood check-ins & private journal', icon: Activity, iconClass: 'bg-primary-soft text-primary' },
   { to: '/', label: 'Dashboard', description: 'Your study overview at a glance', icon: Home, iconClass: 'bg-lavender text-primary' },
-]
-
-const INFO_LINKS: FeatureLink[] = [
-  { to: '/about', label: 'About EchoCare', description: 'Our mission & how it works', icon: Info, iconClass: 'bg-primary-soft text-primary', isPublic: true },
-  { to: '/contact', label: 'Contact Us', description: 'Send a message to the admin team', icon: Mail, iconClass: 'bg-ok-soft text-ok', isPublic: true },
-  { to: '/privacy', label: 'Privacy Policy', description: 'How we collect & protect your data', icon: ShieldCheck, iconClass: 'bg-lavender text-primary', isPublic: true },
-  { to: '/terms', label: 'Terms & Conditions', description: 'Rules for using EchoCare AI', icon: FileText, iconClass: 'bg-primary-soft text-primary', isPublic: true },
 ]
 
 const QUICK_LINKS: { to: string; label: string }[] = [
@@ -96,10 +83,7 @@ export function SiteNav({
     }
   }, [open])
 
-  const featureHref = (item: FeatureLink) => {
-    if (item.isPublic || user) return item.to
-    return `/login?next=${encodeURIComponent(item.to)}`
-  }
+  const featureHref = (item: FeatureLink) => (user ? item.to : `/login?next=${encodeURIComponent(item.to)}`)
   const adminHref = getAdminToken() ? '/admin' : '/admin/login'
 
   const renderFeature = (item: FeatureLink) => {
@@ -189,31 +173,6 @@ export function SiteNav({
           <div className="max-h-[min(76vh,620px)] overflow-y-auto p-3">
             <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Learning workspace</p>
             <div className="grid gap-0.5 sm:grid-cols-2">{LEARNING_LINKS.map(renderFeature)}</div>
-
-            <div className="my-2.5 h-px bg-soft" />
-            <p className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Trust, policies & help</p>
-            <div className="grid gap-0.5 sm:grid-cols-2">{INFO_LINKS.map(renderFeature)}</div>
-
-            <div className="mt-2.5 flex flex-col gap-2 rounded-2xl border border-soft bg-surface2/60 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
-                  <Shield size={15} />
-                </span>
-                <span>
-                  <span className="block text-[12.5px] font-semibold leading-5 text-ink">Admin Panel</span>
-                  <span className="block text-[10.5px] leading-4 text-muted">
-                    Teacher console for live classes, plus student &amp; content management
-                  </span>
-                </span>
-              </div>
-              <Link
-                to={adminHref}
-                onClick={() => setOpen(false)}
-                className="btn-soft shrink-0 px-3 py-1.5 text-[11.5px]"
-              >
-                Open Admin Panel
-              </Link>
-            </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-soft bg-surface2/50 px-3.5 py-2 text-[10.5px] text-muted">
             <span className="inline-flex items-center gap-1.5">
