@@ -258,7 +258,10 @@ async def teacher_login(body: TeacherLoginBody, request: Request):
 
 @router.get("/teacher/me")
 async def teacher_me(teacher: dict = Depends(current_teacher)):
-    return teacher_public(teacher)
+    payload = teacher_public(teacher)
+    if teacher.get("via_admin"):
+        payload["super_admin"] = True
+    return payload
 
 
 @router.patch("/teacher/me")

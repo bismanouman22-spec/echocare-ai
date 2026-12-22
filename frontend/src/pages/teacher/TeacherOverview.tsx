@@ -9,7 +9,6 @@ import {
   MonitorPlay,
   Radio,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   TrendingUp,
   UserPlus,
@@ -19,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
+import { PictoIcon } from '../../components/PictoIcon'
 import { Alert, Skeleton, Spinner } from '../../components/ui'
 import type { TeacherOutletContext } from '../../components/teacher/TeacherShell'
 import { useTeacherAuth } from '../../context/TeacherAuthContext'
@@ -112,7 +112,7 @@ export default function TeacherOverview() {
               {refreshing ? <Spinner size={14} /> : <RefreshCw size={14} />} Refresh
             </button>
             <Link to="/teacher/live" className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]" style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}>
-              <MonitorPlay size={14} /> Start live class
+              <PictoIcon name="teacherLive" size={20} /> Start live class
             </Link>
           </>
         }
@@ -421,14 +421,12 @@ export default function TeacherOverview() {
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         {[
-          { to: '/teacher/students', icon: UserPlus, title: 'Enroll students', text: 'Paste Gmail addresses and invite a whole class in one step.' },
-          { to: '/teacher/subjects', icon: BookMarked, title: 'Organise subjects', text: 'Colour-code the subjects you teach and attach them to students.' },
-          { to: '/teacher/security', icon: ShieldCheck, title: 'Account security', text: 'Change your password, review sign-ins and end all sessions.' },
+          { to: '/teacher/students', picto: 'teacherStudents' as const, title: 'Enroll students', text: 'Paste Gmail addresses and invite a whole class in one step.' },
+          { to: '/teacher/subjects', picto: 'teacherSubjects' as const, title: 'Organise subjects', text: 'Colour-code the subjects you teach and attach them to students.' },
+          { to: '/teacher/security', picto: 'teacherSecurity' as const, title: 'Account security', text: 'Change your password, review sign-ins and end all sessions.' },
         ].map((item) => (
           <Link key={item.to} to={item.to} className="card card-hover flex items-start gap-3 p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-300">
-              <item.icon size={16} />
-            </span>
+            <PictoIcon name={item.picto} size={40} className="transition-transform duration-200 group-hover:scale-105" />
             <span className="min-w-0">
               <span className="block text-[13px] font-bold text-ink">{item.title}</span>
               <span className="mt-0.5 block text-[11.5px] leading-5 text-muted">{item.text}</span>

@@ -1,4 +1,5 @@
 import { API_BASE, ApiError } from './api'
+import { getAdminProfile, getAdminToken, setAdminProfile, setAdminToken } from './adminApi'
 import type { TeacherProfile } from './types'
 
 const TEACHER_TOKEN_KEY = 'echocare.teacher_token'
@@ -44,6 +45,27 @@ function handleTeacherUnauthorized(path: string) {
   window.dispatchEvent(new Event('echocare:teacher-unauthorized'))
 }
 
+function handleAdminSessionExpired() {
+  setAdminToken(null)
+  setAdminProfile(null)
+  window.dispatchEvent(new Event('echocare:admin-unauthorized'))
+}
+
+/** Admins signed in to the Admin Console can use the Teacher Panel without a separate teacher login. */
+export function getAdminTeacherToken(): string | null {
+  const token = getAdminToken()
+  const profile = getAdminProfile()
+  return token && profile ? token : null
+}
+
+export function getTeacherRequestToken(): string | null {
+  return getTeacherToken() || getAdminTeacherToken()
+}
+
+export function isAdminTeacherSession(): boolean {
+  return !getTeacherToken() && Boolean(getAdminTeacherToken())
+}
+
 async function readError(response: Response, fallback: string): Promise<string> {
   try {
     const data = await response.json()
@@ -60,8 +82,9 @@ export async function teacherApi<T>(path: string, options: RequestInit = {}): Pr
   if (options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json')
   }
-  const token = getTeacherToken()
+  const token = getTeacherRequestToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  const viaAdmin = !getTeacherToken() && Boolean(token)
 
   let response: Response
   try {
@@ -72,7 +95,10 @@ export async function teacherApi<T>(path: string, options: RequestInit = {}): Pr
 
   if (!response.ok) {
     const message = await readError(response, `Request failed (${response.status})`)
-    if (response.status === 401) handleTeacherUnauthorized(path)
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      if (viaAdmin) handleAdminSessionExpired()
+      else handleTeacherUnauthorized(path)
+    }
     throw new ApiError(message, response.status)
   }
 
@@ -82,8 +108,9 @@ export async function teacherApi<T>(path: string, options: RequestInit = {}): Pr
 
 export async function teacherFetchBlob(path: string): Promise<Blob> {
   const headers = new Headers()
-  const token = getTeacherToken()
+  const token = getTeacherRequestToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  const viaAdmin = !getTeacherToken() && Boolean(token)
   let response: Response
   try {
     response = await fetch(`${API_BASE}/api${path}`, { headers })
@@ -92,7 +119,10 @@ export async function teacherFetchBlob(path: string): Promise<Blob> {
   }
   if (!response.ok) {
     const message = await readError(response, `Request failed (${response.status})`)
-    if (response.status === 401) handleTeacherUnauthorized('/classroom/deck')
+    if (response.status === 401) {
+      if (viaAdmin) handleAdminSessionExpired()
+      else handleTeacherUnauthorized('/classroom/deck')
+    }
     throw new ApiError(message, response.status)
   }
   return response.blob()

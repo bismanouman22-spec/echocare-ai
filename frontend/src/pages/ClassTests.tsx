@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarClock,
+  Check,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -714,7 +715,7 @@ export default function ClassTests() {
                             selected ? 'border-primary bg-primary text-white' : 'border-soft text-muted'
                           }`}
                         >
-                          {currentQuestion.kind === 'true_false' ? (selected ? '✓' : '') : LETTERS[index] ?? index + 1}
+                          {currentQuestion.kind === 'true_false' ? (selected ? <Check size={15} strokeWidth={3} /> : null) : (LETTERS[index] ?? index + 1)}
                         </span>
                         <span className="min-w-0 flex-1 leading-6">{option}</span>
                       </button>

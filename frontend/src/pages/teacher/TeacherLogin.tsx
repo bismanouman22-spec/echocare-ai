@@ -1,22 +1,18 @@
 import {
   ArrowLeft,
-  ArrowRight,
-  BookOpenCheck,
-  ClipboardCheck,
   KeyRound,
   Loader2,
   Lock,
   Mail,
-  MonitorPlay,
   School,
   ShieldCheck,
   UserRound,
-  Users,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Ambient } from '../../components/Ambient'
 import { Logo } from '../../components/Logo'
+import { PictoIcon } from '../../components/PictoIcon'
 import { ScrollProgress } from '../../components/ScrollProgress'
 import { ThemePicker } from '../../components/ThemePicker'
 import { Spinner } from '../../components/ui'
@@ -27,22 +23,22 @@ import type { TeacherAuthStatus } from '../../lib/types'
 
 const FEATURES = [
   {
-    icon: Users,
+    picto: 'teacherStudents' as const,
     title: 'Gmail enrollment',
     text: 'Enroll a whole class in seconds, send Gmail invitations and track who has joined.',
   },
   {
-    icon: MonitorPlay,
+    picto: 'teacherLive' as const,
     title: 'Live classes & projector mode',
     text: 'Share PDF, PowerPoint, Word, Excel or images and enlarge them edge-to-edge on a projector.',
   },
   {
-    icon: ClipboardCheck,
+    picto: 'teacherTests' as const,
     title: 'Tests & integrity signals',
     text: 'Build MCQ and true/false tests, auto-grade submissions and see tab-switch alerts.',
   },
   {
-    icon: BookOpenCheck,
+    picto: 'teacherSubjects' as const,
     title: 'Subjects & students',
     text: 'Organise subjects, classes and roll numbers so the right students get the right work.',
   },
@@ -171,9 +167,7 @@ export default function TeacherLogin() {
                 key={feature.title}
                 className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-teal-300/40 hover:bg-white/[0.09]"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-cyan-500 text-white shadow-[0_6px_16px_-6px_rgba(20,184,166,0.9)]">
-                  <feature.icon size={17} />
-                </div>
+                <PictoIcon name={feature.picto} size={40} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105" />
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
                 <p className="mt-1 text-[12px] leading-5 text-teal-50/70">{feature.text}</p>
               </div>
@@ -341,7 +335,7 @@ export default function TeacherLogin() {
                   className="btn w-full bg-gradient-to-r from-teal-500 to-cyan-500 py-3 text-white shadow-[0_10px_26px_-8px_rgba(20,184,166,0.85)] hover:brightness-110 disabled:opacity-60"
                   disabled={busy}
                 >
-                  {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />}
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <PictoIcon name="next" size={22} />}
                   {setupMode ? 'Create teacher account & continue' : 'Sign in to Teacher Panel'}
                 </button>
               </form>
@@ -357,10 +351,10 @@ export default function TeacherLogin() {
             {status && !statusError && (
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Link to="/login" className="btn-ghost justify-center px-3 py-2.5 text-xs">
-                  Student sign in
+                  <PictoIcon name="user" size={20} /> Student sign in
                 </Link>
                 <Link to="/admin/login" className="btn-ghost justify-center px-3 py-2.5 text-xs">
-                  Admin console
+                  <PictoIcon name="shield" size={20} /> Admin console
                 </Link>
               </div>
             )}
@@ -369,7 +363,7 @@ export default function TeacherLogin() {
           <p className="mt-5 text-center text-xs text-muted">
             {setupMode
               ? 'Setup is only available once. After that, sign in with the teacher email and password you create.'
-              : 'Teacher accounts are created by the first teacher or an EchoCare administrator.'}
+              : 'Teacher accounts are created by the first teacher or an EchoCare administrator. Admins can also open the Teacher Panel straight from the Admin Console.'}
           </p>
         </div>
       </section>

@@ -24,6 +24,7 @@ import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { LanguagePair } from '../components/LanguagePair'
 import { PageHeader } from '../components/PageHeader'
+import { PictoIcon } from '../components/PictoIcon'
 import { Alert, ProgressBar, Skeleton } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
@@ -36,64 +37,55 @@ const QUICK_ACTIONS = [
     to: '/live',
     label: 'Live Classroom',
     text: 'Capture a lecture as it happens',
-    icon: Mic,
-    accent: 'from-[var(--grad-a)] to-[var(--grad-b)]',
+    picto: 'live' as const,
   },
   {
     to: '/library?upload=1',
     label: 'Upload Recording',
     text: 'Add an MP3 or WAV lecture',
-    icon: Upload,
-    accent: 'from-[var(--grad-a)] to-[var(--grad-c)]',
+    picto: 'audio' as const,
   },
   {
     to: '/assistant',
     label: 'Echo AI Assistant',
     text: 'Ask anything about your lectures',
-    icon: MessageSquareText,
-    accent: 'from-[var(--grad-b)] to-[var(--grad-c)]',
+    picto: 'assistant' as const,
   },
   {
     to: '/notes',
     label: 'AI Notes',
     text: 'Generate and polish study notes',
-    icon: BookOpenCheck,
-    accent: 'from-[var(--grad-b)] to-[var(--grad-a)]',
+    picto: 'notes' as const,
   },
   {
     to: '/tools',
     label: 'Study Tools',
     text: 'MCQs, flashcards and revision',
-    icon: GraduationCap,
-    accent: 'from-[var(--c-primary)] to-[var(--grad-a)]',
+    picto: 'tools' as const,
   },
   {
     to: '/planner',
     label: 'Study Planner',
     text: 'Plan tasks and deadlines',
-    icon: CalendarCheck,
-    accent: 'from-[var(--grad-c)] to-[var(--grad-b)]',
+    picto: 'planner' as const,
   },
   {
     to: '/diary',
     label: 'Study Diary',
     text: 'Quizzes, tasks and deadlines from lectures',
-    icon: NotebookPen,
-    accent: 'from-[var(--grad-c)] to-[var(--grad-b)]',
+    picto: 'diary' as const,
   },
   {
     to: '/tracker',
     label: 'Student Tracker',
     text: 'Daily mood check-ins and private journal',
-    icon: Activity,
-    accent: 'from-[var(--grad-c)] to-[var(--grad-a)]',
+    picto: 'tracker' as const,
   },
   {
     to: '/search',
     label: 'Smart Search',
     text: 'Search transcripts and bookmarks',
-    icon: Search,
-    accent: 'from-[var(--grad-a)] to-[var(--grad-c)]',
+    picto: 'search' as const,
   },
 ]
 
@@ -274,11 +266,11 @@ export default function Dashboard() {
         actions={
           <>
             <Link to="/library?upload=1" className="btn-ghost">
-              <Upload size={15} />
+              <PictoIcon name="audio" size={19} />
               Upload recording
             </Link>
             <Link to="/live" className="btn-primary">
-              <Mic size={15} />
+              <PictoIcon name="live" size={19} />
               Start live lecture
             </Link>
           </>
@@ -311,10 +303,10 @@ export default function Dashboard() {
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
               <Link to="/live" className="btn bg-white text-[color:var(--hero-from)] hover:bg-white/90">
-                <Mic size={15} /> Start live lecture
+                <PictoIcon name="live" size={20} /> Start live lecture
               </Link>
               <Link to="/assistant" className="btn border border-white/15 bg-white/10 text-white hover:bg-white/15">
-                <MessageSquareText size={15} /> Ask Echo AI
+                <PictoIcon name="assistant" size={20} /> Ask Echo AI
               </Link>
             </div>
           </div>
@@ -593,9 +585,7 @@ export default function Dashboard() {
           <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {QUICK_ACTIONS.map((action) => (
               <Link key={action.to} to={action.to} className="card card-hover group flex items-center gap-3.5 p-4">
-                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${action.accent} text-white shadow-lg`}>
-                  <action.icon size={18} />
-                </div>
+                <PictoIcon name={action.picto} size={44} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-bold text-ink">{action.label}</p>
                   <p className="mt-0.5 truncate text-[11px] text-muted">{action.text}</p>

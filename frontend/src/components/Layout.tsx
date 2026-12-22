@@ -1,28 +1,4 @@
-import {
-  Activity,
-  BookOpenCheck,
-  CalendarCheck,
-  ClipboardCheck,
-  FileText,
-  GraduationCap,
-  Info,
-  Languages,
-  Mail,
-  LayoutDashboard,
-  Library,
-  LogOut,
-  Menu,
-  MessageSquareText,
-  Mic,
-  NotebookPen,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  X,
-} from 'lucide-react'
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -31,6 +7,8 @@ import { initials } from '../lib/format'
 import { Ambient } from './Ambient'
 import { FloatingChatbot } from './FloatingChatbot'
 import { Logo } from './Logo'
+import { PictoIcon } from './PictoIcon'
+import type { PictoName } from './PictoIcon'
 import { ReminderBell } from './ReminderBell'
 import { ScrollProgress } from './ScrollProgress'
 import { SiteNav } from './SiteNav'
@@ -41,7 +19,7 @@ const COLLAPSE_KEY = 'echocare.sidebar'
 interface NavEntry {
   to: string
   label: string
-  icon: typeof Mic
+  picto: PictoName
   end?: boolean
 }
 
@@ -49,29 +27,29 @@ const SECTIONS: { title: string; items: NavEntry[] }[] = [
   {
     title: 'Workspace',
     items: [
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-      { to: '/live', label: 'Live Classroom', icon: Mic },
-      { to: '/tests', label: 'Class Tests', icon: ClipboardCheck },
-      { to: '/translate', label: 'Translate', icon: Languages },
-      { to: '/library', label: 'Lecture Library', icon: Library },
-      { to: '/notes', label: 'AI Notes', icon: BookOpenCheck },
-      { to: '/assistant', label: 'Echo AI Assistant', icon: MessageSquareText },
-      { to: '/tools', label: 'Study Tools', icon: GraduationCap },
-      { to: '/planner', label: 'Study Planner', icon: CalendarCheck },
-      { to: '/diary', label: 'Study Diary', icon: NotebookPen },
-      { to: '/tracker', label: 'Student Tracker', icon: Activity },
-      { to: '/search', label: 'Search & Bookmarks', icon: Search },
+      { to: '/', label: 'Dashboard', picto: 'dashboard', end: true },
+      { to: '/live', label: 'Live Classroom', picto: 'live' },
+      { to: '/tests', label: 'Class Tests', picto: 'tests' },
+      { to: '/translate', label: 'Translate', picto: 'translate' },
+      { to: '/library', label: 'Lecture Library', picto: 'library' },
+      { to: '/notes', label: 'AI Notes', picto: 'notes' },
+      { to: '/assistant', label: 'Echo AI Assistant', picto: 'assistant' },
+      { to: '/tools', label: 'Study Tools', picto: 'tools' },
+      { to: '/planner', label: 'Study Planner', picto: 'planner' },
+      { to: '/diary', label: 'Study Diary', picto: 'diary' },
+      { to: '/tracker', label: 'Student Tracker', picto: 'tracker' },
+      { to: '/search', label: 'Search & Bookmarks', picto: 'search' },
     ],
   },
   {
     title: 'Account',
     items: [
-      { to: '/languages', label: 'Languages', icon: Languages },
-      { to: '/settings', label: 'Settings', icon: Settings },
-      { to: '/about', label: 'About', icon: Info },
-      { to: '/contact', label: 'Contact Us', icon: Mail },
-      { to: '/privacy', label: 'Privacy Policy', icon: ShieldCheck },
-      { to: '/terms', label: 'Terms & Conditions', icon: FileText },
+      { to: '/languages', label: 'Languages', picto: 'languages' },
+      { to: '/settings', label: 'Settings', picto: 'settings' },
+      { to: '/about', label: 'About', picto: 'about' },
+      { to: '/contact', label: 'Contact Us', picto: 'contact' },
+      { to: '/privacy', label: 'Privacy Policy', picto: 'privacy' },
+      { to: '/terms', label: 'Terms & Conditions', picto: 'terms' },
     ],
   },
 ]
@@ -81,14 +59,14 @@ const ALL_ITEMS = SECTIONS.flatMap((section) => section.items)
 function NavItem({
   to,
   label,
-  icon: Icon,
+  picto,
   end,
   collapsed,
   onClick,
 }: {
   to: string
   label: string
-  icon: typeof Mic
+  picto: PictoName
   end?: boolean
   collapsed: boolean
   onClick?: () => void
@@ -109,7 +87,11 @@ function NavItem({
         }`
       }
     >
-      <Icon size={18} className="shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110" />
+      <PictoIcon
+        name={picto}
+        size={collapsed ? 26 : 24}
+        className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110"
+      />
       {!collapsed && <span className="truncate">{label}</span>}
     </NavLink>
   )

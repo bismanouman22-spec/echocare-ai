@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
@@ -6,6 +7,7 @@ import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
 import { useTeacherAuth } from './context/TeacherAuthContext'
 import { getAdminToken } from './lib/adminApi'
+import { getAdminTeacherToken } from './lib/teacherApi'
 import { TeacherShell } from './components/teacher/TeacherShell'
 import About from './pages/About'
 import AdminLogin from './pages/AdminLogin'
@@ -103,10 +105,34 @@ function AdminGuestOnly() {
   return <AdminLogin />
 }
 
+function AdminTeacherGate() {
+  const { teacher, refresh } = useTeacherAuth()
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (teacher) return
+    let cancelled = false
+    refresh().finally(() => {
+      if (!cancelled) setFailed(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [teacher, refresh])
+
+  if (teacher) return <TeacherShell />
+  if (failed) return <Navigate to={getAdminTeacherToken() ? '/admin' : '/teacher/login'} replace />
+  return <Splash />
+}
+
 function TeacherProtected() {
   const { teacher, loading } = useTeacherAuth()
   if (loading) return <Splash />
-  if (!teacher) return <Navigate to="/teacher/login" replace />
+  if (!teacher) {
+    // Super admins keep their Admin Console session and get a teacher workspace on demand.
+    if (getAdminTeacherToken()) return <AdminTeacherGate />
+    return <Navigate to="/teacher/login" replace />
+  }
   return <TeacherShell />
 }
 

@@ -1,24 +1,15 @@
 import {
   ArrowRight,
   BookOpenCheck,
-  CalendarCheck,
   CheckCircle2,
   ChevronDown,
-  FileAudio,
-  FileText,
-  GraduationCap,
-  HeartPulse,
   Info,
-  Languages as LanguagesIcon,
+  LanguagesIcon,
   Layers,
   Mail,
   MessageSquareText,
   Mic,
-  NotebookPen,
   Play,
-  Presentation,
-  Search,
-  ShieldCheck,
   Sparkles,
   Upload,
   Waves,
@@ -30,6 +21,7 @@ import { Ambient } from '../components/Ambient'
 import { FloatingChatbot } from '../components/FloatingChatbot'
 import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
+import { PictoIcon } from '../components/PictoIcon'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { SiteNav } from '../components/SiteNav'
 import { ThemePicker } from '../components/ThemePicker'
@@ -48,36 +40,31 @@ const ABOUT_LINKS = [
     to: '/contact',
     label: 'Contact Us',
     text: 'Questions, feedback or a privacy request? Send a message straight to the EchoCare admin team inbox.',
-    icon: Mail,
-    tone: 'bg-ok-soft text-ok',
+    picto: 'contact' as const,
   },
   {
     to: '/privacy',
     label: 'Privacy Policy',
     text: 'What we collect, how AI processes it, and exactly what the Admin Panel can — and cannot — see.',
-    icon: ShieldCheck,
-    tone: 'bg-lavender text-primary',
+    picto: 'privacy' as const,
   },
   {
     to: '/terms',
     label: 'Terms & Conditions',
     text: 'The rules for using EchoCare AI, including Live Classroom broadcasts and your own content.',
-    icon: FileText,
-    tone: 'bg-primary-soft text-primary',
+    picto: 'terms' as const,
   },
   {
     to: '/teacher/login',
     label: 'Teacher Panel',
     text: 'Enroll classes with Gmail, present slides live in fullscreen projector mode, manage subjects & students and run auto-graded tests.',
-    icon: GraduationCap,
-    tone: 'bg-ok-soft text-ok',
+    picto: 'teacherPanel' as const,
   },
   {
     to: '/admin/login',
     label: 'Admin Panel',
     text: 'Platform console for students, messages, chats, diary, languages and admin accounts.',
-    icon: Presentation,
-    tone: 'bg-warn-soft text-warn',
+    picto: 'adminOverview' as const,
   },
 ]
 
@@ -107,22 +94,22 @@ const PREVIEW = [
 
 const STEPS = [
   {
-    icon: Mic,
+    picto: 'mic' as const,
     title: 'Listen',
     text: 'Your teacher speaks into your microphone. EchoCare transcribes the lecture sentence by sentence while the class is happening.',
   },
   {
-    icon: LanguagesIcon,
+    picto: 'translate' as const,
     title: 'Translate',
     text: 'The moment a sentence finishes, it is translated into your chosen language and shown right beside the original.',
   },
   {
-    icon: Layers,
+    picto: 'layers' as const,
     title: 'Understand',
     text: 'A short, simple explanation follows every segment. Open your PDF or PowerPoint slides on the right to follow along.',
   },
   {
-    icon: GraduationCap,
+    picto: 'tools' as const,
     title: 'Practice',
     text: 'EchoCare saves the lecture, writes AI notes and turns it into flashcards, quizzes and revision packs you can keep.',
   },
@@ -130,76 +117,64 @@ const STEPS = [
 
 const FEATURES = [
   {
-    icon: Mic,
+    picto: 'live' as const,
     title: 'Live Classroom',
     text: 'Real-time transcription, translation and explanations as your teacher speaks — pause and resume whenever you need.',
-    accent: 'from-[var(--grad-a)] to-[var(--grad-b)]',
   },
   {
-    icon: Layers,
+    picto: 'layers' as const,
     title: 'Slides beside the translation',
     text: 'Open PDF or PowerPoint slides right next to the live translation, with previous/next controls and resizable panels.',
-    accent: 'from-[var(--grad-a)] to-[var(--grad-c)]',
   },
   {
-    icon: FileAudio,
+    picto: 'audio' as const,
     title: 'Recorded lectures',
     text: 'Upload an MP3, WAV or M4A recording and EchoCare transcribes, translates and builds notes from it.',
-    accent: 'from-[var(--c-primary)] to-[var(--grad-a)]',
   },
   {
-    icon: BookOpenCheck,
+    picto: 'notes' as const,
     title: 'AI Notes Helper',
     text: 'Short, detailed, bullet, definition or exam-question notes from any transcript — editable and ready to export.',
-    accent: 'from-[var(--grad-b)] to-[var(--grad-c)]',
   },
   {
-    icon: MessageSquareText,
+    picto: 'assistant' as const,
     title: 'Echo AI on every page',
     text: 'A floating study assistant in the corner of your screen that sees the slide or page you are on and explains it simply.',
-    accent: 'from-[var(--grad-b)] to-[var(--grad-c)]',
   },
   {
-    icon: GraduationCap,
+    picto: 'tools' as const,
     title: 'Study tools that work',
     text: 'MCQ quizzes, flip flashcards, summaries, vocabulary and revision packs generated from your real lectures.',
-    accent: 'from-[var(--grad-c)] to-[var(--grad-b)]',
   },
   {
-    icon: LanguagesIcon,
+    picto: 'languages' as const,
     title: 'A growing language list',
     text: 'Urdu, Hindi, Arabic, Persian, Pashto, Saraiki, Sindhi, Balochi, English and more — admins can add or remove languages any time.',
-    accent: 'from-[var(--grad-a)] to-[var(--grad-c)]',
   },
   {
-    icon: CalendarCheck,
+    picto: 'planner' as const,
     title: 'Study planner',
     text: 'Organise subjects and tasks with due dates, tick them off and see exactly what is due today.',
-    accent: 'from-[#0d9488] to-[#7c3aed]',
   },
   {
-    icon: NotebookPen,
+    picto: 'diary' as const,
     title: 'Study diary that listens',
     text: 'EchoCare spots quizzes, assignments, projects, presentations and deadlines in your lectures, dates them and reminds you 2 days before, 1 day before and on the day.',
-    accent: 'from-[var(--grad-c)] to-[var(--grad-b)]',
   },
   {
-    icon: HeartPulse,
+    picto: 'tracker' as const,
     title: 'Student tracker',
     text: 'Log how you feel each study day, spot mood patterns and keep a private journal — all in one calm tracker.',
-    accent: 'from-[#f59e0b] to-[#db2777]',
   },
   {
-    icon: Search,
+    picto: 'search' as const,
     title: 'Smart search & bookmarks',
     text: 'Search across lecture transcripts, notes and titles, and bookmark the moments worth revisiting.',
-    accent: 'from-[#4f46e5] to-[#2563eb]',
   },
   {
-    icon: ShieldCheck,
+    picto: 'privacy' as const,
     title: 'Your own private library',
     text: 'Every account keeps its own lectures, audio, notes, chats and planner — protected by your login.',
-    accent: 'from-[#059669] to-[#0d9488]',
   },
 ]
 
@@ -552,9 +527,7 @@ export default function Welcome() {
                 className="card card-hover group relative overflow-hidden p-5"
               >
                 <div className="flex items-center justify-between">
-                  <div className="bg-brand shadow-brand flex h-11 w-11 items-center justify-center rounded-2xl text-white transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3">
-                    <step.icon size={19} />
-                  </div>
+                  <PictoIcon name={step.picto} size={44} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3" />
                   <span className="text-3xl font-extrabold text-soft transition-colors duration-300 group-hover:text-lilac">
                     0{index + 1}
                   </span>
@@ -622,11 +595,7 @@ export default function Welcome() {
                   style={revealDelay(index, 70)}
                   className="card card-hover group relative block overflow-hidden p-5"
                 >
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.tone} transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110`}
-                  >
-                    <item.icon size={18} />
-                  </div>
+                  <PictoIcon name={item.picto} size={42} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
                   <h3 className="mt-3.5 flex items-center gap-1.5 text-[14px] font-bold text-ink">
                     {item.label}
                     <ArrowRight
@@ -666,11 +635,11 @@ export default function Welcome() {
                   className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-primary opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-20"
                   aria-hidden="true"
                 />
-                <div
-                  className={`relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${feature.accent} text-white shadow-[0_8px_18px_-8px_rgba(124,58,237,0.85)] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110`}
-                >
-                  <feature.icon size={18} />
-                </div>
+                <PictoIcon
+                  name={feature.picto}
+                  size={44}
+                  className="relative transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110"
+                />
                 <h3 className="relative mt-3.5 text-[14px] font-bold text-ink">{feature.title}</h3>
                 <p className="relative mt-1.5 text-[12.5px] leading-6 text-muted">{feature.text}</p>
               </article>

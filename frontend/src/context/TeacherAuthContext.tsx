@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
+  getAdminTeacherToken,
   getTeacherProfile,
   getTeacherToken,
   setTeacherProfile,
@@ -22,7 +24,8 @@ interface TeacherAuthContextValue {
 const TeacherAuthContext = createContext<TeacherAuthContextValue | null>(null)
 
 export function TeacherAuthProvider({ children }: { children: ReactNode }) {
-  const [teacher, setTeacher] = useState<TeacherProfile | null>(() => getTeacherProfile())
+  const inTeacherLogin = useLocation().pathname === '/teacher/login'
+  const [teacher, setTeacher] = useState<TeacherProfile | null>(() => (getTeacherToken() ? getTeacherProfile() : null))
   const [loading, setLoading] = useState(() => Boolean(getTeacherToken()))
 
   const updateTeacher = useCallback((profile: TeacherProfile | null) => {
@@ -31,7 +34,7 @@ export function TeacherAuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
-    if (!getTeacherToken()) {
+    if (!getTeacherToken() && !getAdminTeacherToken()) {
       updateTeacher(null)
       return null
     }
@@ -40,7 +43,7 @@ export function TeacherAuthProvider({ children }: { children: ReactNode }) {
       updateTeacher(profile)
       return profile
     } catch {
-      setTeacherToken(null)
+      if (getTeacherToken()) setTeacherToken(null)
       updateTeacher(null)
       return null
     }
@@ -48,17 +51,22 @@ export function TeacherAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
-    if (!getTeacherToken()) {
+    const teacherToken = getTeacherToken()
+    const adminToken = getAdminTeacherToken()
+    // Admins get a teacher workspace through their admin session; protected teacher pages hydrate on demand.
+    if (!teacherToken && !(adminToken && inTeacherLogin)) {
       setLoading(false)
+      if (!teacherToken && !adminToken) updateTeacher(null)
       return
     }
+    setLoading(true)
     teacherApi<TeacherProfile>('/me')
       .then((profile) => {
         if (!cancelled) updateTeacher(profile)
       })
       .catch(() => {
         if (!cancelled) {
-          setTeacherToken(null)
+          if (teacherToken) setTeacherToken(null)
           updateTeacher(null)
         }
       })
@@ -68,15 +76,22 @@ export function TeacherAuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [updateTeacher])
+  }, [inTeacherLogin, updateTeacher])
 
   useEffect(() => {
-    const onUnauthorized = () => {
+    const onTeacherUnauthorized = () => {
       setTeacherToken(null)
       updateTeacher(null)
     }
-    window.addEventListener('echocare:teacher-unauthorized', onUnauthorized)
-    return () => window.removeEventListener('echocare:teacher-unauthorized', onUnauthorized)
+    const onAdminUnauthorized = () => {
+      if (!getTeacherToken()) updateTeacher(null)
+    }
+    window.addEventListener('echocare:teacher-unauthorized', onTeacherUnauthorized)
+    window.addEventListener('echocare:admin-unauthorized', onAdminUnauthorized)
+    return () => {
+      window.removeEventListener('echocare:teacher-unauthorized', onTeacherUnauthorized)
+      window.removeEventListener('echocare:admin-unauthorized', onAdminUnauthorized)
+    }
   }, [updateTeacher])
 
   const finishAuth = useCallback(

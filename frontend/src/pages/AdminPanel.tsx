@@ -41,6 +41,8 @@ import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
 import { MoodIcon } from '../components/MoodIcon'
+import { PictoIcon } from '../components/PictoIcon'
+import type { PictoName } from '../components/PictoIcon'
 import { ReminderBell } from '../components/ReminderBell'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
@@ -66,16 +68,16 @@ import type {
 
 type TabKey = 'overview' | 'users' | 'classroom' | 'messages' | 'chats' | 'tracker' | 'diary' | 'languages' | 'admins'
 
-const TABS: { key: TabKey; label: string; sub: string; icon: typeof Users }[] = [
-  { key: 'overview', label: 'Overview', sub: 'Platform summary', icon: LayoutDashboard },
-  { key: 'users', label: 'Users', sub: 'All registered students', icon: Users },
-  { key: 'classroom', label: 'Live Class', sub: 'Teacher console & slide broadcast', icon: Presentation },
-  { key: 'messages', label: 'Messages', sub: 'Contact form inbox', icon: Mail },
-  { key: 'chats', label: 'Chats', sub: 'Echo AI conversations', icon: MessageSquareText },
-  { key: 'tracker', label: 'Student Tracker', sub: 'Mood check-ins & journals', icon: Activity },
-  { key: 'diary', label: 'Study Diary', sub: 'Quizzes, tasks & deadlines', icon: NotebookPen },
-  { key: 'languages', label: 'Languages', sub: 'Lecture & translation languages', icon: LanguagesIcon },
-  { key: 'admins', label: 'Admins', sub: 'Super admins only', icon: UserPlus },
+const TABS: { key: TabKey; label: string; sub: string; picto: PictoName }[] = [
+  { key: 'overview', label: 'Overview', sub: 'Platform summary', picto: 'adminOverview' },
+  { key: 'users', label: 'Users', sub: 'All registered students', picto: 'adminUsers' },
+  { key: 'classroom', label: 'Live Class', sub: 'Teacher console & slide broadcast', picto: 'adminClassroom' },
+  { key: 'messages', label: 'Messages', sub: 'Contact form inbox', picto: 'adminMessages' },
+  { key: 'chats', label: 'Chats', sub: 'Echo AI conversations', picto: 'adminChats' },
+  { key: 'tracker', label: 'Student Tracker', sub: 'Mood check-ins & journals', picto: 'adminTracker' },
+  { key: 'diary', label: 'Study Diary', sub: 'Quizzes, tasks & deadlines', picto: 'adminDiary' },
+  { key: 'languages', label: 'Languages', sub: 'Lecture & translation languages', picto: 'adminLanguages' },
+  { key: 'admins', label: 'Admins', sub: 'Admin & super admin accounts', picto: 'adminAdmins' },
 ]
 
 const DUE_TONE_CHIP: Record<string, string> = {
@@ -188,7 +190,7 @@ function AdminSidebar({
                     : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
                 }`}
               >
-                <item.icon size={18} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{item.label}</span>
                   <span className={`block truncate text-[10.5px] ${active ? 'text-white/75' : 'sidebar-accent opacity-45'}`}>{item.sub}</span>
@@ -198,14 +200,29 @@ function AdminSidebar({
           })}
         </div>
 
+        <div className="mt-4">
+          <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Workspaces</p>
+          <Link
+            to="/teacher"
+            className="group flex items-center gap-3 rounded-xl border border-teal-300/20 bg-gradient-to-r from-teal-500/20 to-cyan-500/10 px-3 py-2.5 text-sm font-semibold text-teal-50 transition hover:border-teal-300/40 hover:from-teal-500/30 hover:to-cyan-500/20"
+          >
+            <PictoIcon name="teacherPanel" size={32} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">Teacher Panel</span>
+              <span className="block truncate text-[10.5px] font-medium text-teal-100/65">Classes, live slides &amp; tests</span>
+            </span>
+            <ChevronRight size={15} className="shrink-0 opacity-70 transition group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+
         <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold sidebar-accent">
             {isSuper ? <Crown size={13} /> : <ShieldCheck size={13} />} {isSuper ? 'Super admin access' : 'Admin access'}
           </p>
           <p className="mt-1 text-[11px] leading-5 sidebar-accent opacity-55">
             {isSuper
-              ? 'You have full rights: manage students, admin accounts and languages, and monitor every study diary.'
-              : 'Admins manage student accounts and monitor moods, journals and study diaries. Only super admins can manage admins and languages.'}
+              ? 'You have full rights: manage students, admin accounts and languages, monitor every study diary, and open the Teacher Panel from Workspaces.'
+              : 'Admins manage student accounts, monitor moods, journals and study diaries, and can open the Teacher Panel from Workspaces.'}
           </p>
         </div>
       </nav>
@@ -925,6 +942,9 @@ export default function AdminPanel() {
             >
               {canManageAdmins ? <Crown size={12} /> : <ShieldCheck size={12} />} {canManageAdmins ? 'Super admin' : 'Admin'}
             </span>
+            <Link to="/teacher" className="btn-soft hidden px-3.5 py-2 text-xs sm:inline-flex" title="Open the Teacher Panel with your admin session">
+              <PictoIcon name="teacherPanel" size={20} /> Teacher Panel
+            </Link>
             <ReminderBell mode="admin" onOpenDiary={() => selectTab('diary')} />
             <button type="button" onClick={refreshCurrent} className="btn-soft px-3 py-2 text-xs" disabled={busy}>
               {busy ? <Spinner size={14} /> : <RefreshCw size={14} />}
@@ -952,7 +972,7 @@ export default function AdminPanel() {
                     {tab === 'admins' && 'Admin Accounts'}
                   </h1>
                   <span className="chip chip-primary">
-                    <currentTab.icon size={12} /> {currentTab.sub}
+                    <PictoIcon name={currentTab.picto} size={16} /> {currentTab.sub}
                   </span>
                 </div>
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">

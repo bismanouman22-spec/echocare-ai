@@ -1,24 +1,24 @@
 import {
+  ArrowRight,
+  Crown,
+  ExternalLink,
   GraduationCap,
-  LayoutDashboard,
+  KeyRound,
   LogOut,
   Menu,
-  MonitorPlay,
   ShieldCheck,
-  Users,
   X,
-  BookMarked,
-  ClipboardList,
-  ExternalLink,
-  KeyRound,
-  ArrowRight,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTeacherAuth } from '../../context/TeacherAuthContext'
 import { initials } from '../../lib/format'
+import { isAdminTeacherSession } from '../../lib/teacherApi'
+import { getAdminProfile } from '../../lib/adminApi'
 import { Ambient } from '../Ambient'
 import { Logo } from '../Logo'
+import { PictoIcon } from '../PictoIcon'
+import type { PictoName } from '../PictoIcon'
 import { ScrollProgress } from '../ScrollProgress'
 import { ThemePicker } from '../ThemePicker'
 import { Toast } from '../ui'
@@ -29,13 +29,13 @@ export interface TeacherOutletContext {
   notify: TeacherNotify
 }
 
-const NAV: { to: string; label: string; sub: string; icon: typeof Users; end?: boolean }[] = [
-  { to: '/teacher', label: 'Overview', sub: 'Today at a glance', icon: LayoutDashboard, end: true },
-  { to: '/teacher/live', label: 'Live Class', sub: 'Present & project slides', icon: MonitorPlay },
-  { to: '/teacher/students', label: 'Students', sub: 'Gmail enrollment & invites', icon: Users },
-  { to: '/teacher/subjects', label: 'Subjects', sub: 'Classes you teach', icon: BookMarked },
-  { to: '/teacher/tests', label: 'Tests', sub: 'Create, publish & grade', icon: ClipboardList },
-  { to: '/teacher/security', label: 'Security', sub: 'Password & sessions', icon: ShieldCheck },
+const NAV: { to: string; label: string; sub: string; picto: PictoName; end?: boolean }[] = [
+  { to: '/teacher', label: 'Overview', sub: 'Today at a glance', picto: 'teacherOverview', end: true },
+  { to: '/teacher/live', label: 'Live Class', sub: 'Present & project slides', picto: 'teacherLive' },
+  { to: '/teacher/students', label: 'Students', sub: 'Gmail enrollment & invites', picto: 'teacherStudents' },
+  { to: '/teacher/subjects', label: 'Subjects', sub: 'Classes you teach', picto: 'teacherSubjects' },
+  { to: '/teacher/tests', label: 'Tests', sub: 'Create, publish & grade', picto: 'teacherTests' },
+  { to: '/teacher/security', label: 'Security', sub: 'Password & sessions', picto: 'teacherSecurity' },
 ]
 
 const PAGE_TITLES: Record<string, string> = {
@@ -50,8 +50,14 @@ const PAGE_TITLES: Record<string, string> = {
 function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { teacher, logout } = useTeacherAuth()
   const navigate = useNavigate()
+  const viaAdmin = isAdminTeacherSession()
+  const adminRole = getAdminProfile()?.role === 'super_admin' ? 'Super admin' : 'Admin'
 
   const signOut = () => {
+    if (viaAdmin) {
+      navigate('/admin')
+      return
+    }
     logout()
     navigate('/teacher/login', { replace: true })
   }
@@ -94,7 +100,7 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
             >
               {({ isActive }) => (
                 <>
-                  <item.icon size={18} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                  <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{item.label}</span>
                     <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'text-teal-100/45'}`}>
@@ -107,12 +113,14 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </div>
 
-        <div className="mt-4 rounded-2xl border border-teal-300/15 bg-teal-300/[0.07] p-3.5">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-100">
-            <ShieldCheck size={13} /> Teacher workspace
+        <div className={`mt-4 rounded-2xl border p-3.5 ${viaAdmin ? 'border-amber-300/25 bg-amber-300/[0.08]' : 'border-teal-300/15 bg-teal-300/[0.07]'}`}>
+          <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${viaAdmin ? 'text-amber-100' : 'text-teal-100'}`}>
+            {viaAdmin ? <Crown size={13} /> : <ShieldCheck size={13} />} {viaAdmin ? `${adminRole} access` : 'Teacher workspace'}
           </p>
-          <p className="mt-1 text-[11px] leading-5 text-teal-100/60">
-            Students only see live classes and tests for classes you enroll them in. Invitations are sent to Gmail addresses.
+          <p className={`mt-1 text-[11px] leading-5 ${viaAdmin ? 'text-amber-100/65' : 'text-teal-100/60'}`}>
+            {viaAdmin
+              ? 'You opened the Teacher Panel with your admin session. Everything you create here lives in your own teacher workspace.'
+              : 'Students only see live classes and tests for classes you enroll them in. Invitations are sent to Gmail addresses.'}
           </p>
         </div>
       </nav>
@@ -129,22 +137,34 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
           <button
             type="button"
             onClick={signOut}
-            title="Sign out"
-            aria-label="Sign out of teacher panel"
+            title={viaAdmin ? 'Back to Admin Console' : 'Sign out'}
+            aria-label={viaAdmin ? 'Back to Admin Console' : 'Sign out of teacher panel'}
             className="cursor-pointer rounded-lg p-1.5 text-teal-100/60 transition hover:bg-white/10 hover:text-white"
           >
-            <LogOut size={16} />
+            {viaAdmin ? <ArrowRight size={16} /> : <LogOut size={16} />}
           </button>
         </div>
-        <Link
-          to="/"
-          className="flex items-center justify-between rounded-xl px-3 py-2 text-[11px] font-semibold text-teal-100/65 transition hover:bg-white/[0.06] hover:text-white"
-        >
-          <span className="flex items-center gap-1.5">
-            <GraduationCap size={13} /> Student portal
-          </span>
-          <ExternalLink size={12} />
-        </Link>
+        {viaAdmin ? (
+          <Link
+            to="/admin"
+            className="flex items-center justify-between rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-[11px] font-semibold text-amber-100/80 transition hover:bg-amber-300/[0.12] hover:text-white"
+          >
+            <span className="flex items-center gap-1.5">
+              <Crown size={13} /> Back to Admin Console
+            </span>
+            <ExternalLink size={12} />
+          </Link>
+        ) : (
+          <Link
+            to="/"
+            className="flex items-center justify-between rounded-xl px-3 py-2 text-[11px] font-semibold text-teal-100/65 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <span className="flex items-center gap-1.5">
+              <GraduationCap size={13} /> Student portal
+            </span>
+            <ExternalLink size={12} />
+          </Link>
+        )}
       </div>
     </div>
   )
@@ -153,6 +173,8 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
 export function TeacherShell() {
   const location = useLocation()
   const { teacher } = useTeacherAuth()
+  const viaAdmin = isAdminTeacherSession()
+  const adminRole = getAdminProfile()?.role === 'super_admin' ? 'Super admin' : 'Admin'
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' | 'warn' } | null>(null)
 
@@ -222,6 +244,11 @@ export function TeacherShell() {
             <p className="truncate text-sm font-bold text-ink">{pageTitle}</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {viaAdmin && (
+              <span className="hidden items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-semibold text-amber-700 sm:inline-flex dark:text-amber-300">
+                {adminRole === 'Super admin' ? <Crown size={12} /> : <ShieldCheck size={12} />} {adminRole}
+              </span>
+            )}
             <span className="hidden items-center gap-1.5 rounded-full border border-teal-500/25 bg-teal-500/10 px-3 py-1.5 text-[11px] font-semibold text-teal-700 sm:inline-flex dark:text-teal-300">
               {teacher?.school || 'Teacher account'}
             </span>

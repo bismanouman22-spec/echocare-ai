@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import os
 import time
+from datetime import datetime, timezone
 from typing import Optional
 
 import jwt
@@ -150,13 +151,66 @@ def teacher_from_token(token: str) -> Optional[dict]:
     return account
 
 
+def _admin_teacher_workspace(admin: dict, token: str) -> Optional[dict]:
+    """Map an admin account to a teacher workspace so admins can use every teacher-panel feature."""
+    email = str(admin.get("email") or "").strip().lower()
+    if not email:
+        return None
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM teacher_accounts WHERE email = ?", (email,)).fetchone()
+        if row is None:
+            now = datetime.now(timezone.utc).isoformat()
+            cursor = conn.execute(
+                """INSERT INTO teacher_accounts
+                   (name, email, password_hash, school, phone, is_active, token_version, must_change_password, created_by, created_at, updated_at)
+                   VALUES (?, ?, ?, '', '', 1, 1, 0, ?, ?, ?)""",
+                (
+                    admin.get("name") or "Administrator",
+                    email,
+                    hash_password(os.urandom(24).hex()),
+                    "admin" if admin.get("role") != "super_admin" else "super_admin",
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM teacher_accounts WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        elif not row["is_active"]:
+            now = datetime.now(timezone.utc).isoformat()
+            conn.execute("UPDATE teacher_accounts SET is_active = 1, updated_at = ? WHERE id = ?", (now, row["id"]))
+            conn.commit()
+            row = conn.execute("SELECT * FROM teacher_accounts WHERE id = ?", (row["id"],)).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    account = dict(row)
+    account["via_admin"] = True
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        expires = int(payload.get("exp") or 0)
+    except Exception:
+        expires = 0
+    if expires:
+        account["token_expires_at"] = expires
+        account["token_issued_at"] = expires - ADMIN_TOKEN_LIFETIME_SECONDS
+    return account
+
+
 async def current_teacher(authorization: Optional[str] = Header(default=None)) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Teacher authentication required")
-    teacher = teacher_from_token(authorization[7:].strip())
-    if not teacher:
-        raise HTTPException(status_code=401, detail="Teacher session expired — please sign in again")
-    return teacher
+    token = authorization[7:].strip()
+    teacher = teacher_from_token(token)
+    if teacher:
+        return teacher
+    admin = admin_from_token(token)
+    if admin:
+        workspace = _admin_teacher_workspace(admin, token)
+        if workspace:
+            return workspace
+    raise HTTPException(status_code=401, detail="Teacher session expired — please sign in again")
 
 
 async def current_classroom_principal(authorization: Optional[str] = Header(default=None)) -> dict:
