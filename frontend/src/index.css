@@ -1185,6 +1185,70 @@ html[data-theme="coral"] {
   .hero-accent {
     color: var(--hero-accent);
   }
+
+  /* Dashboard hero artwork and glass surfaces */
+  .hero-panel {
+    isolation: isolate;
+  }
+  .hero-mesh {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(color-mix(in srgb, #fff 7%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, #fff 7%, transparent) 1px, transparent 1px),
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.22) 1px, transparent 1.5px);
+    background-size: 52px 52px, 52px 52px, 22px 22px;
+    -webkit-mask-image: radial-gradient(ellipse 82% 100% at 22% 32%, #000 0%, transparent 76%);
+    mask-image: radial-gradient(ellipse 82% 100% at 22% 32%, #000 0%, transparent 76%);
+    opacity: 0.55;
+    animation: mesh-pan 46s linear infinite;
+  }
+  .hero-beam {
+    position: absolute;
+    top: -40%;
+    left: -10%;
+    width: 52%;
+    height: 190%;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.14) 45%, rgba(255, 255, 255, 0.03) 56%, transparent 100%);
+    filter: blur(16px);
+    animation: hero-beam-sweep 13s ease-in-out infinite alternate;
+  }
+  .hero-visual {
+    background: #07051a;
+    box-shadow:
+      0 32px 70px -30px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  .hero-visual img {
+    transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hero-visual:hover img {
+    transform: scale(1.04);
+  }
+  .hero-shine {
+    background: linear-gradient(118deg, transparent 22%, rgba(255, 255, 255, 0.12) 46%, transparent 62%);
+    background-size: 260% 100%;
+    animation: hero-shine-move 10s ease-in-out infinite;
+  }
+  .hero-stat {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.04) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 10px 24px -14px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(16px);
+    transition:
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.3s ease,
+      background 0.3s ease;
+  }
+  .hero-stat:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255, 255, 255, 0.45);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 55%, rgba(255, 255, 255, 0.06) 100%);
+  }
   .hero-glow {
     background-image: linear-gradient(135deg, color-mix(in srgb, var(--grad-a) 30%, transparent), color-mix(in srgb, var(--grad-c) 20%, transparent), transparent);
   }
@@ -2113,6 +2177,119 @@ html[data-theme="coral"] {
   100% { transform: translate3d(3%, -18px, 0) scaleX(1.05); }
 }
 
+@keyframes mesh-pan {
+  from { background-position: 0 0, 0 0, 0 0; }
+  to { background-position: 52px 52px, 52px 52px, 22px 22px; }
+}
+@keyframes hero-beam-sweep {
+  0% { transform: translateX(-12%) rotate(14deg); opacity: 0.45; }
+  100% { transform: translateX(30%) rotate(14deg); opacity: 0.9; }
+}
+@keyframes hero-shine-move {
+  0%, 100% { background-position: 145% 0; }
+  50% { background-position: -45% 0; }
+}
+@keyframes streak-glide {
+  0% { transform: translate3d(-20vw, 0, 0) rotate(-18deg); opacity: 0; }
+  7% { opacity: 0.75; }
+  24% { transform: translate3d(58vw, -14vh, 0) rotate(-18deg); opacity: 0; }
+  100% { transform: translate3d(58vw, -14vh, 0) rotate(-18deg); opacity: 0; }
+}
+
+/* Upgraded live wallpaper: aurora ribbons, glowing horizon, perspective grid, light streaks and soft grain */
+.ambient-horizon {
+  position: absolute;
+  top: -28vh;
+  left: -10vw;
+  width: 120vw;
+  height: 75vh;
+  background:
+    radial-gradient(50% 52% at 32% 55%, color-mix(in srgb, var(--grad-a) 34%, transparent), transparent 72%),
+    radial-gradient(46% 50% at 68% 48%, color-mix(in srgb, var(--grad-c) 28%, transparent), transparent 72%);
+  filter: blur(68px);
+  opacity: 0.72;
+  animation: breathe-soft 16s ease-in-out infinite;
+}
+.ambient-aurora {
+  position: absolute;
+  inset: -25%;
+  opacity: 0.55;
+  filter: blur(80px);
+  pointer-events: none;
+}
+.ambient-aurora-band {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+.ambient-aurora-1 {
+  width: 85vw;
+  height: 36vw;
+  left: -10%;
+  top: 2%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--grad-a) 42%, transparent), transparent 72%);
+  animation: aurora-sway 26s ease-in-out infinite;
+}
+.ambient-aurora-2 {
+  width: 75vw;
+  height: 34vw;
+  right: -15%;
+  top: 24%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--grad-c) 38%, transparent), transparent 72%);
+  animation: aurora-sway 32s ease-in-out -8s infinite reverse;
+}
+.ambient-aurora-3 {
+  width: 90vw;
+  height: 38vw;
+  left: 10%;
+  bottom: -6%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--grad-b) 32%, transparent), transparent 72%);
+  animation: aurora-sway 38s ease-in-out -16s infinite;
+}
+.ambient-grid {
+  position: absolute;
+  inset: -2px;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--c-primary) 12%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--c-primary) 12%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 42%, #000 0%, transparent 80%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 42%, #000 0%, transparent 80%);
+  opacity: 0.5;
+  animation: grid-pan 60s linear infinite;
+}
+.ambient-streaks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ambient-streak {
+  position: absolute;
+  width: 220px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--grad-c) 80%, white), transparent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--grad-c) 70%, transparent));
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: streak-glide 24s linear infinite;
+}
+.ambient-streak-1 { top: 24%; left: 6%; animation-delay: -3s; }
+.ambient-streak-2 { top: 58%; left: 48%; width: 160px; animation-delay: -11s; animation-duration: 30s; }
+.ambient-streak-3 { top: 78%; left: 20%; width: 190px; animation-delay: -19s; animation-duration: 27s; }
+.ambient-noise {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.05;
+  mix-blend-mode: soft-light;
+}
+html[data-mode="light"] .ambient-aurora { opacity: 0.36; }
+html[data-mode="light"] .ambient-horizon { opacity: 0.46; }
+html[data-mode="light"] .ambient-blob { opacity: 0.42; }
+html[data-mode="light"] .ambient-grid { opacity: 0.38; }
+html[data-mode="light"] .ambient-noise { opacity: 0.035; }
+
 /* Scroll progress bar */
 .scroll-progress {
   position: fixed;
@@ -2311,6 +2488,12 @@ html[data-theme="coral"] {
   .ambient-particle,
   .ambient-doodle,
   .ambient-study-item,
+  .ambient-aurora-band,
+  .ambient-horizon,
+  .ambient-streak,
+  .hero-beam,
+  .hero-shine,
+  .hero-mesh,
   .calm-halo::before,
   .sheen-sweep::after,
   .header-live::after,

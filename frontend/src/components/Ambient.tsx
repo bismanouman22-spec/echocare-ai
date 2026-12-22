@@ -14,51 +14,64 @@ type Tone = 'a' | 'b' | 'c'
 
 /* Soft fireflies that drift slowly through the background. */
 const PARTICLES: { left: number; top: number; size: number; delay: number; duration: number; tone: Tone; o: number }[] = [
-  { left: 6, top: 66, size: 4, delay: -2, duration: 22, tone: 'a', o: 0.55 },
-  { left: 14, top: 26, size: 3, delay: -8, duration: 26, tone: 'b', o: 0.5 },
-  { left: 22, top: 80, size: 5, delay: -13, duration: 24, tone: 'c', o: 0.5 },
-  { left: 30, top: 44, size: 3, delay: -5, duration: 28, tone: 'a', o: 0.45 },
+  { left: 6, top: 66, size: 4, delay: -2, duration: 22, tone: 'a', o: 0.6 },
+  { left: 14, top: 26, size: 3, delay: -8, duration: 26, tone: 'b', o: 0.55 },
+  { left: 22, top: 80, size: 5, delay: -13, duration: 24, tone: 'c', o: 0.55 },
+  { left: 30, top: 44, size: 3, delay: -5, duration: 28, tone: 'a', o: 0.5 },
   { left: 38, top: 18, size: 4, delay: -17, duration: 25, tone: 'b', o: 0.55 },
-  { left: 47, top: 72, size: 3, delay: -10, duration: 29, tone: 'c', o: 0.45 },
-  { left: 55, top: 36, size: 5, delay: -21, duration: 26, tone: 'a', o: 0.5 },
-  { left: 62, top: 86, size: 4, delay: -6, duration: 22, tone: 'b', o: 0.5 },
-  { left: 70, top: 20, size: 3, delay: -15, duration: 27, tone: 'c', o: 0.45 },
-  { left: 78, top: 58, size: 4, delay: -11, duration: 24, tone: 'a', o: 0.55 },
-  { left: 85, top: 32, size: 5, delay: -23, duration: 28, tone: 'b', o: 0.45 },
-  { left: 92, top: 76, size: 3, delay: -4, duration: 23, tone: 'c', o: 0.5 },
+  { left: 47, top: 72, size: 3, delay: -10, duration: 29, tone: 'c', o: 0.5 },
+  { left: 55, top: 36, size: 5, delay: -21, duration: 26, tone: 'a', o: 0.55 },
+  { left: 62, top: 86, size: 4, delay: -6, duration: 22, tone: 'b', o: 0.6 },
+  { left: 70, top: 20, size: 3, delay: -15, duration: 27, tone: 'c', o: 0.5 },
+  { left: 78, top: 58, size: 4, delay: -11, duration: 24, tone: 'a', o: 0.6 },
+  { left: 85, top: 32, size: 5, delay: -23, duration: 28, tone: 'b', o: 0.55 },
+  { left: 92, top: 76, size: 3, delay: -4, duration: 23, tone: 'c', o: 0.55 },
+  { left: 18, top: 12, size: 2.5, delay: -19, duration: 31, tone: 'c', o: 0.45 },
+  { left: 44, top: 52, size: 2.5, delay: -9, duration: 33, tone: 'b', o: 0.4 },
+  { left: 66, top: 64, size: 3.5, delay: -26, duration: 30, tone: 'a', o: 0.5 },
+  { left: 80, top: 10, size: 2.5, delay: -14, duration: 32, tone: 'a', o: 0.45 },
+  { left: 34, top: 90, size: 4, delay: -7, duration: 27, tone: 'c', o: 0.5 },
+  { left: 96, top: 50, size: 3, delay: -22, duration: 25, tone: 'b', o: 0.5 },
 ]
 
 /* A handful of faint subject doodles for a calm study-space feel. */
 const FORMULAS: { text: string; left: number; top: number; size: number; rot: number; dur: number; delay: number; tone: Tone; o: number }[] = [
-  { text: 'E = mc²', left: 7, top: 18, size: 20, rot: -8, dur: 22, delay: -3, tone: 'a', o: 0.13 },
-  { text: 'a² + b² = c²', left: 76, top: 12, size: 16, rot: 6, dur: 26, delay: -9, tone: 'b', o: 0.12 },
-  { text: 'πr²', left: 87, top: 40, size: 22, rot: -10, dur: 24, delay: -14, tone: 'c', o: 0.12 },
-  { text: 'H₂O', left: 10, top: 74, size: 20, rot: 7, dur: 25, delay: -6, tone: 'c', o: 0.12 },
-  { text: 'F = ma', left: 84, top: 80, size: 16, rot: -6, dur: 23, delay: -17, tone: 'b', o: 0.12 },
-  { text: '∫ f(x) dx', left: 3, top: 46, size: 17, rot: -4, dur: 28, delay: -20, tone: 'b', o: 0.11 },
-  { text: '∑ xᵢ', left: 40, top: 8, size: 17, rot: 4, dur: 27, delay: -11, tone: 'a', o: 0.1 },
-  { text: 'C₆H₁₂O₆', left: 56, top: 88, size: 15, rot: 6, dur: 26, delay: -19, tone: 'c', o: 0.1 },
+  { text: 'E = mc²', left: 7, top: 18, size: 20, rot: -8, dur: 22, delay: -3, tone: 'a', o: 0.14 },
+  { text: 'a² + b² = c²', left: 76, top: 12, size: 16, rot: 6, dur: 26, delay: -9, tone: 'b', o: 0.13 },
+  { text: 'πr²', left: 87, top: 40, size: 22, rot: -10, dur: 24, delay: -14, tone: 'c', o: 0.13 },
+  { text: 'H₂O', left: 10, top: 74, size: 20, rot: 7, dur: 25, delay: -6, tone: 'c', o: 0.13 },
+  { text: 'F = ma', left: 84, top: 80, size: 16, rot: -6, dur: 23, delay: -17, tone: 'b', o: 0.13 },
+  { text: '∫ f(x) dx', left: 3, top: 46, size: 17, rot: -4, dur: 28, delay: -20, tone: 'b', o: 0.12 },
+  { text: '∑ xᵢ', left: 40, top: 8, size: 17, rot: 4, dur: 27, delay: -11, tone: 'a', o: 0.11 },
+  { text: 'C₆H₁₂O₆', left: 56, top: 88, size: 15, rot: 6, dur: 26, delay: -19, tone: 'c', o: 0.11 },
 ]
 
 const STUDY_ITEMS: { icon: typeof BookOpen; left: number; top: number; size: number; rot: number; dur: number; delay: number; tone: Tone; o: number }[] = [
-  { icon: BookOpen, left: 3, top: 9, size: 50, rot: -12, dur: 24, delay: -3, tone: 'a', o: 0.17 },
-  { icon: GraduationCap, left: 90, top: 13, size: 52, rot: 10, dur: 26, delay: -9, tone: 'b', o: 0.17 },
-  { icon: Lightbulb, left: 22, top: 86, size: 38, rot: -6, dur: 22, delay: -12, tone: 'c', o: 0.15 },
-  { icon: FlaskConical, left: 44, top: 92, size: 40, rot: -8, dur: 25, delay: -16, tone: 'b', o: 0.14 },
-  { icon: Atom, left: 14, top: 42, size: 44, rot: 0, dur: 28, delay: -7, tone: 'b', o: 0.14 },
-  { icon: Globe, left: 86, top: 64, size: 40, rot: 12, dur: 26, delay: -13, tone: 'a', o: 0.15 },
-  { icon: Compass, left: 70, top: 84, size: 38, rot: -14, dur: 24, delay: -5, tone: 'b', o: 0.14 },
-  { icon: Languages, left: 62, top: 24, size: 36, rot: -8, dur: 27, delay: -19, tone: 'c', o: 0.13 },
+  { icon: BookOpen, left: 3, top: 9, size: 50, rot: -12, dur: 24, delay: -3, tone: 'a', o: 0.2 },
+  { icon: GraduationCap, left: 90, top: 13, size: 52, rot: 10, dur: 26, delay: -9, tone: 'b', o: 0.2 },
+  { icon: Lightbulb, left: 22, top: 86, size: 38, rot: -6, dur: 22, delay: -12, tone: 'c', o: 0.18 },
+  { icon: FlaskConical, left: 44, top: 92, size: 40, rot: -8, dur: 25, delay: -16, tone: 'b', o: 0.17 },
+  { icon: Atom, left: 14, top: 42, size: 44, rot: 0, dur: 28, delay: -7, tone: 'b', o: 0.17 },
+  { icon: Globe, left: 86, top: 64, size: 40, rot: 12, dur: 26, delay: -13, tone: 'a', o: 0.18 },
+  { icon: Compass, left: 70, top: 84, size: 38, rot: -14, dur: 24, delay: -5, tone: 'b', o: 0.17 },
+  { icon: Languages, left: 62, top: 24, size: 36, rot: -8, dur: 27, delay: -19, tone: 'c', o: 0.16 },
 ]
 
 export function Ambient() {
   return (
     <div className="ambient" aria-hidden="true">
-      <div className="ambient-paper" />
-      <div className="ambient-ring" />
+      <div className="ambient-horizon" />
+      <div className="ambient-aurora">
+        <span className="ambient-aurora-band ambient-aurora-1" />
+        <span className="ambient-aurora-band ambient-aurora-2" />
+        <span className="ambient-aurora-band ambient-aurora-3" />
+      </div>
       <div className="ambient-blob ambient-blob-1" />
       <div className="ambient-blob ambient-blob-2" />
       <div className="ambient-blob ambient-blob-3" />
+      <div className="ambient-ring" />
+      <div className="ambient-grid" />
+      <div className="ambient-paper" />
       <div className="ambient-formulas">
         {FORMULAS.map((formula) => (
           <span
@@ -125,11 +138,17 @@ export function Ambient() {
           />
         ))}
       </div>
+      <div className="ambient-streaks">
+        <span className="ambient-streak ambient-streak-1" />
+        <span className="ambient-streak ambient-streak-2" />
+        <span className="ambient-streak ambient-streak-3" />
+      </div>
       <div className="ambient-waves">
         <span className="ambient-wave ambient-wave-1" />
         <span className="ambient-wave ambient-wave-2" />
         <span className="ambient-wave ambient-wave-3" />
       </div>
+      <div className="ambient-noise" />
     </div>
   )
 }

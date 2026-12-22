@@ -284,47 +284,105 @@ export default function Dashboard() {
       )}
 
       {/* Hero */}
-      <section className="hero-panel animated-border shadow-brand-lg calm-halo relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8">
-        <div className="orb -right-16 -top-20 h-72 w-72 opacity-40 animate-breathe" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
-        <div className="orb -bottom-24 left-1/3 h-64 w-64 opacity-35" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-4s' }} />
-        <div className="animate-spin-slow pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-dashed border-white/10" aria-hidden="true" />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <section className="hero-panel animated-border shadow-brand-lg calm-halo relative mb-6 overflow-hidden rounded-[30px] text-white">
+        <div className="hero-mesh" aria-hidden="true" />
+        <div className="hero-beam" aria-hidden="true" />
+        <div
+          className="animate-breathe pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full opacity-50 blur-3xl"
+          style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full opacity-40 blur-3xl"
+          style={{ background: 'radial-gradient(circle, var(--grad-a) 0%, transparent 70%)' }}
+          aria-hidden="true"
+        />
+        <div className="animate-spin-slow pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full border border-dashed border-white/10" aria-hidden="true" />
+
+        <div className="relative grid gap-7 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-9 lg:p-9">
           <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 hero-accent rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[11px] font-semibold backdrop-blur">
-              <Sparkles size={12} className="animate-sparkle" /> Your calm study space
-            </p>
-            <h2 className="mt-4 text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-[30px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[11px] font-semibold tracking-wide backdrop-blur-md">
+                <Sparkles size={13} className="animate-sparkle text-[color:var(--hero-accent)]" />
+                <span className="hero-accent">Your calm study space</span>
+              </p>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                </span>
+                Ready to listen
+              </span>
+            </div>
+
+            <h2 className="mt-4 text-balance text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-[36px] lg:text-[40px]">
               Everything from today&apos;s lecture,
               <span className="text-gradient"> made simple.</span>
             </h2>
-            <p className="mt-3 hero-accent max-w-xl text-sm leading-6 opacity-80">
+            <p className="hero-accent mt-3.5 max-w-xl text-[13.5px] leading-7 opacity-80 sm:text-sm">
               Record a class or upload an audio file. EchoCare writes the transcript, translates it, explains the
               difficult parts and builds your notes and practice — automatically.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link to="/live" className="btn bg-white text-[color:var(--hero-from)] hover:bg-white/90">
-                <PictoIcon name="live" size={20} /> Start live lecture
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                to="/live"
+                className="group inline-flex items-center gap-2.5 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-[color:var(--hero-from)] shadow-[0_14px_34px_-12px_rgba(255,255,255,0.6)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-12px_rgba(255,255,255,0.8)]"
+              >
+                <PictoIcon name="live" size={24} className="transition-transform duration-300 group-hover:scale-110" />
+                Start live lecture
+                <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-0.5" />
               </Link>
-              <Link to="/assistant" className="btn border border-white/15 bg-white/10 text-white hover:bg-white/15">
-                <PictoIcon name="assistant" size={20} /> Ask Echo AI
+              <Link
+                to="/assistant"
+                className="group inline-flex items-center gap-2.5 rounded-2xl border border-white/20 bg-white/[0.09] px-5 py-3 text-sm font-bold text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-white/40 hover:bg-white/[0.16]"
+              >
+                <PictoIcon name="assistant" size={24} className="transition-transform duration-300 group-hover:scale-110" />
+                Ask Echo AI
               </Link>
             </div>
+
+            <div className="hero-accent mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11.5px] font-medium opacity-75">
+              {['Live transcription & translation', 'Slides beside the transcript', 'Notes & flashcards automatically'].map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={13} className="text-emerald-300" /> {item}
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="grid shrink-0 grid-cols-3 gap-2.5 lg:gap-3">
-            {[
-              { label: 'Words heard', value: words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words) },
-              { label: 'Sentences', value: String(stats?.segment_count ?? 0) },
-              { label: 'Subjects', value: String(stats?.subjects.length ?? 0) },
-            ].map((item, index) => (
-              <div
-                key={item.label}
-                className="animate-float-soft rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-center backdrop-blur"
-                style={{ animationDelay: `${index * -1.5}s` }}
-              >
-                <p className="text-xl font-extrabold">{loading ? '—' : item.value}</p>
-                <p className="mt-0.5 hero-accent text-[10px] font-semibold uppercase tracking-wider opacity-70">{item.label}</p>
+
+          <div className="hero-visual relative overflow-hidden rounded-3xl border border-white/15">
+            <img
+              src="/images/hero-study.webp"
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+              loading="eager"
+              decoding="async"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#050316]/95 via-[#050316]/35 to-[#050316]/10" />
+            <div className="hero-shine pointer-events-none absolute inset-0" aria-hidden="true" />
+            <div className="relative flex min-h-[230px] flex-col justify-between gap-5 p-4 sm:min-h-[252px] sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/85 backdrop-blur-md">
+                  <Layers size={12} className="text-[color:var(--hero-accent)]" /> Today at a glance
+                </span>
+                <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[10.5px] font-semibold text-white/80 backdrop-blur-md sm:inline-flex">
+                  <Sparkles size={12} className="text-[color:var(--hero-accent)]" /> AI powered
+                </span>
               </div>
-            ))}
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                {[
+                  { label: 'Words heard', value: words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words) },
+                  { label: 'Sentences', value: String(stats?.segment_count ?? 0) },
+                  { label: 'Subjects', value: String(stats?.subjects.length ?? 0) },
+                ].map((item) => (
+                  <div key={item.label} className="hero-stat rounded-2xl px-2.5 py-3 text-center sm:px-3 sm:py-3.5">
+                    <p className="text-[22px] font-extrabold leading-none tracking-tight sm:text-2xl">{loading ? '—' : item.value}</p>
+                    <p className="hero-accent mt-1.5 text-[9px] font-bold uppercase tracking-[0.12em] opacity-75 sm:text-[9.5px]">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>

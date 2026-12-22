@@ -107,9 +107,22 @@ const PICTO = {
 
 export type PictoName = keyof typeof PICTO
 
+/* Real rendered artwork for the most-used workspace shortcuts. */
+const PICTO_IMAGES: Partial<Record<PictoName, string>> = {
+  live: '/images/icons/live.webp',
+  audio: '/images/icons/audio.webp',
+  assistant: '/images/icons/assistant.webp',
+  notes: '/images/icons/notes.webp',
+  tools: '/images/icons/tools.webp',
+  planner: '/images/icons/planner.webp',
+  diary: '/images/icons/diary.webp',
+  tracker: '/images/icons/tracker.webp',
+  search: '/images/icons/search.webp',
+}
+
 /**
- * Glossy, image-style icon badge: a gradient tile with depth, rim light and a solid glyph.
- * Used on navigation, headers, feature cards and primary actions instead of bare line symbols.
+ * Glossy, image-style icon badge: a gradient tile with depth, rim light and a solid glyph,
+ * or a rendered 3D artwork tile for the main study shortcuts.
  */
 export function PictoIcon({
   name,
@@ -120,6 +133,18 @@ export function PictoIcon({
   size?: number
   className?: string
 }) {
+  const image = PICTO_IMAGES[name]
+  if (image) {
+    return (
+      <span
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[28%] shadow-[0_4px_12px_-3px_rgba(15,23,42,0.55)] ring-1 ring-white/15 ${className}`}
+        style={{ width: size, height: size }}
+        aria-hidden="true"
+      >
+        <img src={image} alt="" draggable={false} decoding="async" className="h-full w-full object-cover" />
+      </span>
+    )
+  }
   const def: PictoDef = PICTO[name]
   const Icon = def.icon
   const uid = useId()
