@@ -643,7 +643,7 @@ export default function LiveClassroom() {
     setSlidesLoading(true)
     try {
       const kind = slideKindForName(source.name)
-      if (!kind) throw new Error('Unsupported slide file. Please use a PDF or PowerPoint (.pptx) file.')
+      if (!kind) throw new Error('Unsupported file type. Choose a PDF, PowerPoint, Word, Excel, text, CSV or image file.')
       const loaded = await loadSlideDeck(source, kind)
       if (!mountedRef.current || token !== openingRef.current) {
         disposeSlideDeck(loaded)
@@ -1735,7 +1735,7 @@ export default function LiveClassroom() {
           setPickerOpen(false)
         }}
         title="Lecture slides"
-        subtitle="Open a PDF or PowerPoint deck beside your live translation"
+        subtitle="Open a presentation or document beside your live translation"
         icon={<Presentation size={18} />}
         size="lg"
       >

@@ -13,8 +13,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminApi, adminFetchBlob } from '../lib/adminApi'
-import { disposeSlideDeck, loadSlideDeck, validateSlideFile } from '../lib/slides'
-import type { LoadedSlideDeck, SlideDeckKind, SlideDeckSource } from '../lib/slides'
+import { SLIDE_ACCEPT, disposeSlideDeck, loadSlideDeck, slideKindLabel, slideMime, validateSlideFile } from '../lib/slides'
+import type { LoadedSlideDeck, SlideDeckSource } from '../lib/slides'
 import type { ClassroomSession } from '../lib/types'
 import { SlideViewer } from './SlideDeckViewer'
 import { Alert, Spinner } from './ui'
@@ -27,12 +27,6 @@ interface ClassroomState {
 
 function defaultClassTitle(): string {
   return `Live class — ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
-}
-
-function deckMime(kind: SlideDeckKind): string {
-  return kind === 'pdf'
-    ? 'application/pdf'
-    : 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 }
 
 export function AdminLiveClass({
@@ -226,14 +220,14 @@ export function AdminLiveClass({
   const startClass = async () => {
     const currentDeck = deckRef.current
     if (!currentDeck) {
-      setPickerError('Choose a PDF or PowerPoint presentation from your computer first.')
+      setPickerError('Choose a PDF, PowerPoint or document file from your computer first.')
       return
     }
     setBusy('start')
     setError('')
     try {
       const form = new FormData()
-      form.append('file', new File([currentDeck.file], currentDeck.name, { type: deckMime(currentDeck.kind) }))
+      form.append('file', new File([currentDeck.file], currentDeck.name, { type: slideMime(currentDeck.kind) }))
       form.append('title', title.trim() || defaultClassTitle())
       form.append('slide_index', String(slideIndexRef.current))
       form.append('total_slides', String(currentDeck.slideCount))
@@ -305,7 +299,7 @@ export function AdminLiveClass({
                 {live ? 'Live class is running' : 'Start a live class'}
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-6 text-muted">
-                Open a presentation from your desktop, press <strong className="font-semibold text-ink">Start class</strong>, and
+                Open a presentation or document from your desktop, press <strong className="font-semibold text-ink">Start class</strong>, and
                 every student signed in to Live Classroom will be activated automatically. The deck is uploaded to them and your
                 slide changes appear on their screens instantly.
               </p>
@@ -354,7 +348,7 @@ export function AdminLiveClass({
             {!live && (
               <button type="button" className="btn-soft px-4 py-2.5 text-xs" onClick={pickFile} disabled={preparing || busy !== null}>
                 {preparing ? <Spinner size={14} /> : <Upload size={14} />}
-                {preparing ? 'Opening presentation…' : deck ? 'Choose another presentation' : 'Open presentation'}
+                {preparing ? 'Opening document…' : deck ? 'Choose another document' : 'Open document'}
               </button>
             )}
             {live ? (
@@ -385,7 +379,7 @@ export function AdminLiveClass({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          accept={SLIDE_ACCEPT}
           className="hidden"
           onChange={(event) => {
             const file = event.target.files?.[0]
@@ -407,7 +401,7 @@ export function AdminLiveClass({
             <FileText size={13} className="mt-0.5 shrink-0 text-primary" />
             <span>
               Ready to share: <strong className="font-semibold text-ink">{deck.name}</strong> ({deck.slideCount}{' '}
-              {deck.slideCount === 1 ? 'slide' : 'slides'}, {deck.kind.toUpperCase()}). Starting a new class replaces any previous
+              {deck.slideCount === 1 ? 'page' : 'pages'}, {slideKindLabel(deck.kind)}). Starting a new class replaces any previous
               session and uploads this file to the server for your students.
             </span>
           </p>
@@ -442,13 +436,14 @@ export function AdminLiveClass({
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
             <Presentation size={26} />
           </span>
-          <p className="text-sm font-bold text-ink">No presentation selected yet</p>
+          <p className="text-sm font-bold text-ink">No presentation or document selected yet</p>
           <p className="max-w-md text-xs leading-6 text-muted">
-            Click <strong className="font-semibold text-ink">Open presentation</strong> to pick a PDF or PowerPoint (.pptx) file
-            from your desktop. You can preview every slide here before sharing it with the class.
+            Click <strong className="font-semibold text-ink">Open document</strong> to pick a PDF, PowerPoint, Word, Excel,
+            text or image file from your desktop. You can preview every page here — and enlarge it fullscreen for a projector —
+            before sharing it with the class.
           </p>
           <button type="button" className="btn-primary px-4 py-2.5 text-xs" onClick={pickFile} disabled={preparing}>
-            <Upload size={14} /> Open presentation
+            <Upload size={14} /> Open document
           </button>
           {pickerError && (
             <p className="max-w-md text-[11.5px] leading-5 text-bad">

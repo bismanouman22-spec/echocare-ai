@@ -179,6 +179,9 @@ CREATE TABLE IF NOT EXISTS classroom_sessions (
     title TEXT NOT NULL,
     admin_email TEXT NOT NULL DEFAULT '',
     admin_name TEXT NOT NULL DEFAULT '',
+    teacher_id INTEGER NOT NULL DEFAULT 0,
+    subject_id INTEGER,
+    class_name TEXT NOT NULL DEFAULT '',
     deck_name TEXT NOT NULL,
     deck_kind TEXT NOT NULL,
     deck_path TEXT NOT NULL,
@@ -190,8 +193,124 @@ CREATE TABLE IF NOT EXISTS classroom_sessions (
     ended_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS teacher_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    school TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    token_version INTEGER NOT NULL DEFAULT 1,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    last_login_at TEXT,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS teacher_login_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER REFERENCES teacher_accounts(id) ON DELETE SET NULL,
+    email TEXT NOT NULL COLLATE NOCASE,
+    ip TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    success INTEGER NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS teacher_subjects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL REFERENCES teacher_accounts(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    code TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT 'violet',
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE(teacher_id, name COLLATE NOCASE)
+);
+
+CREATE TABLE IF NOT EXISTS teacher_students (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL REFERENCES teacher_accounts(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL COLLATE NOCASE,
+    roll_no TEXT NOT NULL DEFAULT '',
+    class_name TEXT NOT NULL DEFAULT '',
+    invite_code TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'invited',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(teacher_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS teacher_student_subjects (
+    student_id INTEGER NOT NULL REFERENCES teacher_students(id) ON DELETE CASCADE,
+    subject_id INTEGER NOT NULL REFERENCES teacher_subjects(id) ON DELETE CASCADE,
+    PRIMARY KEY (student_id, subject_id)
+);
+
+CREATE TABLE IF NOT EXISTS teacher_tests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    teacher_id INTEGER NOT NULL REFERENCES teacher_accounts(id) ON DELETE CASCADE,
+    subject_id INTEGER REFERENCES teacher_subjects(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    instructions TEXT NOT NULL DEFAULT '',
+    class_name TEXT NOT NULL DEFAULT '',
+    duration_minutes INTEGER NOT NULL DEFAULT 0,
+    opens_at TEXT NOT NULL DEFAULT '',
+    due_at TEXT NOT NULL DEFAULT '',
+    max_attempts INTEGER NOT NULL DEFAULT 1,
+    access_code TEXT NOT NULL DEFAULT '',
+    shuffle_questions INTEGER NOT NULL DEFAULT 0,
+    show_results INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    published_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS teacher_test_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    test_id INTEGER NOT NULL REFERENCES teacher_tests(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL DEFAULT 'mcq',
+    prompt TEXT NOT NULL,
+    options TEXT NOT NULL DEFAULT '[]',
+    correct_answer TEXT NOT NULL DEFAULT '',
+    points REAL NOT NULL DEFAULT 1,
+    explanation TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS teacher_test_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    test_id INTEGER NOT NULL REFERENCES teacher_tests(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES teacher_students(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    status TEXT NOT NULL DEFAULT 'in_progress',
+    answers TEXT NOT NULL DEFAULT '{}',
+    score REAL NOT NULL DEFAULT 0,
+    max_score REAL NOT NULL DEFAULT 0,
+    tab_switches INTEGER NOT NULL DEFAULT 0,
+    auto_submitted INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    submitted_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_contact_created ON contact_messages(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_classroom_status ON classroom_sessions(status);
+CREATE INDEX IF NOT EXISTS idx_classroom_teacher ON classroom_sessions(teacher_id, status);
+CREATE INDEX IF NOT EXISTS idx_teacher_events_email ON teacher_login_events(email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_teacher_students_teacher ON teacher_students(teacher_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_teacher_students_user ON teacher_students(user_id);
+CREATE INDEX IF NOT EXISTS idx_teacher_subjects_teacher ON teacher_subjects(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_teacher_tests_teacher ON teacher_tests(teacher_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_teacher_questions_test ON teacher_test_questions(test_id, position);
+CREATE INDEX IF NOT EXISTS idx_teacher_attempts_test ON teacher_test_attempts(test_id, submitted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_teacher_attempts_student ON teacher_test_attempts(student_id, test_id);
 CREATE INDEX IF NOT EXISTS idx_segments_lecture ON segments(lecture_id, seq);
 CREATE INDEX IF NOT EXISTS idx_lectures_user ON lectures(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
@@ -222,6 +341,12 @@ ADMIN_COLUMNS = {
     "role": "TEXT NOT NULL DEFAULT 'admin'",
 }
 
+CLASSROOM_COLUMNS = {
+    "teacher_id": "INTEGER NOT NULL DEFAULT 0",
+    "subject_id": "INTEGER",
+    "class_name": "TEXT NOT NULL DEFAULT ''",
+}
+
 
 def get_conn() -> sqlite3.Connection:
     path = database_path()
@@ -242,6 +367,7 @@ def _add_missing_columns(conn: sqlite3.Connection, table: str, columns: dict[str
 def _migrate(conn: sqlite3.Connection) -> None:
     _add_missing_columns(conn, "lectures", LECTURE_COLUMNS)
     _add_missing_columns(conn, "admins", ADMIN_COLUMNS)
+    _add_missing_columns(conn, "classroom_sessions", CLASSROOM_COLUMNS)
 
 
 def init_db() -> None:

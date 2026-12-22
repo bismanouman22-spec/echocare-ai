@@ -12,6 +12,7 @@ from .db import get_conn
 
 TOKEN_LIFETIME_SECONDS = 60 * 60 * 24 * 30
 ADMIN_TOKEN_LIFETIME_SECONDS = 60 * 60 * 12
+TEACHER_TOKEN_LIFETIME_SECONDS = 60 * 60 * 12
 ADMIN_ROLES = ("admin", "super_admin")
 
 
@@ -41,7 +42,7 @@ def user_from_token(token: str) -> Optional[dict]:
         return None
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-        if payload.get("role") == "admin":
+        if payload.get("role") in ("admin", "teacher"):
             return None
         user_id = int(payload["sub"])
     except Exception:
@@ -108,6 +109,70 @@ def admin_from_token(token: str) -> Optional[dict]:
         "role": role,
         "is_primary": False,
     }
+
+
+def create_teacher_token(teacher_id: int, token_version: int = 1) -> str:
+    now = int(time.time())
+    payload = {
+        "sub": str(teacher_id),
+        "role": "teacher",
+        "tv": int(token_version),
+        "iat": now,
+        "exp": now + TEACHER_TOKEN_LIFETIME_SECONDS,
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm="HS256")
+
+
+def teacher_from_token(token: str) -> Optional[dict]:
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        if payload.get("role") != "teacher":
+            return None
+        teacher_id = int(payload["sub"])
+        token_version = int(payload.get("tv", 0))
+        issued_at = int(payload.get("iat", 0))
+    except Exception:
+        return None
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM teacher_accounts WHERE id = ?", (teacher_id,)).fetchone()
+    finally:
+        conn.close()
+    if row is None or not row["is_active"]:
+        return None
+    if int(row["token_version"]) != token_version:
+        return None
+    account = dict(row)
+    account["token_issued_at"] = issued_at
+    account["token_expires_at"] = issued_at + TEACHER_TOKEN_LIFETIME_SECONDS
+    return account
+
+
+async def current_teacher(authorization: Optional[str] = Header(default=None)) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Teacher authentication required")
+    teacher = teacher_from_token(authorization[7:].strip())
+    if not teacher:
+        raise HTTPException(status_code=401, detail="Teacher session expired — please sign in again")
+    return teacher
+
+
+async def current_classroom_principal(authorization: Optional[str] = Header(default=None)) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    token = authorization[7:].strip()
+    user = user_from_token(token)
+    if user:
+        return {"kind": "user", "id": user["id"], "email": user["email"], "name": user["name"]}
+    admin = admin_from_token(token)
+    if admin:
+        return {"kind": "admin", "id": admin.get("id"), "email": admin["email"], "name": admin["name"]}
+    teacher = teacher_from_token(token)
+    if teacher:
+        return {"kind": "teacher", "id": teacher["id"], "email": teacher["email"], "name": teacher["name"]}
+    raise HTTPException(status_code=401, detail="Session expired — please sign in again")
 
 
 async def current_student_or_admin(authorization: Optional[str] = Header(default=None)) -> dict:

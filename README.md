@@ -160,6 +160,72 @@ frontend build.
 - **Journal**: write entries with a title, optional mood and comma-separated tags; search across
   title/text/tags/mood; edit, read-more toggle and delete with confirmation. Saved per user.
 
+## Teacher Panel (`/teacher/login` → `/teacher`)
+
+A dedicated workspace for teachers, completely separate from both student accounts and the platform
+admin console. Teachers have their own JWT session (`role: "teacher"`, 12 hours) stored separately
+from the student session, so a teacher can stay signed in alongside a student account in the same
+browser.
+
+### Login & security
+- **First-run setup**: on a fresh database the panel shows a one-time *Create teacher account* form
+  (`POST /api/teacher/auth/setup`); once a teacher exists, setup is permanently locked.
+- Password policy: at least 8 characters with a letter and a number; passwords are stored as PBKDF2
+  hashes. Five failed attempts within 15 minutes lock that email temporarily with a clear retry timer.
+- **Security page**: change password (rotates the token version and invalidates every other
+  session), "sign out everywhere", current session window, and the last 30 login events with IP,
+  device, success/failure and reason (invalid credentials, wrong password, disabled account,
+  password changed, etc.).
+- Teacher accounts are separate from both student accounts and the admin console; additional
+  teachers can be created through the platform admin API (`/api/admin/teachers`).
+
+### Gmail student enrollment
+- Enroll students one at a time or paste a whole class list (up to 200 at once). Only Gmail
+  addresses (`@gmail.com` / `@googlemail.com`) are accepted; duplicates and invalid rows are
+  reported per email.
+- Each enrollment can carry a name, roll number, class/section and subjects. Students who already
+  have an EchoCare account are linked automatically as *active*.
+- Unlinked students get an 8-character invite code and link (`/login?invite=CODE`).
+  - **Send invite with Gmail**: if `GMAIL_SMTP_USER` + `GMAIL_SMTP_APP_PASSWORD` are configured, the
+    server emails the invitation through Gmail SMTP (via a Google App Password).
+  - **Compose in Gmail**: when SMTP is not configured (or if sending fails), the teacher page opens
+    a prefilled Gmail compose window with the invite link and code, so enrollment always works.
+  - Codes can be regenerated (invalidates the old link) at any time from the student row.
+- **Student side** (`/login?invite=CODE` or *Have a class invite code?* on the login page): shows
+  the teacher, school, class and the enrolled Gmail address. New students create their name and
+  password and are signed in immediately; if the Gmail address already has an EchoCare account the
+  enrollment is linked to that account and the student is asked to sign in with their existing
+  password. Signed-in students whose email matches the invitation can link it in one click. Used,
+  invalid and mismatched-email codes show clear guidance.
+
+### Live class with documents & projector mode
+- Open a `.pptx`, `.pdf`, `.docx`, `.xlsx`, `.txt`, `.md`, `.csv`, `.rtf`, or image
+  (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`) up to 50 MB, preview every page/slide in the panel,
+  then press **Start class**.
+- The document is uploaded to the server and shared only with enrolled students of the teacher
+  (and only students in the selected class/section when a class name is set). Students see it in
+  their Live Classroom and follow page changes in real time over `/ws/classroom`.
+- **Projector mode**: press `F` or double-click the slide (or use the Projector button) to enlarge
+  the document edge-to-edge fullscreen for a projector. `Esc` exits; `←`/`→` (or `PageUp`/`PageDown`)
+  change pages, `Home`/`End` jump to the first/last page, and teacher page changes are broadcast to
+  students. Legacy binary `.ppt`/`.doc`/`.xls` files are rejected with save-as guidance.
+- The dashboard shows connected students watching and lets the teacher end the class at any time.
+
+### Subjects, students & tests
+- **Subjects**: create, edit, delete subjects with a colour, code and description; each shows how
+  many students and tests use it.
+- **Students**: search/filter by class or subject, edit details and subject links, regenerate
+  invites, re-send email, or remove an enrollment.
+- **Tests**: build tests with multiple-choice and true/false questions (points, explanations),
+  set subject, class, duration, open/deadline times, attempts, optional access code, question
+  shuffling and whether students may see results. Save as draft, publish, close, reopen a closed
+  test, and view submissions with score, submission time, tab-switch count and auto-submit flag.
+- **Student test page (`/tests`)** in the student workspace lists published tests for the classes
+  and subjects the student is enrolled in. Starting a test opens a focus-mode exam overlay with
+  countdown timer, question palette, auto-save draft (survives an accidental refresh), tab-switch
+  detection, auto-submit at the deadline, and automatic grading. A result screen shows score and,
+  when enabled, per-question review and explanations.
+
 ## Admin Console (`/admin/login` → `/admin`)
 
 - Separate **Admin Login** page (soft pink/purple split-screen design) — completely separate from
@@ -217,6 +283,12 @@ New tables: `conversations`, `messages`, `flashcards`, `vocabulary`, `planner_su
 `languages` is seeded once (only when empty) with the default catalogue, so admin removals persist
 across restarts; `admins` stores console-added admin accounts.
 
+Teacher panel tables: `teacher_accounts`, `teacher_login_events`, `teacher_subjects`,
+`teacher_students`, `teacher_student_subjects`, `teacher_tests`, `teacher_test_questions`,
+`teacher_test_attempts`. `classroom_sessions` gained `teacher_id`, `subject_id` and `class_name`
+columns (added with `ALTER TABLE` only if missing) so live classes can be scoped to a teacher and
+class/section.
+
 ## API overview (all under `/api`, JWT required except register/login/health)
 
 | Area | Endpoints |
@@ -232,8 +304,14 @@ across restarts; `admins` stores console-added admin accounts.
 | Assistant chatbot | `POST /assistant/quick` (floating chat widget; optional sanitized page context) |
 | Mood Tracker | `GET/POST /moods`, `DELETE /moods/{id}` |
 | Journal | `GET/POST /journals` (`?q=`), `GET/PATCH/DELETE /journals/{id}` |
-| Admin | `POST /admin/login` (no JWT), `GET /admin/stats`, `GET /admin/users` (`?q=`), `POST /admin/users`, `PATCH /admin/users/{id}`, `DELETE /admin/users/{id}`, `GET /admin/chats` (`?q=`), `GET /admin/chats/{id}`, `GET /admin/moods`, `GET /admin/journals` (`?q=`), `GET/POST /admin/admins`, `DELETE /admin/admins/{id}`, `GET/POST /admin/languages`, `DELETE /admin/languages/{code}` — admin JWT required (server-configured or console-added admin) |
-| Realtime | `WS /ws/live?token=…` |
+| Admin | `POST /admin/login` (no JWT), `GET /admin/stats`, `GET /admin/users` (`?q=`), `POST /admin/users`, `PATCH /admin/users/{id}`, `DELETE /admin/users/{id}`, `GET /admin/chats` (`?q=`), `GET /admin/chats/{id}`, `GET /admin/moods`, `GET /admin/journals` (`?q=`), `GET/POST /admin/admins`, `DELETE /admin/admins/{id}`, `GET/POST /admin/languages`, `DELETE /admin/languages/{code}`, `GET/POST /admin/teachers`, `PATCH/DELETE /admin/teachers/{id}` — admin JWT required (server-configured or console-added admin) |
+| Teacher auth & security | `GET /teacher/auth/status` (public), `POST /teacher/auth/setup` (first run only), `POST /teacher/auth/login`, `GET/PATCH /teacher/me`, `POST /teacher/me/password`, `POST /teacher/me/logout-all`, `GET /teacher/security`, `GET /teacher/overview` — teacher JWT required |
+| Teacher classes | `GET/POST /teacher/subjects`, `PATCH/DELETE /teacher/subjects/{id}`, `GET/POST /teacher/students`, `POST /teacher/students/bulk`, `PATCH/DELETE /teacher/students/{id}`, `POST /teacher/students/{id}/invite/regenerate`, `POST /teacher/students/{id}/invite/email` — teacher JWT required |
+| Teacher enrollment (public) | `GET /teacher/enrollment/invite/{code}`, `POST /teacher/enrollment/accept` — no JWT (student invite redemption) |
+| Teacher live class | `GET /teacher/classroom`, `POST /teacher/classroom/start` (document upload), `POST /teacher/classroom/slide`, `POST /teacher/classroom/stop` — teacher JWT required; `GET /classroom/deck?session_id=` works for admin, owning teacher or enrolled student; `WS /ws/classroom?token=…` pushes `class_state`, `class_started`, `class_slide`, `class_ended` |
+| Teacher tests | `GET/POST /teacher/tests`, `GET/PATCH/DELETE /teacher/tests/{id}`, `POST /teacher/tests/{id}/publish`, `POST /teacher/tests/{id}/close`, `GET /teacher/tests/{id}/attempts` — teacher JWT required |
+| Student tests | `GET /tests`, `POST /tests/{id}/start`, `POST /tests/{id}/submit`, `GET /tests/{id}/result/{attempt_id}` — student JWT required |
+| Realtime | `WS /ws/live?token=…`, `WS /ws/classroom?token=…` |
 
 ## Configuration (`backend/.env`)
 
@@ -251,9 +329,14 @@ across restarts; `admins` stores console-added admin accounts.
 | `ADMIN_EMAIL_2` | Optional second authorized admin email; non-allowlisted emails receive "Access Denied. Only authorized admins allowed." |
 | `ADMIN_PASSWORD_2` | Password for the second authorized admin (both email and password must be set to enable) |
 | `ADMIN_NAME_2` | Display name shown for the second authorized admin (defaults to `Administrator`) |
+| `GMAIL_SMTP_USER` | Optional Gmail address used by the teacher panel to send enrollment invitation emails via SMTP |
+| `GMAIL_SMTP_APP_PASSWORD` | Google App Password for `GMAIL_SMTP_USER` (Google Account → Security → App passwords). If either Gmail variable is empty, invites fall back to a prefilled Gmail compose window |
+| `GMAIL_FROM_NAME` | Sender display name on invitation emails (defaults to `EchoCare AI Teachers`) |
+| `PUBLIC_APP_URL` | Public frontend URL used in invitation links (defaults to the teacher's browser origin) |
 
 Optional frontend build variables: `VITE_API_URL`, `VITE_WS_URL` (for split frontend/backend hosting).
-**No new environment variables were required for version 2.0.** No speech API key is needed.
+**No new environment variables are required** — the teacher panel works without Gmail SMTP (compose
+fallback) and no speech API key is needed.
 
 ## Testing checklist
 
@@ -271,6 +354,17 @@ Optional frontend build variables: `VITE_API_URL`, `VITE_WS_URL` (for split fron
 8. **Planner**: add subject + task, complete it, reload to confirm persistence.
 9. **Search**: search `water cycle`, confirm highlighted results, filter by subject, delete bookmark.
 10. **Settings**: change name, preferences, notifications, password; sign out and log back in.
+11. **Teacher panel** (`/teacher/login` or the *Teacher panel* card on the welcome page): complete
+    first-run setup, add a subject, enroll a Gmail student, copy the invite link, and open it in a
+    private window to create the student account.
+12. **Teacher live class**: upload a `.pptx` or `.pdf`, press **Start class**, confirm the enrolled
+    student sees the deck and follows page changes, then press `F` (or double-click) to verify the
+    projector fullscreen view and `Esc` to exit.
+13. **Teacher tests**: create a test with MCQ + true/false questions, publish it, take it as the
+    student on `/tests` (verify timer, draft restore after refresh, tab-switch warning, auto-submit
+    and result review), then check the teacher's **Results** modal.
+14. **Teacher security**: change the teacher password and confirm other sessions are invalidated;
+    check that 5 wrong passwords lock sign-in temporarily.
 
 ## Deployment (Vercel frontend + Railway backend)
 

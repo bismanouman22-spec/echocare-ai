@@ -4,11 +4,14 @@ import { Logo } from './components/Logo'
 import { PublicLayout } from './components/PublicLayout'
 import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
+import { useTeacherAuth } from './context/TeacherAuthContext'
 import { getAdminToken } from './lib/adminApi'
+import { TeacherShell } from './components/teacher/TeacherShell'
 import About from './pages/About'
 import AdminLogin from './pages/AdminLogin'
 import AdminPanel from './pages/AdminPanel'
 import Assistant from './pages/Assistant'
+import ClassTests from './pages/ClassTests'
 import { Contact } from './pages/Contact'
 import Dashboard from './pages/Dashboard'
 import Diary from './pages/Diary'
@@ -24,6 +27,13 @@ import SearchPage from './pages/SearchPage'
 import Settings from './pages/Settings'
 import StudentTracker from './pages/StudentTracker'
 import { Terms } from './pages/Terms'
+import TeacherLiveClass from './pages/teacher/TeacherLiveClass'
+import TeacherLogin from './pages/teacher/TeacherLogin'
+import TeacherOverview from './pages/teacher/TeacherOverview'
+import TeacherSecurity from './pages/teacher/TeacherSecurity'
+import TeacherStudents from './pages/teacher/TeacherStudents'
+import TeacherSubjects from './pages/teacher/TeacherSubjects'
+import TeacherTests from './pages/teacher/TeacherTests'
 import Tools from './pages/Tools'
 import { Translate } from './pages/Translate'
 import Welcome from './pages/Welcome'
@@ -79,7 +89,7 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const [searchParams] = useSearchParams()
   if (loading) return <Splash />
-  if (user) return <Navigate to={safeNext(searchParams.get('next'))} replace />
+  if (user && !searchParams.get('invite')) return <Navigate to={safeNext(searchParams.get('next'))} replace />
   return <>{children}</>
 }
 
@@ -91,6 +101,13 @@ function AdminProtected() {
 function AdminGuestOnly() {
   if (getAdminToken()) return <Navigate to="/admin" replace />
   return <AdminLogin />
+}
+
+function TeacherProtected() {
+  const { teacher, loading } = useTeacherAuth()
+  if (loading) return <Splash />
+  if (!teacher) return <Navigate to="/teacher/login" replace />
+  return <TeacherShell />
 }
 
 export default function App() {
@@ -107,9 +124,19 @@ export default function App() {
         />
         <Route path="/admin/login" element={<AdminGuestOnly />} />
         <Route path="/admin" element={<AdminProtected />} />
+        <Route path="/teacher/login" element={<TeacherLogin />} />
+        <Route path="/teacher" element={<TeacherProtected />}>
+          <Route index element={<TeacherOverview />} />
+          <Route path="live" element={<TeacherLiveClass />} />
+          <Route path="students" element={<TeacherStudents />} />
+          <Route path="subjects" element={<TeacherSubjects />} />
+          <Route path="tests" element={<TeacherTests />} />
+          <Route path="security" element={<TeacherSecurity />} />
+        </Route>
         <Route element={<Protected />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/live" element={<LiveClassroom />} />
+          <Route path="/tests" element={<ClassTests />} />
           <Route path="/translate" element={<Translate />} />
           <Route path="/library" element={<Library />} />
           <Route path="/history" element={<LegacyHistoryRedirect />} />

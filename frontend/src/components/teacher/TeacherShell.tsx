@@ -1,0 +1,256 @@
+import {
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MonitorPlay,
+  ShieldCheck,
+  Users,
+  X,
+  BookMarked,
+  ClipboardList,
+  ExternalLink,
+  KeyRound,
+  ArrowRight,
+} from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useTeacherAuth } from '../../context/TeacherAuthContext'
+import { initials } from '../../lib/format'
+import { Ambient } from '../Ambient'
+import { Logo } from '../Logo'
+import { ScrollProgress } from '../ScrollProgress'
+import { ThemePicker } from '../ThemePicker'
+import { Toast } from '../ui'
+
+export type TeacherNotify = (message: string, tone?: 'ok' | 'bad' | 'warn') => void
+
+export interface TeacherOutletContext {
+  notify: TeacherNotify
+}
+
+const NAV: { to: string; label: string; sub: string; icon: typeof Users; end?: boolean }[] = [
+  { to: '/teacher', label: 'Overview', sub: 'Today at a glance', icon: LayoutDashboard, end: true },
+  { to: '/teacher/live', label: 'Live Class', sub: 'Present & project slides', icon: MonitorPlay },
+  { to: '/teacher/students', label: 'Students', sub: 'Gmail enrollment & invites', icon: Users },
+  { to: '/teacher/subjects', label: 'Subjects', sub: 'Classes you teach', icon: BookMarked },
+  { to: '/teacher/tests', label: 'Tests', sub: 'Create, publish & grade', icon: ClipboardList },
+  { to: '/teacher/security', label: 'Security', sub: 'Password & sessions', icon: ShieldCheck },
+]
+
+const PAGE_TITLES: Record<string, string> = {
+  '/teacher': 'Overview',
+  '/teacher/live': 'Live Class',
+  '/teacher/students': 'Students',
+  '/teacher/subjects': 'Subjects',
+  '/teacher/tests': 'Tests',
+  '/teacher/security': 'Security',
+}
+
+function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { teacher, logout } = useTeacherAuth()
+  const navigate = useNavigate()
+
+  const signOut = () => {
+    logout()
+    navigate('/teacher/login', { replace: true })
+  }
+
+  return (
+    <div
+      className="relative flex h-full flex-col overflow-hidden text-white"
+      style={{ background: 'linear-gradient(180deg, #042f2e 0%, #0b2a3a 55%, #0f172a 100%)' }}
+    >
+      <div
+        className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.85) 0%, transparent 70%)' }}
+      />
+      <div className="relative flex items-center gap-3 px-5 pb-5 pt-5">
+        <Logo size={38} />
+        <span className="min-w-0">
+          <span className="block text-[15px] font-bold leading-tight tracking-tight">EchoCare AI</span>
+          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] text-teal-200/80">Teacher Panel</span>
+        </span>
+      </div>
+
+      <div className="mx-4 h-px shrink-0 bg-white/10" />
+
+      <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+        <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-teal-200/50">Workspace</p>
+        <div className="space-y-1">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gradient-to-r from-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.9)]'
+                    : 'text-teal-50/75 hover:bg-white/[0.07] hover:text-white'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon size={18} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{item.label}</span>
+                    <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'text-teal-100/45'}`}>
+                      {item.sub}
+                    </span>
+                  </span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-teal-300/15 bg-teal-300/[0.07] p-3.5">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-100">
+            <ShieldCheck size={13} /> Teacher workspace
+          </p>
+          <p className="mt-1 text-[11px] leading-5 text-teal-100/60">
+            Students only see live classes and tests for classes you enroll them in. Invitations are sent to Gmail addresses.
+          </p>
+        </div>
+      </nav>
+
+      <div className="relative space-y-2 border-t border-white/10 p-3">
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 text-xs font-bold text-white">
+            {teacher ? initials(teacher.name) : '?'}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold leading-tight">{teacher?.name ?? 'Teacher'}</p>
+            <p className="truncate text-[11px] text-teal-100/60">{teacher?.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            title="Sign out"
+            aria-label="Sign out of teacher panel"
+            className="cursor-pointer rounded-lg p-1.5 text-teal-100/60 transition hover:bg-white/10 hover:text-white"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+        <Link
+          to="/"
+          className="flex items-center justify-between rounded-xl px-3 py-2 text-[11px] font-semibold text-teal-100/65 transition hover:bg-white/[0.06] hover:text-white"
+        >
+          <span className="flex items-center gap-1.5">
+            <GraduationCap size={13} /> Student portal
+          </span>
+          <ExternalLink size={12} />
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+export function TeacherShell() {
+  const location = useLocation()
+  const { teacher } = useTeacherAuth()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' | 'warn' } | null>(null)
+
+  const notify = useCallback<TeacherNotify>((message, tone = 'ok') => {
+    setToast({ message, tone })
+  }, [])
+
+  useEffect(() => {
+    setDrawerOpen(false)
+    window.scrollTo({ top: 0 })
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!toast) return
+    const id = window.setTimeout(() => setToast(null), 4200)
+    return () => window.clearTimeout(id)
+  }, [toast])
+
+  const basePath = NAV.map((item) => item.to)
+    .filter((path) => (path === '/teacher' ? location.pathname === path : location.pathname.startsWith(path)))
+    .sort((a, b) => b.length - a.length)[0]
+  const pageTitle = PAGE_TITLES[basePath ?? '/teacher'] ?? 'Teacher Panel'
+
+  return (
+    <div className="relative min-h-screen bg-app text-ink">
+      <a
+        href="#teacher-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-teal-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+      <Ambient />
+      <ScrollProgress />
+
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
+        <TeacherSidebar />
+      </aside>
+
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 animate-fade-in bg-[#070310]/65 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-[290px] animate-page-in shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-teal-100/70 hover:bg-white/10 hover:text-white"
+              aria-label="Close menu"
+            >
+              <X size={18} />
+            </button>
+            <TeacherSidebar onNavigate={() => setDrawerOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      <div className="relative lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+          <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
+            <Menu size={18} />
+          </button>
+          <div className="flex items-center gap-2 lg:hidden">
+            <Logo size={26} />
+            <span className="text-sm font-bold">Teacher Panel</span>
+          </div>
+          <div className="hidden min-w-0 lg:block">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Teacher Panel</p>
+            <p className="truncate text-sm font-bold text-ink">{pageTitle}</p>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-full border border-teal-500/25 bg-teal-500/10 px-3 py-1.5 text-[11px] font-semibold text-teal-700 sm:inline-flex dark:text-teal-300">
+              {teacher?.school || 'Teacher account'}
+            </span>
+            <ThemePicker />
+          </div>
+        </header>
+
+        <main id="teacher-main" className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {teacher?.must_change_password && location.pathname !== '/teacher/security' && (
+            <div className="alert alert-warn mb-5 flex-col items-start gap-2 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3">
+                <KeyRound size={16} className="mt-0.5 shrink-0" />
+                <p className="text-sm leading-6">
+                  <strong className="font-semibold">Your account is using a temporary password.</strong> Set your own password
+                  before sharing the panel with students.
+                </p>
+              </div>
+              <Link to="/teacher/security" className="btn-soft shrink-0 px-3 py-1.5 text-xs sm:ml-auto">
+                Change password <ArrowRight size={13} />
+              </Link>
+            </div>
+          )}
+          <div key={location.pathname} className="animate-page-in">
+            <Outlet context={{ notify } satisfies TeacherOutletContext} />
+          </div>
+        </main>
+      </div>
+
+      {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
+    </div>
+  )
+}

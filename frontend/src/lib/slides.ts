@@ -5,10 +5,79 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
-export type SlideDeckKind = 'pdf' | 'pptx'
+export type SlideDeckKind =
+  | 'pdf'
+  | 'pptx'
+  | 'docx'
+  | 'xlsx'
+  | 'txt'
+  | 'md'
+  | 'csv'
+  | 'rtf'
+  | 'png'
+  | 'jpg'
+  | 'jpeg'
+  | 'webp'
+  | 'gif'
 
 export const SLIDE_MAX_BYTES = 50 * 1024 * 1024
-export const SLIDE_ACCEPT = '.pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation'
+export const SLIDE_ACCEPT =
+  '.pdf,.pptx,.docx,.xlsx,.txt,.md,.markdown,.csv,.rtf,.png,.jpg,.jpeg,.webp,.gif,' +
+  'application/pdf,' +
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation,' +
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document,' +
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,' +
+  'text/plain,text/markdown,text/csv,application/rtf,image/png,image/jpeg,image/webp,image/gif'
+
+const KIND_LABELS: Record<SlideDeckKind, string> = {
+  pdf: 'PDF document',
+  pptx: 'PowerPoint presentation',
+  docx: 'Word document',
+  xlsx: 'Excel workbook',
+  txt: 'Text document',
+  md: 'Markdown document',
+  csv: 'CSV spreadsheet',
+  rtf: 'Rich text document',
+  png: 'PNG image',
+  jpg: 'JPEG image',
+  jpeg: 'JPEG image',
+  webp: 'WEBP image',
+  gif: 'GIF image',
+}
+
+export function slideKindLabel(kind: SlideDeckKind): string {
+  return KIND_LABELS[kind] ?? kind.toUpperCase()
+}
+
+export function slideMime(kind: SlideDeckKind): string {
+  if (kind === 'pdf') return 'application/pdf'
+  if (kind === 'pptx') return 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  if (kind === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  if (kind === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  if (kind === 'md') return 'text/markdown'
+  if (kind === 'csv') return 'text/csv'
+  if (kind === 'rtf') return 'application/rtf'
+  if (kind === 'txt') return 'text/plain'
+  return `image/${kind === 'jpg' ? 'jpeg' : kind}`
+}
+
+export const IMAGE_KINDS: SlideDeckKind[] = ['png', 'jpg', 'jpeg', 'webp', 'gif']
+
+export function isImageKind(kind: SlideDeckKind): boolean {
+  return IMAGE_KINDS.includes(kind)
+}
+
+export type DocBlock =
+  | { type: 'heading'; text: string; level: 1 | 2 | 3 }
+  | { type: 'paragraph'; text: string }
+  | { type: 'list'; items: string[]; ordered: boolean }
+  | { type: 'table'; rows: string[][]; header: boolean }
+  | { type: 'text'; text: string }
+
+export interface DocPage {
+  title?: string
+  blocks: DocBlock[]
+}
 
 export interface PptxParagraph {
   text: string
@@ -60,6 +129,8 @@ export interface LoadedSlideDeck extends SlideDeckSource {
   slideCount: number
   pptx?: PptxDeck
   pdf?: PDFDocumentProxy
+  doc?: DocPage[]
+  imageUrl?: string
   slideTexts: string[]
   textExtracting: boolean
   textComplete: boolean
@@ -69,6 +140,17 @@ export function slideKindForName(name: string): SlideDeckKind | null {
   const lower = name.toLowerCase()
   if (lower.endsWith('.pdf')) return 'pdf'
   if (lower.endsWith('.pptx')) return 'pptx'
+  if (lower.endsWith('.docx')) return 'docx'
+  if (lower.endsWith('.xlsx')) return 'xlsx'
+  if (lower.endsWith('.txt')) return 'txt'
+  if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'md'
+  if (lower.endsWith('.csv')) return 'csv'
+  if (lower.endsWith('.rtf')) return 'rtf'
+  if (lower.endsWith('.png')) return 'png'
+  if (lower.endsWith('.jpg')) return 'jpg'
+  if (lower.endsWith('.jpeg')) return 'jpeg'
+  if (lower.endsWith('.webp')) return 'webp'
+  if (lower.endsWith('.gif')) return 'gif'
   return null
 }
 
@@ -80,15 +162,21 @@ export function formatSlideBytes(bytes: number): string {
 
 export async function validateSlideFile(file: File): Promise<{ ok: true; kind: SlideDeckKind } | { ok: false; message: string }> {
   const lower = file.name.toLowerCase()
-  if (lower.endsWith('.ppt')) {
-    return {
-      ok: false,
-      message: 'Legacy PowerPoint (.ppt) files are not supported. Open the file in PowerPoint and use “Save As” to save it as .pptx or PDF, then upload it again.',
-    }
+  const legacy: Record<string, string> = {
+    '.ppt': 'Legacy PowerPoint (.ppt) files are not supported. Open the file in PowerPoint and use “Save As” to save it as .pptx or PDF, then upload it again.',
+    '.doc': 'Legacy Word (.doc) files are not supported. Open the file in Word and save it as .docx or PDF, then upload it again.',
+    '.xls': 'Legacy Excel (.xls) files are not supported. Open the file in Excel and save it as .xlsx or PDF, then upload it again.',
+  }
+  for (const [ext, message] of Object.entries(legacy)) {
+    if (lower.endsWith(ext)) return { ok: false, message }
   }
   const kind = slideKindForName(file.name)
   if (!kind) {
-    return { ok: false, message: 'Unsupported file type. Please choose a PDF or PowerPoint (.pptx) presentation.' }
+    return {
+      ok: false,
+      message:
+        'Unsupported file type. Please choose a PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), text, Markdown, CSV, RTF or an image (PNG, JPG, WEBP, GIF).',
+    }
   }
   if (file.size === 0) {
     return { ok: false, message: 'This file is empty. Please choose another file.' }
@@ -96,19 +184,38 @@ export async function validateSlideFile(file: File): Promise<{ ok: true; kind: S
   if (file.size > SLIDE_MAX_BYTES) {
     return {
       ok: false,
-      message: `This file is too large (${formatSlideBytes(file.size)}). The maximum size for lecture slides is ${formatSlideBytes(SLIDE_MAX_BYTES)}.`,
+      message: `This file is too large (${formatSlideBytes(file.size)}). The maximum size for classroom documents is ${formatSlideBytes(SLIDE_MAX_BYTES)}.`,
     }
   }
   try {
-    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer())
     if (kind === 'pdf') {
       const isPdf = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46
       if (!isPdf) return { ok: false, message: 'This file does not look like a valid PDF. Please export it again as PDF.' }
-    } else {
-      const isZip = head[0] === 0x50 && head[1] === 0x4b
-      if (!isZip) {
-        return { ok: false, message: 'This file does not look like a valid PowerPoint (.pptx) presentation. Try saving it again as .pptx or PDF.' }
+    } else if (kind === 'pptx' || kind === 'docx' || kind === 'xlsx') {
+      if (head[0] !== 0x50 || head[1] !== 0x4b) {
+        return { ok: false, message: `This file does not look like a valid ${slideKindLabel(kind)}. Try saving it again from its original app.` }
       }
+    } else if (kind === 'png') {
+      if (!(head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47)) {
+        return { ok: false, message: 'This file does not look like a valid PNG image.' }
+      }
+    } else if (kind === 'jpg' || kind === 'jpeg') {
+      if (!(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
+        return { ok: false, message: 'This file does not look like a valid JPEG image.' }
+      }
+    } else if (kind === 'gif') {
+      const sig = String.fromCharCode(head[0], head[1], head[2], head[3])
+      if (sig !== 'GIF8' && sig !== 'GIF9') return { ok: false, message: 'This file does not look like a valid GIF image.' }
+    } else if (kind === 'webp') {
+      const riff = String.fromCharCode(head[0], head[1], head[2], head[3])
+      const webp = String.fromCharCode(head[8], head[9], head[10], head[11])
+      if (riff !== 'RIFF' || webp !== 'WEBP') return { ok: false, message: 'This file does not look like a valid WEBP image.' }
+    } else if (kind === 'rtf') {
+      const start = new TextDecoder().decode(head).trimStart()
+      if (!start.startsWith('{\\rtf')) return { ok: false, message: 'This file does not look like a valid RTF document.' }
+    } else if (head.includes(0)) {
+      return { ok: false, message: 'This file does not look like readable text. Save it as UTF-8 text or PDF and upload again.' }
     }
   } catch {
     return { ok: false, message: 'Could not read this file. Please try choosing it again.' }
@@ -122,7 +229,7 @@ export function createDeckSource(file: File, kind: SlideDeckKind): SlideDeckSour
     : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
   return {
     id: random,
-    name: file.name.slice(0, 160) || `Lecture slides.${kind}`,
+    name: file.name.slice(0, 160) || `Class document.${kind}`,
     size: file.size,
     createdAt: Date.now(),
     file,
@@ -150,13 +257,35 @@ export async function loadSlideDeck(source: SlideDeckSource, kind: SlideDeckKind
     deck.slideTexts = Array.from({ length: pdf.numPages }, () => '')
     return deck
   }
-  const pptx = await parsePptx(source.file)
-  if (pptx.slides.length === 0) {
-    throw new Error('No slides were found in this PowerPoint file.')
+  if (kind === 'pptx') {
+    const pptx = await parsePptx(source.file)
+    if (pptx.slides.length === 0) {
+      throw new Error('No slides were found in this PowerPoint file.')
+    }
+    deck.pptx = pptx
+    deck.slideCount = pptx.slides.length
+    deck.slideTexts = pptx.slides.map((slide) => slide.text)
+    deck.textComplete = true
+    return deck
   }
-  deck.pptx = pptx
-  deck.slideCount = pptx.slides.length
-  deck.slideTexts = pptx.slides.map((slide) => slide.text)
+  if (isImageKind(kind)) {
+    deck.imageUrl = URL.createObjectURL(source.file)
+    deck.slideCount = 1
+    deck.slideTexts = ['']
+    deck.textComplete = true
+    return deck
+  }
+  let pages: DocPage[]
+  if (kind === 'docx') pages = await parseDocx(source.file)
+  else if (kind === 'xlsx') pages = await parseXlsx(source.file)
+  else if (kind === 'md') pages = parseMarkdownPages(await source.file.text())
+  else if (kind === 'csv') pages = parseCsvPages(await source.file.text())
+  else if (kind === 'rtf') pages = textToPages(rtfToText(await source.file.text()))
+  else pages = textToPages(await source.file.text())
+  if (pages.length === 0) pages = [{ blocks: [{ type: 'paragraph', text: 'This document is empty.' }] }]
+  deck.doc = pages
+  deck.slideCount = pages.length
+  deck.slideTexts = pages.map(docPageText)
   deck.textComplete = true
   return deck
 }
@@ -174,9 +303,26 @@ export function disposeSlideDeck(deck: LoadedSlideDeck | null): void {
       }
     }
   }
+  if (deck.imageUrl) {
+    try {
+      URL.revokeObjectURL(deck.imageUrl)
+    } catch {
+      /* already revoked */
+    }
+  }
   if (deck.pdf) {
     deck.pdf.loadingTask.destroy().catch(() => undefined)
   }
+}
+
+function docPageText(page: DocPage): string {
+  const parts: string[] = []
+  for (const block of page.blocks) {
+    if (block.type === 'heading' || block.type === 'paragraph' || block.type === 'text') parts.push(block.text)
+    else if (block.type === 'list') parts.push(block.items.join('\n'))
+    else parts.push(block.rows.map((row) => row.join(' | ')).join('\n'))
+  }
+  return parts.join('\n').replace(/\s+/g, ' ').trim().slice(0, 6000)
 }
 
 export async function extractPdfSlideTexts(
@@ -695,4 +841,486 @@ function parsePptxSlideWithMedia(
     .slice(0, 8000)
 
   return { boxes, images, background, text }
+}
+
+/* ------------------------------------------------------- document parsing */
+
+function blockLines(block: DocBlock): number {
+  if (block.type === 'heading') return 3
+  if (block.type === 'paragraph') return Math.max(1, Math.ceil(block.text.length / 88)) + 1
+  if (block.type === 'text') return block.text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 96)), 0) + 1
+  if (block.type === 'list') return block.items.reduce((sum, item) => sum + Math.max(1, Math.ceil(item.length / 84)), 0) + 1
+  return block.rows.length + 2
+}
+
+function explodeLargeTables(blocks: DocBlock[], maxRows = 22): DocBlock[] {
+  const result: DocBlock[] = []
+  for (const block of blocks) {
+    if (block.type !== 'table' || block.rows.length <= maxRows + 1) {
+      result.push(block)
+      continue
+    }
+    const header = block.header ? block.rows[0] : null
+    const body = block.header ? block.rows.slice(1) : block.rows
+    for (let index = 0; index < body.length; index += maxRows) {
+      const chunk = body.slice(index, index + maxRows)
+      result.push({ type: 'table', rows: header ? [header, ...chunk] : chunk, header: Boolean(header) })
+    }
+  }
+  return result
+}
+
+function paginateBlocks(blocks: DocBlock[], maxLines = 34): DocPage[] {
+  const pages: DocPage[] = []
+  let current: DocBlock[] = []
+  let lines = 0
+  const flush = () => {
+    if (current.length > 0) {
+      pages.push({ blocks: current })
+      current = []
+      lines = 0
+    }
+  }
+  for (const block of explodeLargeTables(blocks)) {
+    const needed = blockLines(block)
+    if (current.length > 0 && lines + needed > maxLines) flush()
+    current.push(block)
+    lines += needed
+  }
+  flush()
+  return pages
+}
+
+function streamIntoPages(blocks: DocBlock[], maxLines = 34): DocPage[] {
+  // Explicit page breaks are represented with a sentinel paragraph.
+  const segments: DocBlock[][] = [[]]
+  for (const block of blocks) {
+    if (block.type === 'paragraph' && block.text === '\f') segments.push([])
+    else segments[segments.length - 1].push(block)
+  }
+  const pages: DocPage[] = []
+  for (const segment of segments) {
+    if (segment.length === 0) {
+      if (segments.length === 1) pages.push({ blocks: [] })
+      continue
+    }
+    pages.push(...paginateBlocks(segment, maxLines))
+  }
+  return pages
+}
+
+async function parseDocx(file: Blob): Promise<DocPage[]> {
+  const zip = await JSZip.loadAsync(file)
+  const entry = zip.file('word/document.xml')
+  if (!entry) throw new Error('This file is not a valid Word document (word/document.xml is missing).')
+  const doc = parseXml(await entry.async('string'))
+  const body = doc.getElementsByTagNameNS('*', 'body')[0]
+  if (!body) throw new Error('This Word document has no readable content.')
+
+  const blocks: DocBlock[] = []
+  let listBuffer: { ordered: boolean; items: string[] } | null = null
+  const flushList = () => {
+    if (listBuffer && listBuffer.items.length > 0) {
+      blocks.push({ type: 'list', items: listBuffer.items, ordered: listBuffer.ordered })
+    }
+    listBuffer = null
+  }
+
+  const readParagraph = (p: Element): { text: string; pageBreak: boolean } => {
+    let text = ''
+    let pageBreak = false
+    for (const run of Array.from(p.getElementsByTagNameNS('*', 'r'))) {
+      for (const node of Array.from(run.children)) {
+        const name = node.localName
+        if (name === 't') text += node.textContent ?? ''
+        else if (name === 'tab') text += '\t'
+        else if (name === 'br') {
+          if (node.getAttribute('type') === 'page') pageBreak = true
+          else text += '\n'
+        } else if (name === 'cr') text += '\n'
+      }
+    }
+    return { text: text.replace(/[ \t]+\n/g, '\n').trim(), pageBreak }
+  }
+
+  for (const child of Array.from(body.children)) {
+    const name = child.localName
+    if (name === 'p') {
+      const { text, pageBreak } = readParagraph(child)
+      const pPr = childEl(child, 'pPr')
+      const style = childEl(pPr, 'pStyle')?.getAttribute('val') ?? ''
+      const isList = Boolean(childEl(pPr, 'numPr')) || /^List/i.test(style)
+      if (text) {
+        if (isList) {
+          const ordered = /Number/i.test(style)
+          if (!listBuffer || listBuffer.ordered !== ordered) {
+            flushList()
+            listBuffer = { ordered, items: [] }
+          }
+          listBuffer.items.push(text)
+        } else {
+          flushList()
+          const heading = /^Heading\s*([1-6])$/i.exec(style) ?? /^Heading([1-6])$/i.exec(style)
+          if (heading) {
+            blocks.push({ type: 'heading', text, level: Math.min(3, Number(heading[1])) as 1 | 2 | 3 })
+          } else if (/^Title$/i.test(style)) {
+            blocks.push({ type: 'heading', text, level: 1 })
+          } else if (/^Subtitle$/i.test(style)) {
+            blocks.push({ type: 'heading', text, level: 2 })
+          } else {
+            blocks.push({ type: 'paragraph', text })
+          }
+        }
+      }
+      if (pageBreak) {
+        flushList()
+        blocks.push({ type: 'paragraph', text: '\f' })
+      }
+    } else if (name === 'tbl') {
+      flushList()
+      const rows: string[][] = []
+      for (const tr of Array.from(child.children)) {
+        if (tr.localName !== 'tr') continue
+        const cells: string[] = []
+        for (const tc of Array.from(tr.children)) {
+          if (tc.localName !== 'tc') continue
+          const cellParts = Array.from(tc.children)
+            .filter((node) => node.localName === 'p')
+            .map((p) => readParagraph(p).text)
+            .filter(Boolean)
+          cells.push(cellParts.join('\n'))
+        }
+        if (cells.some((cell) => cell.trim())) rows.push(cells)
+      }
+      if (rows.length > 0) {
+        const width = Math.max(...rows.map((row) => row.length))
+        blocks.push({ type: 'table', rows: rows.map((row) => [...row, ...Array(width - row.length).fill('')]), header: true })
+      }
+    }
+  }
+  flushList()
+  return streamIntoPages(blocks, 34)
+}
+
+function columnIndex(ref: string): number {
+  const letters = (ref.match(/^[A-Z]+/i)?.[0] ?? 'A').toUpperCase()
+  let index = 0
+  for (const char of letters) index = index * 26 + (char.charCodeAt(0) - 64)
+  return Math.max(0, index - 1)
+}
+
+async function parseXlsx(file: Blob): Promise<DocPage[]> {
+  const zip = await JSZip.loadAsync(file)
+  const ssEntry = zip.file('xl/sharedStrings.xml')
+  const shared: string[] = []
+  if (ssEntry) {
+    const ssDoc = parseXml(await ssEntry.async('string'))
+    for (const si of Array.from(ssDoc.getElementsByTagNameNS('*', 'si'))) {
+      shared.push(Array.from(si.getElementsByTagNameNS('*', 't')).map((t) => t.textContent ?? '').join(''))
+    }
+  }
+  const wbEntry = zip.file('xl/workbook.xml')
+  if (!wbEntry) throw new Error('This file is not a valid Excel workbook (xl/workbook.xml is missing).')
+  const wbDoc = parseXml(await wbEntry.async('string'))
+  const rels = await readRels(zip, 'xl/workbook.xml')
+  const sheets = Array.from(wbDoc.getElementsByTagNameNS('*', 'sheet'))
+  const pages: DocPage[] = []
+  const maxColumns = 30
+  const maxRowsPerPage = 20
+
+  for (let sheetIndex = 0; sheetIndex < sheets.length; sheetIndex += 1) {
+    const sheet = sheets[sheetIndex]
+    const sheetName = sheet.getAttribute('name') || `Sheet ${sheetIndex + 1}`
+    let rid = sheet.getAttribute('r:id') ?? ''
+    if (!rid) {
+      const relAttr = Array.from(sheet.attributes).find((attr) => attr.localName === 'id')
+      rid = relAttr?.value ?? ''
+    }
+    let path = rid ? rels.byId.get(rid)?.target ?? '' : ''
+    if (!path) path = `xl/worksheets/sheet${sheetIndex + 1}.xml`
+    if (!path.startsWith('xl/')) path = `xl/${path.replace(/^\/+/, '')}`
+    const sheetEntry = zip.file(path)
+    if (!sheetEntry) continue
+    const sheetDoc = parseXml(await sheetEntry.async('string'))
+    const rows: string[][] = []
+    for (const row of Array.from(sheetDoc.getElementsByTagNameNS('*', 'row'))) {
+      const cells: string[] = []
+      let nextColumn = 0
+      for (const cell of Array.from(row.children)) {
+        if (cell.localName !== 'c') continue
+        const ref = cell.getAttribute('r')
+        const column = ref ? columnIndex(ref) : nextColumn
+        nextColumn = column + 1
+        if (column >= maxColumns) continue
+        const type = cell.getAttribute('t') || ''
+        let value = ''
+        if (type === 'inlineStr') {
+          value = Array.from(cell.getElementsByTagNameNS('*', 't')).map((t) => t.textContent ?? '').join('')
+        } else {
+          const raw = childEl(cell, 'v')?.textContent ?? ''
+          if (type === 's') value = shared[Number(raw)] ?? ''
+          else if (type === 'b') value = raw === '1' ? 'TRUE' : 'FALSE'
+          else value = raw
+        }
+        cells[column] = value.replace(/\s+/g, ' ').trim()
+      }
+      const compact: string[] = []
+      for (let index = 0; index < maxColumns; index += 1) compact.push(cells[index] ?? '')
+      let last = compact.length - 1
+      while (last >= 0 && compact[last] === '') last -= 1
+      if (last >= 0) rows.push(compact.slice(0, last + 1))
+    }
+    if (rows.length === 0) {
+      pages.push({ title: sheetName, blocks: [{ type: 'paragraph', text: 'This sheet is empty.' }] })
+      continue
+    }
+    const header = rows[0]
+    const body = rows.slice(1)
+    if (body.length === 0) {
+      pages.push({ title: sheetName, blocks: [{ type: 'table', rows: [header], header: true }] })
+      continue
+    }
+    const chunks = Math.ceil(body.length / maxRowsPerPage)
+    for (let chunk = 0; chunk < chunks; chunk += 1) {
+      const slice = body.slice(chunk * maxRowsPerPage, (chunk + 1) * maxRowsPerPage)
+      pages.push({
+        title: chunks > 1 ? `${sheetName} (${chunk + 1}/${chunks})` : sheetName,
+        blocks: [{ type: 'table', rows: [header, ...slice], header: true }],
+      })
+    }
+  }
+  return pages
+}
+
+function textToPages(raw: string): DocPage[] {
+  const text = raw.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').slice(0, 800000)
+  const lines = text.split('\n')
+  const pages: DocPage[] = []
+  const linesPerPage = 42
+  for (let index = 0; index < lines.length; index += linesPerPage) {
+    const slice = lines.slice(index, index + linesPerPage)
+    while (slice.length > 1 && slice[slice.length - 1].trim() === '' && index + linesPerPage >= lines.length) slice.pop()
+    pages.push({ blocks: [{ type: 'text', text: slice.join('\n') }] })
+    if (lines.length === 0) break
+  }
+  return pages
+}
+
+function cleanInlineMarkdown(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/(\*|_)(.*?)\1/g, '$2')
+    .replace(/~~(.*?)~~/g, '$1')
+    .trim()
+}
+
+function parseMarkdownPages(raw: string): DocPage[] {
+  const text = raw.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').slice(0, 600000)
+  const blocks: DocBlock[] = []
+  const paragraph: string[] = []
+  let inCode = false
+  let codeLines: string[] = []
+  let list: { ordered: boolean; items: string[] } | null = null
+
+  const flushParagraph = () => {
+    if (paragraph.length > 0) {
+      blocks.push({ type: 'paragraph', text: cleanInlineMarkdown(paragraph.join(' ')) })
+      paragraph.length = 0
+    }
+  }
+  const flushList = () => {
+    if (list && list.items.length > 0) blocks.push({ type: 'list', items: list.items, ordered: list.ordered })
+    list = null
+  }
+
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    if (/^```/.test(trimmed)) {
+      if (inCode) {
+        blocks.push({ type: 'text', text: codeLines.join('\n') })
+        codeLines = []
+        inCode = false
+      } else {
+        flushParagraph()
+        flushList()
+        inCode = true
+      }
+      continue
+    }
+    if (inCode) {
+      codeLines.push(line)
+      continue
+    }
+    if (!trimmed) {
+      flushParagraph()
+      flushList()
+      continue
+    }
+    const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed)
+    if (heading) {
+      flushParagraph()
+      flushList()
+      blocks.push({ type: 'heading', text: cleanInlineMarkdown(heading[2]), level: Math.min(3, heading[1].length) as 1 | 2 | 3 })
+      continue
+    }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      flushParagraph()
+      flushList()
+      continue
+    }
+    const listMatch = /^([-*+]|\d+[.)])\s+(.*)$/.exec(trimmed)
+    if (listMatch) {
+      flushParagraph()
+      const ordered = /\d/.test(listMatch[1])
+      if (!list || list.ordered !== ordered) {
+        flushList()
+        list = { ordered, items: [] }
+      }
+      list.items.push(cleanInlineMarkdown(listMatch[2]))
+      continue
+    }
+    if (/^>\s?/.test(trimmed)) {
+      flushParagraph()
+      flushList()
+      blocks.push({ type: 'paragraph', text: cleanInlineMarkdown(trimmed.replace(/^>\s?/, '')) })
+      continue
+    }
+    flushList()
+    paragraph.push(trimmed)
+  }
+  if (inCode && codeLines.length > 0) blocks.push({ type: 'text', text: codeLines.join('\n') })
+  flushParagraph()
+  flushList()
+  return paginateBlocks(blocks, 36)
+}
+
+function parseCsvRows(raw: string): string[][] {
+  const text = raw.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').slice(0, 600000)
+  const rows: string[][] = []
+  let row: string[] = []
+  let field = ''
+  let quoted = false
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index]
+    if (quoted) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          field += '"'
+          index += 1
+        } else {
+          quoted = false
+        }
+      } else {
+        field += char
+      }
+    } else if (char === '"') {
+      quoted = true
+    } else if (char === ',') {
+      row.push(field.trim())
+      field = ''
+    } else if (char === '\n') {
+      row.push(field.trim())
+      field = ''
+      if (row.some((cell) => cell !== '')) rows.push(row)
+      row = []
+    } else {
+      field += char
+    }
+  }
+  row.push(field.trim())
+  if (row.some((cell) => cell !== '')) rows.push(row)
+  return rows
+}
+
+function parseCsvPages(raw: string): DocPage[] {
+  const rows = parseCsvRows(raw)
+  if (rows.length === 0) return [{ blocks: [{ type: 'paragraph', text: 'This CSV file is empty.' }] }]
+  const maxColumns = 24
+  const width = Math.min(maxColumns, Math.max(...rows.map((row) => row.length)))
+  const clipped = rows.map((row) => {
+    const line = row.slice(0, width)
+    while (line.length < width) line.push('')
+    return line
+  })
+  const header = clipped[0]
+  const body = clipped.slice(1)
+  if (body.length === 0) return [{ blocks: [{ type: 'table', rows: [header], header: true }] }]
+  const pages: DocPage[] = []
+  const rowsPerPage = 20
+  const chunks = Math.ceil(body.length / rowsPerPage)
+  for (let chunk = 0; chunk < chunks; chunk += 1) {
+    const slice = body.slice(chunk * rowsPerPage, (chunk + 1) * rowsPerPage)
+    pages.push({
+      title: chunks > 1 ? `Rows ${chunk * rowsPerPage + 1}–${chunk * rowsPerPage + slice.length}` : undefined,
+      blocks: [{ type: 'table', rows: [header, ...slice], header: true }],
+    })
+  }
+  return pages
+}
+
+function rtfToText(raw: string): string {
+  let text = raw.replace(/\r\n?/g, '\n')
+  // Drop non-content destination groups (fonts, colours, styles, embedded objects).
+  for (let pass = 0; pass < 4; pass += 1) {
+    text = text.replace(
+      /\{\\(fonttbl|colortbl|stylesheet|info|pict|object|header|footer|listtable|listoverridetable|themedata|colorschememapping|latentstyles|datastore)\b[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/gi,
+      '',
+    )
+    text = text.replace(/\{\\\*[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, '')
+  }
+  let out = ''
+  let index = 0
+  while (index < text.length) {
+    const char = text[index]
+    if (char === '{' || char === '}') {
+      index += 1
+      continue
+    }
+    if (char === '\\') {
+      const next = text[index + 1]
+      if (next === '\\' || next === '{' || next === '}') {
+        out += next
+        index += 2
+        continue
+      }
+      if (next === '~') {
+        out += '\u00a0'
+        index += 2
+        continue
+      }
+      if (next === "'") {
+        const code = parseInt(text.slice(index + 2, index + 4), 16)
+        if (!Number.isNaN(code)) out += String.fromCharCode(code)
+        index += 4
+        continue
+      }
+      const match = /^\\([a-zA-Z]+)(-?\d+)? ?/.exec(text.slice(index, index + 40))
+      if (match) {
+        const word = match[1].toLowerCase()
+        const param = match[2] ? Number(match[2]) : null
+        index += match[0].length
+        if (word === 'par' || word === 'line') out += '\n'
+        else if (word === 'tab') out += '\t'
+        else if (word === 'u' && param != null) {
+          const code = param < 0 ? param + 65536 : param
+          out += String.fromCharCode(code)
+          if (text[index] === '?') index += 1
+          else if (text[index] === '\\' && text[index + 1] === "'") index += 4
+        }
+        continue
+      }
+      index += 2
+      continue
+    }
+    out += char
+    index += 1
+  }
+  return out
+    .replace(/\u0000/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }

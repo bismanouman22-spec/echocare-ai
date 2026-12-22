@@ -2,6 +2,7 @@ import {
   Activity,
   BookOpenCheck,
   CalendarCheck,
+  ClipboardCheck,
   FileText,
   GraduationCap,
   Info,
@@ -50,6 +51,7 @@ const SECTIONS: { title: string; items: NavEntry[] }[] = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/live', label: 'Live Classroom', icon: Mic },
+      { to: '/tests', label: 'Class Tests', icon: ClipboardCheck },
       { to: '/translate', label: 'Translate', icon: Languages },
       { to: '/library', label: 'Lecture Library', icon: Library },
       { to: '/notes', label: 'AI Notes', icon: BookOpenCheck },

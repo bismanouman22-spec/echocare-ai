@@ -62,6 +62,13 @@ FRONTEND_ORIGINS = _DEFAULT_ORIGINS + [
     if origin.strip() and origin.strip() not in _DEFAULT_ORIGINS
 ]
 
+# Optional Gmail SMTP for teacher enrollment invites. When unset, the teacher
+# panel falls back to opening a prefilled Gmail compose window.
+GMAIL_SMTP_USER = os.getenv("GMAIL_SMTP_USER", "").strip()
+GMAIL_SMTP_APP_PASSWORD = os.getenv("GMAIL_SMTP_APP_PASSWORD", "").strip()
+GMAIL_FROM_NAME = os.getenv("GMAIL_FROM_NAME", "EchoCare AI Teachers").strip() or "EchoCare AI Teachers"
+PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
+
 
 def database_path() -> Path:
     if DATABASE_URL.startswith("sqlite:///"):

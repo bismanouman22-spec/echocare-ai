@@ -16,3 +16,12 @@ services:
         generateValue: true
       - key: PYTHON_VERSION
         value: 3.12.7
+      # Optional: Gmail SMTP for teacher enrollment invitations (compose fallback when empty).
+      - key: GMAIL_SMTP_USER
+        sync: false
+      - key: GMAIL_SMTP_APP_PASSWORD
+        sync: false
+      - key: GMAIL_FROM_NAME
+        value: EchoCare AI Teachers
+      - key: PUBLIC_APP_URL
+        sync: false

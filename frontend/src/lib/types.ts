@@ -501,12 +501,30 @@ export interface AdminJournalEntry {
   user_email: string
 }
 
+export type ClassDocKind =
+  | 'pdf'
+  | 'pptx'
+  | 'docx'
+  | 'xlsx'
+  | 'txt'
+  | 'md'
+  | 'csv'
+  | 'rtf'
+  | 'png'
+  | 'jpg'
+  | 'jpeg'
+  | 'webp'
+  | 'gif'
+
 export interface ClassroomSession {
   id: number
   title: string
   teacher_name: string
+  teacher_id?: number
+  subject_id?: number | null
+  class_name?: string
   deck_name: string
-  deck_kind: 'pdf' | 'pptx'
+  deck_kind: ClassDocKind
   deck_size: number
   total_slides: number
   slide_index: number
@@ -523,4 +541,316 @@ export interface ContactMessage {
   status: 'new' | 'read' | 'resolved'
   created_at: string
   updated_at: string
+}
+
+/* ------------------------------------------------------------- teacher panel */
+
+export interface TeacherProfile {
+  id: number
+  name: string
+  email: string
+  school: string
+  phone: string
+  is_active: boolean
+  must_change_password: boolean
+  last_login_at: string | null
+  created_at: string
+  student_count?: number
+  subject_count?: number
+  test_count?: number
+  created_by?: string
+}
+
+export interface TeacherAuthResponse {
+  token: string
+  teacher: TeacherProfile
+}
+
+export interface TeacherAuthStatus {
+  setup_required: boolean
+  smtp_configured: boolean
+}
+
+export interface TeacherOverview {
+  totals: {
+    students: number
+    active_students: number
+    pending_invites: number
+    subjects: number
+    tests: number
+    published_tests: number
+    submissions: number
+    avg_score_percent: number
+  }
+  live: {
+    active: boolean
+    title: string | null
+    deck_name: string | null
+    deck_kind: string | null
+  }
+  recent_students: {
+    id: number
+    name: string
+    email: string
+    roll_no: string
+    class_name: string
+    status: string
+    user_id: number | null
+    created_at: string
+  }[]
+  recent_tests: {
+    id: number
+    title: string
+    status: string
+    created_at: string
+    duration_minutes: number
+    subject_name: string | null
+    question_count: number
+    submission_count: number
+  }[]
+  recent_attempts: {
+    id: number
+    score: number
+    max_score: number
+    submitted_at: string | null
+    tab_switches: number
+    student_name: string
+    test_title: string
+  }[]
+}
+
+export interface TeacherSubject {
+  id: number
+  name: string
+  code: string
+  color: string
+  description: string
+  created_at: string
+  student_count?: number
+  test_count?: number
+}
+
+export interface TeacherStudentSubject {
+  id: number
+  name: string
+  code: string
+  color: string
+}
+
+export interface TeacherStudent {
+  id: number
+  name: string
+  email: string
+  roll_no: string
+  class_name: string
+  user_id: number | null
+  status: 'active' | 'invited' | string
+  invite_code: string | null
+  created_at: string
+  updated_at: string
+  subjects: TeacherStudentSubject[]
+}
+
+export interface BulkEnrollmentResult {
+  created: TeacherStudent[]
+  skipped: { email: string; reason: string }[]
+  created_count: number
+  skipped_count: number
+}
+
+export interface InviteEmailResult {
+  sent: boolean
+  to: string
+  invite_link: string
+  compose_url: string
+  reason?: string
+}
+
+export interface EnrollmentInvitePreview {
+  valid: boolean
+  name?: string
+  email?: string
+  class_name?: string
+  teacher_name?: string
+  school?: string
+  linked?: boolean
+}
+
+export interface TeacherTestQuestion {
+  id?: number
+  position?: number
+  kind: 'mcq' | 'true_false'
+  prompt: string
+  options: string[]
+  correct_answer: string
+  points: number
+  explanation: string
+}
+
+export interface TeacherTest {
+  id: number
+  title: string
+  description: string
+  instructions: string
+  subject_id: number | null
+  subject_name: string | null
+  subject_color: string | null
+  class_name: string
+  duration_minutes: number
+  opens_at: string
+  due_at: string
+  max_attempts: number
+  access_code: string
+  shuffle_questions: boolean
+  show_results: boolean
+  status: 'draft' | 'published' | 'closed' | string
+  created_at: string
+  updated_at: string
+  published_at: string | null
+  question_count?: number
+  total_points?: number
+  stats?: {
+    attempts: number
+    submissions: number
+    in_progress: number
+    avg_percent: number
+  }
+  questions?: TeacherTestQuestion[]
+}
+
+export interface TeacherTestAttemptRow {
+  id: number
+  student_id: number
+  student_name: string
+  student_email: string
+  roll_no: string
+  class_name: string
+  status: string
+  score: number
+  max_score: number
+  percent: number
+  tab_switches: number
+  auto_submitted: boolean
+  started_at: string
+  submitted_at: string | null
+}
+
+export interface TeacherTestAttemptsResponse {
+  test: { id: number; title: string }
+  attempts: TeacherTestAttemptRow[]
+  stats: { attempts: number; submissions: number; in_progress: number; avg_percent: number }
+}
+
+export interface TeacherLoginEvent {
+  ip: string
+  user_agent: string
+  success: boolean
+  reason: string
+  created_at: string
+}
+
+export interface TeacherSecurityData {
+  teacher: TeacherProfile
+  session: { issued_at: string | null; expires_at: string | null; lifetime_hours: number }
+  security: {
+    max_failed_attempts: number
+    lockout_minutes: number
+    password_min_length: number
+    smtp_configured: boolean
+    token_version: number
+  }
+  events: TeacherLoginEvent[]
+}
+
+export interface StudentAttemptSummary {
+  id: number
+  status: string
+  score: number
+  max_score: number
+  percent: number
+  started_at: string
+  submitted_at: string | null
+}
+
+export interface StudentTest {
+  id: number
+  title: string
+  description: string
+  instructions: string
+  subject_id: number | null
+  subject_name: string | null
+  subject_color: string | null
+  teacher_name: string
+  class_name: string
+  duration_minutes: number
+  opens_at: string
+  due_at: string
+  max_attempts: number
+  access_code_required: boolean
+  show_results: boolean
+  status: string
+  availability: 'open' | 'upcoming' | 'expired' | 'closed' | 'hidden' | string
+  availability_reason: string | null
+  can_attempt: boolean
+  question_count: number
+  total_points: number
+  attempts_used: number
+  submissions: number
+  in_progress_attempt_id: number | null
+  best_percent: number | null
+  attempts: StudentAttemptSummary[]
+}
+
+export interface StudentTestSession {
+  attempt: {
+    id: number
+    started_at: string
+    expires_at: string | null
+    saved_answers: Record<string, string>
+  }
+  test: {
+    id: number
+    title: string
+    description: string
+    instructions: string
+    teacher_name: string
+    duration_minutes: number
+    show_results: boolean
+    questions: {
+      id: number
+      kind: 'mcq' | 'true_false'
+      prompt: string
+      options: string[]
+      points: number
+    }[]
+  }
+  server_now: string
+}
+
+export interface StudentTestReviewItem {
+  question_id: number
+  prompt: string
+  kind: string
+  options: string[]
+  given: string
+  correct_answer: string
+  is_correct: boolean
+  points: number
+  earned: number
+  explanation: string
+}
+
+export interface StudentTestResult {
+  attempt_id: number
+  test_id: number
+  title: string
+  status: string
+  score: number
+  max_score: number
+  percent: number
+  tab_switches: number
+  auto_submitted: boolean
+  submitted_at: string
+  show_results: boolean
+  review?: StudentTestReviewItem[]
 }

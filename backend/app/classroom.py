@@ -1,4 +1,3 @@
-import asyncio
 import json
 import logging
 import re
@@ -11,7 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, W
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .auth import current_admin, current_student_or_admin, current_user, user_from_token
+from .auth import current_admin, current_classroom_principal, current_teacher, current_user, user_from_token
 from .config import UPLOAD_DIR
 from .db import get_conn
 
@@ -25,7 +24,22 @@ CLASSROOM_MAX_BYTES = 50 * 1024 * 1024
 DECK_TYPES = {
     "pdf": "application/pdf",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "txt": "text/plain; charset=utf-8",
+    "md": "text/markdown; charset=utf-8",
+    "csv": "text/csv; charset=utf-8",
+    "rtf": "application/rtf",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
+    "gif": "image/gif",
 }
+LEGACY_OFFICE = {".ppt": "PowerPoint (.ppt)", ".doc": "Word (.doc)", ".xls": "Excel (.xls)"}
+SUPPORTED_HINT = (
+    "Upload PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), TXT, Markdown, CSV, RTF, or a PNG/JPG/WEBP/GIF image."
+)
 
 
 def now_iso() -> str:
@@ -33,40 +47,101 @@ def now_iso() -> str:
 
 
 def slide_kind_for_name(name: str) -> Optional[str]:
-    lower = name.lower()
-    if lower.endswith(".pdf"):
-        return "pdf"
-    if lower.endswith(".pptx"):
-        return "pptx"
+    lower = name.lower().strip()
+    for ext, kind in (
+        (".pdf", "pdf"),
+        (".pptx", "pptx"),
+        (".docx", "docx"),
+        (".xlsx", "xlsx"),
+        (".txt", "txt"),
+        (".md", "md"),
+        (".markdown", "md"),
+        (".csv", "csv"),
+        (".rtf", "rtf"),
+        (".png", "png"),
+        (".jpg", "jpg"),
+        (".jpeg", "jpeg"),
+        (".webp", "webp"),
+        (".gif", "gif"),
+    ):
+        if lower.endswith(ext):
+            return kind
     return None
 
 
+def validate_file_bytes(kind: str, head: bytes) -> bool:
+    if kind == "pdf":
+        return head.startswith(b"%PDF")
+    if kind in ("pptx", "docx", "xlsx"):
+        return head[:2] == b"PK"
+    if kind == "rtf":
+        return head.lstrip().startswith(b"{\\rtf")
+    if kind in ("txt", "md", "csv"):
+        return len(head) > 0 and b"\x00" not in head
+    if kind == "png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if kind in ("jpg", "jpeg"):
+        return head.startswith(b"\xff\xd8\xff")
+    if kind == "gif":
+        return head[:4] in (b"GIF8", b"GIF9")
+    if kind == "webp":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    return False
+
+
+def invalid_file_message(kind: str, original_name: str) -> str:
+    lower = original_name.lower()
+    for ext, label in LEGACY_OFFICE.items():
+        if lower.endswith(ext):
+            return f"Legacy {label} files cannot be previewed in the browser. Save the file as PDF or .{kind} equivalent and upload again."
+    labels = {
+        "pdf": "PDF",
+        "pptx": "PowerPoint (.pptx)",
+        "docx": "Word (.docx)",
+        "xlsx": "Excel (.xlsx)",
+        "rtf": "RTF",
+        "png": "PNG image",
+        "jpg": "JPEG image",
+        "jpeg": "JPEG image",
+        "gif": "GIF image",
+        "webp": "WEBP image",
+    }
+    if kind in labels:
+        return f"This file does not look like a valid {labels[kind]} file."
+    return "This file does not look like readable text. Save it as UTF-8 text or PDF and upload again."
+
+
 class ClassroomHub:
-    """Tracks students connected to /ws/classroom so the teacher can broadcast class state."""
+    """Tracks students connected to /ws/classroom so teachers can broadcast class state."""
 
     def __init__(self) -> None:
-        self._sockets: set[WebSocket] = set()
+        self._sockets: dict[WebSocket, dict] = {}
 
     @property
     def viewers(self) -> int:
         return len(self._sockets)
 
-    def add(self, ws: WebSocket) -> None:
-        self._sockets.add(ws)
+    def add(self, ws: WebSocket, user: dict) -> None:
+        self._sockets[ws] = {"user_id": user["id"], "email": user["email"], "name": user["name"]}
 
     def remove(self, ws: WebSocket) -> None:
-        self._sockets.discard(ws)
+        self._sockets.pop(ws, None)
 
-    async def broadcast(self, payload: dict) -> None:
+    def viewers_for_users(self, user_ids: set[int]) -> int:
+        return sum(1 for meta in self._sockets.values() if meta["user_id"] in user_ids)
+
+    async def broadcast(self, payload: dict, user_ids: Optional[set[int]] = None) -> None:
         text = json.dumps(payload, ensure_ascii=False)
         stale: list[WebSocket] = []
-        for ws in list(self._sockets):
+        for ws, meta in list(self._sockets.items()):
+            if user_ids is not None and meta["user_id"] not in user_ids:
+                continue
             try:
                 await ws.send_text(text)
             except Exception:
                 stale.append(ws)
         for ws in stale:
-            self._sockets.discard(ws)
+            self._sockets.pop(ws, None)
 
 
 hub = ClassroomHub()
@@ -77,6 +152,9 @@ def session_snapshot(row) -> dict:
         "id": row["id"],
         "title": row["title"],
         "teacher_name": row["admin_name"] or "Teacher",
+        "teacher_id": row["teacher_id"] or 0,
+        "subject_id": row["subject_id"],
+        "class_name": row["class_name"] or "",
         "deck_name": row["deck_name"],
         "deck_kind": row["deck_kind"],
         "deck_size": row["deck_size"],
@@ -86,15 +164,140 @@ def session_snapshot(row) -> dict:
     }
 
 
-def get_active_session() -> Optional[dict]:
+def get_active_session(teacher_id: Optional[int] = None) -> Optional[dict]:
     conn = get_conn()
     try:
-        row = conn.execute(
-            "SELECT * FROM classroom_sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
-        ).fetchone()
+        if teacher_id is None:
+            row = conn.execute(
+                "SELECT * FROM classroom_sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM classroom_sessions WHERE status = 'active' AND teacher_id = ? ORDER BY id DESC LIMIT 1",
+                (teacher_id,),
+            ).fetchone()
     finally:
         conn.close()
     return session_snapshot(row) if row else None
+
+
+def get_student_active_row(conn, user_id: int):
+    return conn.execute(
+        """SELECT cs.* FROM classroom_sessions cs
+           WHERE cs.status = 'active' AND (
+               cs.teacher_id = 0 OR EXISTS (
+                   SELECT 1 FROM teacher_students ts
+                   WHERE ts.teacher_id = cs.teacher_id AND ts.user_id = ?
+                     AND (cs.class_name = '' OR LOWER(TRIM(ts.class_name)) = LOWER(TRIM(cs.class_name)))
+               )
+           )
+           ORDER BY cs.id DESC LIMIT 1""",
+        (user_id,),
+    ).fetchone()
+
+
+def get_student_active_session(user_id: int) -> Optional[dict]:
+    conn = get_conn()
+    try:
+        row = get_student_active_row(conn, user_id)
+    finally:
+        conn.close()
+    return session_snapshot(row) if row else None
+
+
+def audience_for_teacher(teacher_id: int, class_name: str = "") -> set[int]:
+    conn = get_conn()
+    try:
+        if class_name:
+            rows = conn.execute(
+                "SELECT user_id FROM teacher_students WHERE teacher_id = ? AND user_id IS NOT NULL AND LOWER(TRIM(class_name)) = LOWER(TRIM(?))",
+                (teacher_id, class_name),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT user_id FROM teacher_students WHERE teacher_id = ? AND user_id IS NOT NULL", (teacher_id,)
+            ).fetchall()
+    finally:
+        conn.close()
+    return {row["user_id"] for row in rows}
+
+
+def user_can_access_row(conn, user_id: int, row) -> bool:
+    if (row["teacher_id"] or 0) == 0:
+        return True
+    found = conn.execute(
+        """SELECT 1 FROM teacher_students ts
+           WHERE ts.teacher_id = ? AND ts.user_id = ?
+             AND (? = '' OR LOWER(TRIM(ts.class_name)) = LOWER(TRIM(?)))""",
+        (row["teacher_id"], user_id, row["class_name"] or "", row["class_name"] or ""),
+    ).fetchone()
+    return found is not None
+
+
+def _viewers_for_session(session: Optional[dict]) -> int:
+    if not session:
+        return hub.viewers
+    if session.get("teacher_id"):
+        return hub.viewers_for_users(audience_for_teacher(session["teacher_id"], session.get("class_name") or ""))
+    return hub.viewers
+
+
+async def _save_upload(file: UploadFile) -> tuple[str, str, Path, int, str]:
+    original_name = (file.filename or "").strip()[:160]
+    lower = original_name.lower()
+    for ext in LEGACY_OFFICE:
+        if lower.endswith(ext):
+            raise HTTPException(400, invalid_file_message(ext.lstrip("."), original_name))
+    kind = slide_kind_for_name(original_name)
+    if not kind:
+        raise HTTPException(400, f"Unsupported file type. {SUPPORTED_HINT}")
+
+    CLASSROOM_DIR.mkdir(parents=True, exist_ok=True)
+    path = CLASSROOM_DIR / f"session-{uuid.uuid4().hex}.{kind}"
+    size = 0
+    try:
+        with path.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > CLASSROOM_MAX_BYTES:
+                    raise HTTPException(413, "This document is too large. The maximum size is 50 MB.")
+                out.write(chunk)
+    except HTTPException:
+        path.unlink(missing_ok=True)
+        raise
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise HTTPException(500, "Could not save the uploaded document.")
+    finally:
+        await file.close()
+
+    if size == 0:
+        path.unlink(missing_ok=True)
+        raise HTTPException(400, "The uploaded file is empty.")
+
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(64)
+    except OSError:
+        head = b""
+    if not validate_file_bytes(kind, head):
+        path.unlink(missing_ok=True)
+        raise HTTPException(400, invalid_file_message(kind, original_name))
+
+    return original_name or f"document.{kind}", kind, path, size, original_name
+
+
+def _remove_old_paths(rows) -> None:
+    for old in rows:
+        try:
+            old_path = Path(old["deck_path"]).resolve()
+            if old_path.parent == CLASSROOM_DIR.resolve():
+                old_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 @router_ws.websocket("/ws/classroom")
@@ -105,16 +308,16 @@ async def classroom_socket(ws: WebSocket):
         return
 
     await ws.accept()
-    hub.add(ws)
+    hub.add(ws, user)
     try:
-        active = get_active_session()
+        active = get_student_active_session(user["id"])
         await ws.send_text(
             json.dumps(
                 {
                     "type": "class_state",
                     "active": active is not None,
                     "session": active,
-                    "viewers": hub.viewers,
+                    "viewers": _viewers_for_session(active),
                 },
                 ensure_ascii=False,
             )
@@ -139,10 +342,13 @@ class SlideBody(BaseModel):
     slide_index: int = 0
 
 
+# ------------------------------------------------------------------ legacy admin live class
+
+
 @router_api.get("/admin/classroom")
 async def admin_classroom_state(_admin: dict = Depends(current_admin)):
     session = get_active_session()
-    return {"active": session is not None, "session": session, "viewers": hub.viewers}
+    return {"active": session is not None, "session": session, "viewers": _viewers_for_session(session)}
 
 
 @router_api.post("/admin/classroom/start")
@@ -153,56 +359,15 @@ async def start_classroom(
     total_slides: int = Form(0),
     admin: dict = Depends(current_admin),
 ):
-    original_name = (file.filename or "").strip()[:160]
-    kind = slide_kind_for_name(original_name)
-    if not kind:
-        raise HTTPException(400, "Unsupported presentation file. Upload a PDF or PowerPoint (.pptx) file.")
+    original_name, kind, path, size, _raw_name = await _save_upload(file)
 
     clean_title = re.sub(r"\s+", " ", title).strip()[:120]
     if not clean_title:
         clean_title = f"Live class — {datetime.now().strftime('%d %b %Y, %I:%M %p')}"
-    total = max(0, min(int(total_slides or 0), 2000))
+    total = max(0, min(int(total_slides or 0), 5000))
     index = max(0, int(slide_index or 0))
     if total > 0:
         index = min(index, total - 1)
-
-    CLASSROOM_DIR.mkdir(parents=True, exist_ok=True)
-    path = CLASSROOM_DIR / f"session-{uuid.uuid4().hex}.{kind}"
-    size = 0
-    try:
-        with path.open("wb") as out:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                size += len(chunk)
-                if size > CLASSROOM_MAX_BYTES:
-                    raise HTTPException(413, "Presentation is too large. The maximum size is 50 MB.")
-                out.write(chunk)
-    except HTTPException:
-        path.unlink(missing_ok=True)
-        raise
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise HTTPException(500, "Could not save the presentation file.")
-    finally:
-        await file.close()
-
-    if size == 0:
-        path.unlink(missing_ok=True)
-        raise HTTPException(400, "The uploaded presentation is empty.")
-
-    try:
-        with path.open("rb") as handle:
-            head = handle.read(4)
-    except OSError:
-        head = b""
-    valid = head.startswith(b"%PDF") if kind == "pdf" else head[:2] == b"PK"
-    if not valid:
-        path.unlink(missing_ok=True)
-        if kind == "pdf":
-            raise HTTPException(400, "This file does not look like a valid PDF presentation.")
-        raise HTTPException(400, "This file does not look like a valid PowerPoint (.pptx) presentation.")
 
     conn = get_conn()
     try:
@@ -210,13 +375,13 @@ async def start_classroom(
         conn.execute("DELETE FROM classroom_sessions")
         cursor = conn.execute(
             """INSERT INTO classroom_sessions
-               (title, admin_email, admin_name, deck_name, deck_kind, deck_path, deck_size, total_slides, slide_index, status, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)""",
+               (title, admin_email, admin_name, teacher_id, subject_id, class_name, deck_name, deck_kind, deck_path, deck_size, total_slides, slide_index, status, created_at)
+               VALUES (?, ?, ?, 0, NULL, '', ?, ?, ?, ?, ?, ?, 'active', ?)""",
             (
                 clean_title,
                 admin.get("email", ""),
                 admin.get("name", "Teacher"),
-                original_name or f"presentation.{kind}",
+                original_name,
                 kind,
                 str(path),
                 size,
@@ -230,14 +395,7 @@ async def start_classroom(
     finally:
         conn.close()
 
-    for old in old_rows:
-        try:
-            old_path = Path(old["deck_path"]).resolve()
-            if old_path.parent == CLASSROOM_DIR.resolve():
-                old_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-
+    _remove_old_paths(old_rows)
     session = session_snapshot(row)
     await hub.broadcast({"type": "class_started", "session": session})
     return {"active": True, "session": session, "viewers": hub.viewers}
@@ -248,7 +406,127 @@ async def classroom_slide(body: SlideBody, _admin: dict = Depends(current_admin)
     conn = get_conn()
     try:
         row = conn.execute(
-            "SELECT * FROM classroom_sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+            "SELECT * FROM classroom_sessions WHERE status = 'active' AND teacher_id = 0 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            raise HTTPException(409, "No admin live class is running right now.")
+        index = max(0, int(body.slide_index))
+        total = row["total_slides"] or 0
+        if total > 0:
+            index = min(index, total - 1)
+        conn.execute("UPDATE classroom_sessions SET slide_index = ? WHERE id = ?", (index, row["id"]))
+        conn.commit()
+        refreshed = conn.execute("SELECT * FROM classroom_sessions WHERE id = ?", (row["id"],)).fetchone()
+    finally:
+        conn.close()
+    session = session_snapshot(refreshed)
+    await hub.broadcast({"type": "class_slide", "session_id": session["id"], "slide_index": index, "teacher_id": 0})
+    return {"session": session, "viewers": hub.viewers}
+
+
+@router_api.post("/admin/classroom/stop")
+async def stop_classroom(_admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM classroom_sessions WHERE status = 'active' AND teacher_id = 0 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return {"ok": True, "active": False}
+        conn.execute(
+            "UPDATE classroom_sessions SET status = 'ended', ended_at = ? WHERE id = ?",
+            (now_iso(), row["id"]),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    await hub.broadcast({"type": "class_ended", "session_id": row["id"], "teacher_id": 0})
+    return {"ok": True, "active": False}
+
+
+# ------------------------------------------------------------------ teacher live class
+
+
+@router_api.get("/teacher/classroom")
+async def teacher_classroom_state(teacher: dict = Depends(current_teacher)):
+    session = get_active_session(teacher["id"])
+    return {"active": session is not None, "session": session, "viewers": _viewers_for_session(session)}
+
+
+@router_api.post("/teacher/classroom/start")
+async def start_teacher_classroom(
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    slide_index: int = Form(0),
+    total_slides: int = Form(0),
+    subject_id: Optional[int] = Form(None),
+    class_name: str = Form(""),
+    teacher: dict = Depends(current_teacher),
+):
+    original_name, kind, path, size, _raw_name = await _save_upload(file)
+
+    clean_title = re.sub(r"\s+", " ", title).strip()[:120]
+    if not clean_title:
+        clean_title = f"Live class — {datetime.now().strftime('%d %b %Y, %I:%M %p')}"
+    total = max(0, min(int(total_slides or 0), 5000))
+    index = max(0, int(slide_index or 0))
+    if total > 0:
+        index = min(index, total - 1)
+    clean_class = re.sub(r"\s+", " ", class_name).strip()[:60]
+
+    conn = get_conn()
+    try:
+        if subject_id is not None:
+            subject = conn.execute(
+                "SELECT id FROM teacher_subjects WHERE id = ? AND teacher_id = ?", (subject_id, teacher["id"])
+            ).fetchone()
+            if subject is None:
+                path.unlink(missing_ok=True)
+                raise HTTPException(400, "The selected subject does not exist.")
+        old_rows = conn.execute(
+            "SELECT deck_path FROM classroom_sessions WHERE teacher_id = ?", (teacher["id"],)
+        ).fetchall()
+        conn.execute("DELETE FROM classroom_sessions WHERE teacher_id = ?", (teacher["id"],))
+        cursor = conn.execute(
+            """INSERT INTO classroom_sessions
+               (title, admin_email, admin_name, teacher_id, subject_id, class_name, deck_name, deck_kind, deck_path, deck_size, total_slides, slide_index, status, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)""",
+            (
+                clean_title,
+                teacher["email"],
+                teacher["name"],
+                teacher["id"],
+                subject_id,
+                clean_class,
+                original_name,
+                kind,
+                str(path),
+                size,
+                total,
+                index,
+                now_iso(),
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM classroom_sessions WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    finally:
+        conn.close()
+
+    _remove_old_paths(old_rows)
+    session = session_snapshot(row)
+    audience = audience_for_teacher(teacher["id"], clean_class)
+    await hub.broadcast({"type": "class_started", "session": session}, audience)
+    viewers = _viewers_for_session(session)
+    return {"active": True, "session": session, "viewers": viewers, "audience_size": len(audience)}
+
+
+@router_api.post("/teacher/classroom/slide")
+async def teacher_classroom_slide(body: SlideBody, teacher: dict = Depends(current_teacher)):
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM classroom_sessions WHERE status = 'active' AND teacher_id = ? ORDER BY id DESC LIMIT 1",
+            (teacher["id"],),
         ).fetchone()
         if row is None:
             raise HTTPException(409, "No live class is running yet.")
@@ -262,16 +540,21 @@ async def classroom_slide(body: SlideBody, _admin: dict = Depends(current_admin)
     finally:
         conn.close()
     session = session_snapshot(refreshed)
-    await hub.broadcast({"type": "class_slide", "session_id": session["id"], "slide_index": index})
-    return {"session": session, "viewers": hub.viewers}
+    audience = audience_for_teacher(teacher["id"], session["class_name"])
+    await hub.broadcast(
+        {"type": "class_slide", "session_id": session["id"], "slide_index": index, "teacher_id": teacher["id"]},
+        audience,
+    )
+    return {"session": session, "viewers": _viewers_for_session(session)}
 
 
-@router_api.post("/admin/classroom/stop")
-async def stop_classroom(_admin: dict = Depends(current_admin)):
+@router_api.post("/teacher/classroom/stop")
+async def stop_teacher_classroom(teacher: dict = Depends(current_teacher)):
     conn = get_conn()
     try:
         row = conn.execute(
-            "SELECT * FROM classroom_sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+            "SELECT * FROM classroom_sessions WHERE status = 'active' AND teacher_id = ? ORDER BY id DESC LIMIT 1",
+            (teacher["id"],),
         ).fetchone()
         if row is None:
             return {"ok": True, "active": False}
@@ -282,29 +565,53 @@ async def stop_classroom(_admin: dict = Depends(current_admin)):
         conn.commit()
     finally:
         conn.close()
-    await hub.broadcast({"type": "class_ended", "session_id": row["id"]})
+    session = session_snapshot(row)
+    audience = audience_for_teacher(teacher["id"], session["class_name"])
+    await hub.broadcast(
+        {"type": "class_ended", "session_id": session["id"], "teacher_id": teacher["id"]}, audience
+    )
     return {"ok": True, "active": False}
 
 
+# ------------------------------------------------------------------ shared student deck access
+
+
 @router_api.get("/classroom/active")
-async def student_classroom_active(_user: dict = Depends(current_user)):
-    session = get_active_session()
+async def student_classroom_active(user: dict = Depends(current_user)):
+    session = get_student_active_session(user["id"])
     return {"active": session is not None, "session": session}
 
 
 @router_api.get("/classroom/deck")
 async def classroom_deck(
     session_id: Optional[int] = None,
-    _principal: dict = Depends(current_student_or_admin),
+    principal: dict = Depends(current_classroom_principal),
 ):
     conn = get_conn()
     try:
+        row = None
         if session_id is not None:
-            row = conn.execute("SELECT * FROM classroom_sessions WHERE id = ?", (session_id,)).fetchone()
-        else:
+            candidate = conn.execute("SELECT * FROM classroom_sessions WHERE id = ?", (session_id,)).fetchone()
+            if candidate is not None:
+                if principal["kind"] == "admin":
+                    row = candidate
+                elif principal["kind"] == "teacher":
+                    if candidate["teacher_id"] == principal["id"]:
+                        row = candidate
+                elif principal["kind"] == "user":
+                    if user_can_access_row(conn, principal["id"], candidate):
+                        row = candidate
+        elif principal["kind"] == "admin":
             row = conn.execute(
                 "SELECT * FROM classroom_sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
             ).fetchone()
+        elif principal["kind"] == "teacher":
+            row = conn.execute(
+                "SELECT * FROM classroom_sessions WHERE status = 'active' AND teacher_id = ? ORDER BY id DESC LIMIT 1",
+                (principal["id"],),
+            ).fetchone()
+        else:
+            row = get_student_active_row(conn, principal["id"])
     finally:
         conn.close()
     if row is None:
@@ -316,7 +623,7 @@ async def classroom_deck(
         inside = False
         path = Path(row["deck_path"])
     if not inside or not path.exists():
-        raise HTTPException(404, "The presentation file is no longer available.")
+        raise HTTPException(404, "The document file is no longer available.")
     return FileResponse(
         path,
         media_type=DECK_TYPES.get(row["deck_kind"], "application/octet-stream"),

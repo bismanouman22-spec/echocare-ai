@@ -293,6 +293,11 @@ async def register(body: RegisterBody):
             "INSERT INTO users (name, email, password_hash, preferences, created_at) VALUES (?, ?, ?, ?, ?)",
             (name, email, hash_password(body.password), json.dumps(DEFAULT_PREFERENCES), now_iso()),
         )
+        # Any pending teacher enrollments for this Gmail become active immediately.
+        conn.execute(
+            "UPDATE teacher_students SET user_id = ?, invite_code = NULL, status = 'active', updated_at = ? WHERE email = ? AND user_id IS NULL",
+            (cursor.lastrowid, now_iso(), email),
+        )
         conn.commit()
         row = conn.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,)).fetchone()
     finally:

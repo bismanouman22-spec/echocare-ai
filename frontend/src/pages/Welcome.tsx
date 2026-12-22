@@ -66,9 +66,16 @@ const ABOUT_LINKS = [
     tone: 'bg-primary-soft text-primary',
   },
   {
+    to: '/teacher/login',
+    label: 'Teacher Panel',
+    text: 'Enroll classes with Gmail, present slides live in fullscreen projector mode, manage subjects & students and run auto-graded tests.',
+    icon: GraduationCap,
+    tone: 'bg-ok-soft text-ok',
+  },
+  {
     to: '/admin/login',
     label: 'Admin Panel',
-    text: 'Teacher console for live classes, plus student, message, chat, diary and language management.',
+    text: 'Platform console for students, messages, chats, diary, languages and admin accounts.',
     icon: Presentation,
     tone: 'bg-warn-soft text-warn',
   },

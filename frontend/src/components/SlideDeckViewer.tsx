@@ -1,9 +1,13 @@
 import {
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
   FileText,
   FolderOpen,
+  Image as ImageIcon,
   Loader2,
+  Maximize2,
+  Minimize2,
   Presentation,
   Radio,
   ShieldCheck,
@@ -14,18 +18,30 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { RenderTask } from 'pdfjs-dist'
-import type { LoadedSlideDeck, PptxSlide } from '../lib/slides'
+import type { DocBlock, DocPage, LoadedSlideDeck, PptxSlide, SlideDeckKind } from '../lib/slides'
 import {
+  IMAGE_KINDS,
   SLIDE_ACCEPT,
   SLIDE_MAX_BYTES,
   createDeckSource,
   extractPdfSlideTexts,
   formatSlideBytes,
+  slideKindLabel,
   validateSlideFile,
 } from '../lib/slides'
 import type { StoredDeckMeta, StoredDeckRecord } from '../lib/slideStore'
 import { deleteStoredDeck, getStoredDeck, listStoredDecks, saveStoredDeck } from '../lib/slideStore'
 import { Alert, Spinner } from './ui'
+
+const GLASS_BUTTON =
+  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs font-semibold text-white/90 backdrop-blur transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-30'
+
+function KindIcon({ kind, size = 15 }: { kind: SlideDeckKind; size?: number }) {
+  if (kind === 'pptx') return <Presentation size={size} />
+  if (kind === 'xlsx' || kind === 'csv') return <FileSpreadsheet size={size} />
+  if (IMAGE_KINDS.includes(kind)) return <ImageIcon size={size} />
+  return <FileText size={size} />
+}
 
 /* ------------------------------------------------------------- slide canvas */
 
@@ -95,6 +111,96 @@ function PptxSlideView({
   )
 }
 
+/* ------------------------------------------------------- document page view */
+
+function DocBlockView({ block }: { block: DocBlock }) {
+  if (block.type === 'heading') {
+    if (block.level === 1) {
+      return <h1 className="text-[1.5em] font-extrabold leading-[1.25] tracking-tight text-slate-900">{block.text}</h1>
+    }
+    if (block.level === 2) {
+      return <h2 className="text-[1.28em] font-bold leading-[1.3] tracking-tight text-slate-900">{block.text}</h2>
+    }
+    return <h3 className="text-[1.1em] font-bold leading-[1.35] text-slate-800">{block.text}</h3>
+  }
+  if (block.type === 'paragraph') {
+    return <p className="whitespace-pre-wrap break-words leading-[1.65] text-slate-700">{block.text}</p>
+  }
+  if (block.type === 'list') {
+    const items = block.items.map((item, index) => (
+      <li key={index} className="whitespace-pre-wrap break-words pl-[.25em] leading-[1.55] text-slate-700">
+        {item}
+      </li>
+    ))
+    return block.ordered ? (
+      <ol className="list-decimal space-y-[.3em] pl-[1.4em]">{items}</ol>
+    ) : (
+      <ul className="list-disc space-y-[.3em] pl-[1.4em]">{items}</ul>
+    )
+  }
+  if (block.type === 'table') {
+    const [first, ...rest] = block.rows
+    const cellClass = 'whitespace-pre-wrap break-words border-t border-slate-100 px-2.5 py-1.5 align-top'
+    return (
+      <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <table className="w-full border-collapse text-left text-[.85em] leading-[1.45]">
+          {block.header && first && (
+            <thead>
+              <tr>
+                {first.map((cell, index) => (
+                  <th key={index} className="whitespace-pre-wrap break-words border-b border-slate-200 bg-slate-50 px-2.5 py-1.5 align-top font-bold text-slate-700">
+                    {cell}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          )}
+          <tbody>
+            {(block.header ? rest : block.rows).map((row, rowIndex) => (
+              <tr key={rowIndex} className={rowIndex % 2 === 1 ? 'bg-slate-50/60' : undefined}>
+                {row.map((cell, cellIndex) => (
+                  <td key={cellIndex} className={cellClass}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+  return (
+    <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-4 py-3.5 font-mono text-[.82em] leading-[1.65] text-slate-800">
+      {block.text}
+    </pre>
+  )
+}
+
+function DocPageView({ page, width, height, label }: { page: DocPage; width: number; height: number; label: string }) {
+  const fontSize = Math.max(13, Math.min(22, Math.round(width * 0.0155)))
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="overflow-y-auto overflow-x-hidden rounded-xl bg-white px-6 py-6 text-slate-800 shadow-[0_18px_50px_-18px_rgba(0,0,0,0.65)] sm:px-10 sm:py-8"
+      style={{ width, height, fontSize }}
+    >
+      {page.title && (
+        <p className="mb-3 border-b border-slate-200 pb-2 text-[.78em] font-bold uppercase tracking-[0.16em] text-slate-400">
+          {page.title}
+        </p>
+      )}
+      <div className="space-y-[.85em]">
+        {page.blocks.map((block, index) => (
+          <DocBlockView key={index} block={block} />
+        ))}
+      </div>
+      {page.blocks.length === 0 && <p className="text-[.95em] text-slate-400">This page is empty.</p>}
+    </div>
+  )
+}
+
 /* -------------------------------------------------------------- slide viewer */
 
 export function SlideViewer({
@@ -114,13 +220,20 @@ export function SlideViewer({
   onTextsUpdate: (texts: string[]) => void
   readOnly?: boolean
 }) {
+  const rootRef = useRef<HTMLElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 })
   const [rendering, setRendering] = useState(false)
   const [renderError, setRenderError] = useState('')
+  const [nativeFs, setNativeFs] = useState(false)
+  const [pseudoFs, setPseudoFs] = useState(false)
+  const [controlsVisible, setControlsVisible] = useState(true)
+  const lastMoveRef = useRef(0)
+  const fullscreen = nativeFs || pseudoFs
 
   const safeIndex = Math.min(Math.max(slideIndex, 0), Math.max(deck.slideCount - 1, 0))
+  const pageWord = deck.kind === 'pptx' || deck.kind === 'pdf' ? 'Slide' : 'Page'
 
   useEffect(() => {
     const stage = stageRef.current
@@ -151,6 +264,70 @@ export function SlideViewer({
       cancelled = true
     }
   }, [deck, onTextsUpdate])
+
+  useEffect(() => {
+    if (deck.pdf || !deck.textComplete || deck.slideTexts.length === 0) return
+    onTextsUpdate(deck.slideTexts)
+  }, [deck, onTextsUpdate])
+
+  useEffect(() => {
+    const handleChange = () => setNativeFs(document.fullscreenElement === rootRef.current)
+    document.addEventListener('fullscreenchange', handleChange)
+    return () => document.removeEventListener('fullscreenchange', handleChange)
+  }, [])
+
+  useEffect(() => {
+    if (!pseudoFs) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setPseudoFs(false)
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [pseudoFs])
+
+  useEffect(() => {
+    if (!fullscreen) {
+      setControlsVisible(true)
+      return
+    }
+    lastMoveRef.current = Date.now()
+    setControlsVisible(true)
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastMoveRef.current > 3200) setControlsVisible(false)
+    }, 400)
+    return () => window.clearInterval(timer)
+  }, [fullscreen])
+
+  const bumpControls = useCallback(() => {
+    lastMoveRef.current = Date.now()
+    setControlsVisible(true)
+  }, [])
+
+  const toggleFullscreen = useCallback(() => {
+    const root = rootRef.current
+    if (!root) return
+    if (document.fullscreenElement === root) {
+      void document.exitFullscreen?.().catch(() => undefined)
+      return
+    }
+    if (pseudoFs) {
+      setPseudoFs(false)
+      return
+    }
+    if (typeof root.requestFullscreen === 'function') {
+      root
+        .requestFullscreen()
+        .then(() => setNativeFs(true))
+        .catch(() => setPseudoFs(true))
+    } else {
+      setPseudoFs(true)
+    }
+  }, [pseudoFs])
 
   useEffect(() => {
     const pdf = deck.pdf
@@ -209,10 +386,21 @@ export function SlideViewer({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (readOnly) return
     const target = event.target as HTMLElement | null
     if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
     if (target?.isContentEditable) return
+    if (fullscreen) bumpControls()
+    if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
+      event.preventDefault()
+      toggleFullscreen()
+      return
+    }
+    if (event.key === 'Escape' && pseudoFs) {
+      event.preventDefault()
+      setPseudoFs(false)
+      return
+    }
+    if (readOnly) return
     if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
       event.preventDefault()
       goTo(safeIndex - 1)
@@ -228,13 +416,22 @@ export function SlideViewer({
     }
   }
 
+  const closeViewer = () => {
+    if (document.fullscreenElement === rootRef.current) {
+      void document.exitFullscreen?.().catch(() => undefined)
+    }
+    if (pseudoFs) setPseudoFs(false)
+    onClose?.()
+  }
+
   const pptx = deck.pptx
   const aspect = pptx ? pptx.widthEmu / pptx.heightEmu : 16 / 9
+  const stagePad = fullscreen ? 24 : 16
   let pptxWidth = 0
   let pptxHeight = 0
   if (pptx && stageSize.w > 0 && stageSize.h > 0) {
-    const availW = Math.max(120, stageSize.w - 16)
-    const availH = Math.max(90, stageSize.h - 16)
+    const availW = Math.max(120, stageSize.w - stagePad)
+    const availH = Math.max(90, stageSize.h - stagePad)
     pptxWidth = availW
     pptxHeight = pptxWidth / aspect
     if (pptxHeight > availH) {
@@ -243,24 +440,54 @@ export function SlideViewer({
     }
   }
   const currentPptxSlide = pptx?.slides[safeIndex]
+  const docPage = deck.doc?.[safeIndex]
+  const docWidth = Math.max(200, Math.min(Math.max(160, stageSize.w - stagePad), 1240))
+  const docHeight = Math.max(160, stageSize.h - stagePad)
+
+  const headerChrome = fullscreen
+    ? `absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-black/85 via-black/55 to-transparent px-3 py-2.5 transition-opacity duration-300 sm:px-5 ${
+        controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`
+    : 'flex items-center gap-2 border-b border-soft px-3 py-2.5 sm:px-4'
+
+  const footerChrome = fullscreen
+    ? `absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pb-3 pt-10 transition-opacity duration-300 sm:px-5 sm:pb-4 ${
+        controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+      } ${readOnly ? 'justify-center' : 'justify-between'}`
+    : `flex items-center gap-2 border-t border-soft px-2.5 py-2.5 sm:px-4 ${readOnly ? 'justify-center' : 'justify-between'}`
 
   return (
     <section
+      ref={rootRef}
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      aria-label="Lecture slides viewer"
-      className="card flex min-h-[420px] flex-1 flex-col overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:min-h-[560px]"
+      onMouseMove={fullscreen ? bumpControls : undefined}
+      onTouchStart={fullscreen ? bumpControls : undefined}
+      aria-label={`${slideKindLabel(deck.kind)} viewer`}
+      className={
+        fullscreen
+          ? `fixed inset-0 z-[120] flex h-screen w-screen flex-col overflow-hidden bg-black text-white outline-none ${
+              controlsVisible ? '' : 'cursor-none'
+            }`
+          : 'card flex min-h-[420px] flex-1 flex-col overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:min-h-[560px]'
+      }
     >
-      <div className="flex items-center gap-2 border-b border-soft px-3 py-2.5 sm:px-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-          <Presentation size={15} />
+      <div className={headerChrome}>
+        <div
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+            fullscreen ? 'bg-white/10 text-white' : 'bg-primary-soft text-primary'
+          }`}
+        >
+          <KindIcon kind={deck.kind} size={15} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-bold text-ink sm:text-[13px]" title={deck.name}>
+          <p className={`truncate text-xs font-bold sm:text-[13px] ${fullscreen ? 'text-white' : 'text-ink'}`} title={deck.name}>
             {deck.name}
           </p>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-            {deck.kind === 'pdf' ? 'PDF slides' : 'PowerPoint slides'} · {deck.slideCount} slide
+          <p
+            className={`truncate text-[10px] font-semibold uppercase tracking-wider ${fullscreen ? 'text-white/60' : 'text-muted'}`}
+          >
+            {slideKindLabel(deck.kind)} · {deck.slideCount} {pageWord.toLowerCase()}
             {deck.slideCount === 1 ? '' : 's'} · {formatSlideBytes(deck.size)}
           </p>
         </div>
@@ -271,27 +498,53 @@ export function SlideViewer({
           </span>
         ) : (
           <>
-            {onChangeDeck && (
-              <button type="button" className="btn-ghost px-2.5 py-1.5 text-[11px]" onClick={onChangeDeck} title="Open or upload different slides">
+            {onChangeDeck && !fullscreen && (
+              <button
+                type="button"
+                className="btn-ghost px-2.5 py-1.5 text-[11px]"
+                onClick={onChangeDeck}
+                title="Open or upload a different document"
+              >
                 <FolderOpen size={13} /> <span className="hidden sm:inline">Change</span>
               </button>
             )}
-            {onClose && (
+            {onClose && !fullscreen && (
               <button
                 type="button"
                 className="btn-icon h-8 w-8 shrink-0"
-                onClick={onClose}
-                aria-label="Close lecture slides"
-                title="Close lecture slides"
+                onClick={closeViewer}
+                aria-label="Close document viewer"
+                title="Close document viewer"
               >
                 <X size={14} />
               </button>
             )}
           </>
         )}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className={fullscreen ? `${GLASS_BUTTON} shrink-0` : 'btn-ghost shrink-0 px-2.5 py-1.5 text-[11px]'}
+          title={fullscreen ? 'Exit projector mode (Esc)' : 'Projector mode — fullscreen (F)'}
+          aria-label={fullscreen ? 'Exit projector mode' : 'Enter projector mode'}
+        >
+          {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          <span className="hidden sm:inline">{fullscreen ? 'Exit' : 'Projector'}</span>
+        </button>
       </div>
 
-      <div ref={stageRef} className="slide-stage relative flex min-h-[240px] flex-1 items-center justify-center overflow-hidden p-2 sm:p-3">
+      <div
+        ref={stageRef}
+        onDoubleClick={(event) => {
+          event.preventDefault()
+          toggleFullscreen()
+        }}
+        className={
+          fullscreen
+            ? 'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black p-1 sm:p-3'
+            : 'slide-stage relative flex min-h-[240px] flex-1 items-center justify-center overflow-hidden p-2 sm:p-3'
+        }
+      >
         {deck.pdf && (
           <>
             <div ref={hostRef} className="flex items-center justify-center" />
@@ -309,6 +562,23 @@ export function SlideViewer({
             )}
           </>
         )}
+        {deck.imageUrl && (
+          <img
+            src={deck.imageUrl}
+            alt={deck.name}
+            draggable={false}
+            className="max-h-full max-w-full select-none rounded-lg object-contain shadow-[0_18px_50px_-18px_rgba(0,0,0,0.65)]"
+          />
+        )}
+        {deck.doc && stageSize.w > 0 && stageSize.h > 0 && (
+          <DocPageView
+            page={docPage ?? { blocks: [] }}
+            width={docWidth}
+            height={docHeight}
+            label={`${deck.name} — ${pageWord.toLowerCase()} ${safeIndex + 1} of ${deck.slideCount}`}
+          />
+        )}
+        {deck.doc && (stageSize.w === 0 || stageSize.h === 0) && <Spinner size={20} className="text-primary" />}
         {currentPptxSlide && pptxWidth > 0 && (
           <PptxSlideView
             slide={currentPptxSlide}
@@ -318,13 +588,40 @@ export function SlideViewer({
           />
         )}
         {pptx && pptxWidth === 0 && <Spinner size={20} className="text-primary" />}
+
+        {fullscreen && !readOnly && (
+          <>
+            <button
+              type="button"
+              onClick={() => goTo(safeIndex - 1)}
+              disabled={safeIndex <= 0}
+              aria-label="Previous slide"
+              className={`${GLASS_BUTTON} absolute left-3 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 rounded-full p-0 transition-opacity duration-300 sm:inline-flex ${
+                controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            >
+              <ChevronLeft size={24} />
+            </button>
+            <button
+              type="button"
+              onClick={() => goTo(safeIndex + 1)}
+              disabled={safeIndex >= deck.slideCount - 1}
+              aria-label="Next slide"
+              className={`${GLASS_BUTTON} absolute right-3 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 rounded-full p-0 transition-opacity duration-300 sm:inline-flex ${
+                controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            >
+              <ChevronRight size={24} />
+            </button>
+          </>
+        )}
       </div>
 
-      <div className={`flex items-center gap-2 border-t border-soft px-2.5 py-2.5 sm:px-4 ${readOnly ? 'justify-center' : 'justify-between'}`}>
+      <div className={footerChrome}>
         {!readOnly && (
           <button
             type="button"
-            className="btn-ghost px-2.5 py-2 text-xs sm:px-3.5"
+            className={fullscreen ? GLASS_BUTTON : 'btn-ghost px-2.5 py-2 text-xs sm:px-3.5'}
             onClick={() => goTo(safeIndex - 1)}
             disabled={safeIndex <= 0}
             aria-label="Previous slide"
@@ -335,22 +632,34 @@ export function SlideViewer({
         )}
 
         <div className="flex min-w-0 flex-col items-center gap-1.5">
-          <span className="text-xs font-bold text-ink" aria-live="polite">
-            Slide {safeIndex + 1} <span className="font-medium text-muted">/ {deck.slideCount}</span>
+          <span className={`text-xs font-bold ${fullscreen ? 'text-white' : 'text-ink'}`} aria-live="polite">
+            {pageWord} {safeIndex + 1}{' '}
+            <span className={fullscreen ? 'font-medium text-white/60' : 'font-medium text-muted'}>/ {deck.slideCount}</span>
           </span>
-          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface2 sm:w-36" aria-hidden="true">
+          <div className={`h-1.5 w-24 overflow-hidden rounded-full sm:w-36 ${fullscreen ? 'bg-white/20' : 'bg-surface2'}`} aria-hidden="true">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#7c3aed] to-[#c084fc] transition-[width] duration-300 ease-out"
+              className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                fullscreen ? 'bg-gradient-to-r from-teal-300 to-cyan-300' : 'bg-gradient-to-r from-[#7c3aed] to-[#c084fc]'
+              }`}
               style={{ width: `${((safeIndex + 1) / Math.max(deck.slideCount, 1)) * 100}%` }}
             />
           </div>
-          {readOnly && <span className="text-[10px] font-medium text-muted">Slides advance automatically with your teacher</span>}
+          {readOnly && (
+            <span className={`text-[10px] font-medium ${fullscreen ? 'text-white/60' : 'text-muted'}`}>
+              Slides advance automatically with your teacher
+            </span>
+          )}
+          {fullscreen && !readOnly && (
+            <span className="hidden text-[10px] font-medium text-white/50 sm:block">
+              Arrow keys navigate · F or double-click exits projector mode
+            </span>
+          )}
         </div>
 
         {!readOnly && (
           <button
             type="button"
-            className="btn-ghost px-2.5 py-2 text-xs sm:px-3.5"
+            className={fullscreen ? GLASS_BUTTON : 'btn-ghost px-2.5 py-2 text-xs sm:px-3.5'}
             onClick={() => goTo(safeIndex + 1)}
             disabled={safeIndex >= deck.slideCount - 1}
             aria-label="Next slide"
@@ -408,7 +717,7 @@ export function SlideSourcePicker({
       try {
         const record = await getStoredDeck(meta.id)
         if (!record) {
-          setUploadError('This saved deck is no longer available in this browser. Please upload the file again.')
+          setUploadError('This saved document is no longer available in this browser. Please upload the file again.')
           return
         }
         onPick(record)
@@ -486,17 +795,23 @@ export function SlideSourcePicker({
           {preparing || busy ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
         </span>
         <span className="text-sm font-bold text-ink">
-          {preparing || busy ? 'Preparing your slides…' : 'Upload lecture slides'}
+          {preparing || busy ? 'Preparing your document…' : 'Upload a presentation or document'}
         </span>
         <span className="max-w-sm text-xs leading-5 text-muted">
-          Drag &amp; drop a PDF or PowerPoint (.pptx) file here, or click to browse.
+          Drag &amp; drop a PDF, PowerPoint, Word, Excel, CSV, text, RTF or image file here, or click to browse.
         </span>
         <span className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
           <span className="chip chip-neutral">
             <FileText size={10} /> PDF
           </span>
           <span className="chip chip-neutral">
-            <Presentation size={10} /> PowerPoint .pptx
+            <Presentation size={10} /> PPTX
+          </span>
+          <span className="chip chip-neutral">
+            <FileSpreadsheet size={10} /> Word / Excel / CSV
+          </span>
+          <span className="chip chip-neutral">
+            <ImageIcon size={10} /> Images
           </span>
           <span className="chip chip-neutral">Max {formatSlideBytes(SLIDE_MAX_BYTES)}</span>
         </span>
@@ -512,7 +827,7 @@ export function SlideSourcePicker({
 
       <div className="mt-5">
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">Saved slides</h3>
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">Saved documents</h3>
           {loadingSaved && <Spinner size={13} className="text-primary" />}
         </div>
         {loadingSaved ? (
@@ -522,7 +837,7 @@ export function SlideSourcePicker({
           </div>
         ) : saved.length === 0 ? (
           <p className="rounded-xl border border-soft bg-surface2/40 px-3.5 py-3 text-xs leading-5 text-muted">
-            No saved slide decks yet. Upload a presentation above and it will be kept here for quick access next time.
+            No saved documents yet. Upload a file above and it will be kept here for quick access next time.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -542,7 +857,7 @@ export function SlideSourcePicker({
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left disabled:cursor-wait"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                      {meta.kind === 'pdf' ? <FileText size={15} /> : <Presentation size={15} />}
+                      <KindIcon kind={meta.kind} size={15} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12.5px] font-semibold text-ink">{meta.name}</span>
@@ -561,8 +876,8 @@ export function SlideSourcePicker({
                     onClick={() => void removeSaved(meta)}
                     disabled={preparing || busy}
                     className="cursor-pointer rounded-lg p-2 text-muted/70 transition hover:bg-bad-soft hover:text-bad disabled:opacity-50"
-                    aria-label={`Remove ${meta.name} from saved slides`}
-                    title="Remove from saved slides"
+                    aria-label={`Remove ${meta.name} from saved documents`}
+                    title="Remove from saved documents"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -576,8 +891,9 @@ export function SlideSourcePicker({
       <p className="mt-4 flex items-start gap-2 rounded-xl bg-lavender px-3.5 py-2.5 text-[11px] leading-5 text-muted">
         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-primary" />
         <span>
-          Your slides are opened and displayed only in this browser — the file is never uploaded to the server. Echo AI
-          only receives a short excerpt of the slide text needed to answer your questions.
+          Files you open here stay in this browser for your own study. In a teacher live class, only the document the
+          teacher is presenting is shared with enrolled students. Echo AI only receives a short excerpt of the text needed
+          to answer your questions.
         </span>
       </p>
     </div>
