@@ -5,14 +5,18 @@ import {
   CheckCircle2,
   ChevronDown,
   FileAudio,
+  FileText,
   GraduationCap,
   HeartPulse,
+  Info,
   Languages as LanguagesIcon,
   Layers,
+  Mail,
   MessageSquareText,
   Mic,
   NotebookPen,
   Play,
+  Presentation,
   Search,
   ShieldCheck,
   Sparkles,
@@ -33,9 +37,41 @@ import { useLanguages } from '../context/LanguageContext'
 import { useRevealOnScroll } from '../hooks/useReveal'
 
 const NAV_LINKS = [
+  { href: '#about', label: 'About' },
   { href: '#how-it-works', label: 'How it works' },
   { href: '#languages', label: 'Languages' },
   { href: '#faq', label: 'FAQ' },
+]
+
+const ABOUT_LINKS = [
+  {
+    to: '/contact',
+    label: 'Contact Us',
+    text: 'Questions, feedback or a privacy request? Send a message straight to the EchoCare admin team inbox.',
+    icon: Mail,
+    tone: 'bg-ok-soft text-ok',
+  },
+  {
+    to: '/privacy',
+    label: 'Privacy Policy',
+    text: 'What we collect, how AI processes it, and exactly what the Admin Panel can — and cannot — see.',
+    icon: ShieldCheck,
+    tone: 'bg-lavender text-primary',
+  },
+  {
+    to: '/terms',
+    label: 'Terms & Conditions',
+    text: 'The rules for using EchoCare AI, including Live Classroom broadcasts and your own content.',
+    icon: FileText,
+    tone: 'bg-primary-soft text-primary',
+  },
+  {
+    to: '/admin/login',
+    label: 'Admin Panel',
+    text: 'Teacher console for live classes, plus student, message, chat, diary and language management.',
+    icon: Presentation,
+    tone: 'bg-warn-soft text-warn',
+  },
 ]
 
 const PREVIEW = [
@@ -346,23 +382,12 @@ export default function Welcome() {
             <Logo size={34} />
             <span className="hidden sm:block">
               <span className="block text-sm font-extrabold leading-tight tracking-tight">EchoCare AI</span>
-              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted md:block">
+              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted 2xl:block">
                 Understand Every Lecture
               </span>
             </span>
           </Link>
           <SiteNav className="ml-1 sm:ml-2" />
-          <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Page sections">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-lg px-3 py-2 text-[13px] font-semibold text-muted transition hover:bg-lavender hover:text-ink"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
           <div className="ml-auto flex items-center gap-2">
             <ThemePicker />
             <Link to="/login" className="btn-ghost hidden px-3.5 py-2 text-xs sm:inline-flex">
@@ -536,6 +561,81 @@ export default function Welcome() {
                 <p className="mt-1.5 text-[12.5px] leading-6 text-muted">{step.text}</p>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* About */}
+        <section id="about" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
+          <div
+            className="orb -left-24 top-10 h-72 w-72 opacity-30"
+            style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
+            aria-hidden="true"
+          />
+          <div className="relative grid gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:items-center">
+            <div data-reveal>
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
+                <Info size={12} className="animate-sparkle" /> About EchoCare AI
+              </p>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+                Built so the language of the lecture never <span className="text-gradient-light">holds a student back.</span>
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-muted">
+                Millions of students sit in classrooms where the lecture is delivered in a language they cannot fully follow.
+                EchoCare AI listens while the teacher speaks, translates each sentence into the language you learn best,
+                explains it simply and keeps your slides right beside it — so you can focus on understanding instead of decoding.
+              </p>
+              <p className="mt-3 text-sm leading-7 text-muted">
+                Teachers and administrators run live classes from the <strong className="font-semibold text-ink">Admin Panel</strong>:
+                open a PDF or PowerPoint from your desktop, press start, and every student&apos;s Live Classroom activates,
+                downloads the deck and follows your slides automatically. Clear policies, a private library for every account
+                and a direct line to the admin team keep the whole platform transparent.
+              </p>
+              <ul className="mt-5 space-y-2.5">
+                {[
+                  `${totalLanguages} languages for translation and explanations — ${speechCount} with live speech recognition.`,
+                  'Teacher-hosted Live Classes with automatic slide sync on every student screen.',
+                  'A private library per account: lectures, transcripts, notes, slides, diary and chats.',
+                ].map((point) => (
+                  <li key={point} className="flex items-start gap-2 text-[13px] leading-6 text-muted">
+                    <CheckCircle2 size={15} className="mt-1 shrink-0 text-ok" /> {point}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link to="/about" className="btn-primary px-4 py-2.5 text-xs">
+                  Read the full About page <ArrowRight size={14} />
+                </Link>
+                <Link to="/contact" className="btn-ghost px-4 py-2.5 text-xs">
+                  <Mail size={14} /> Contact Us
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2" data-reveal="zoom">
+              {ABOUT_LINKS.map((item, index) => (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  data-reveal
+                  style={revealDelay(index, 70)}
+                  className="card card-hover group relative block overflow-hidden p-5"
+                >
+                  <div
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.tone} transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110`}
+                  >
+                    <item.icon size={18} />
+                  </div>
+                  <h3 className="mt-3.5 flex items-center gap-1.5 text-[14px] font-bold text-ink">
+                    {item.label}
+                    <ArrowRight
+                      size={13}
+                      className="text-primary opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100"
+                    />
+                  </h3>
+                  <p className="mt-1.5 text-[12px] leading-5 text-muted">{item.text}</p>
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -743,6 +843,11 @@ export default function Welcome() {
                   </a>
                 </li>
               ))}
+              <li>
+                <Link to="/about" className="text-muted transition hover:text-primary">
+                  About EchoCare
+                </Link>
+              </li>
             </ul>
           </div>
           <div>

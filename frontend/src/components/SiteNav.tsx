@@ -45,13 +45,26 @@ const LEARNING_LINKS: FeatureLink[] = [
 ]
 
 const INFO_LINKS: FeatureLink[] = [
-  { to: '/about', label: 'About EchoCare', description: 'Our mission & how it works', icon: Info, iconClass: 'bg-primary-soft text-primary' },
+  { to: '/about', label: 'About EchoCare', description: 'Our mission & how it works', icon: Info, iconClass: 'bg-primary-soft text-primary', isPublic: true },
   { to: '/contact', label: 'Contact Us', description: 'Send a message to the admin team', icon: Mail, iconClass: 'bg-ok-soft text-ok', isPublic: true },
   { to: '/privacy', label: 'Privacy Policy', description: 'How we collect & protect your data', icon: ShieldCheck, iconClass: 'bg-lavender text-primary', isPublic: true },
   { to: '/terms', label: 'Terms & Conditions', description: 'Rules for using EchoCare AI', icon: FileText, iconClass: 'bg-primary-soft text-primary', isPublic: true },
 ]
 
-export function SiteNav({ className = '' }: { className?: string }) {
+const QUICK_LINKS: { to: string; label: string }[] = [
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+  { to: '/terms', label: 'Terms' },
+  { to: '/privacy', label: 'Privacy' },
+]
+
+export function SiteNav({
+  className = '',
+  quickLinksClass = 'hidden lg:flex',
+}: {
+  className?: string
+  quickLinksClass?: string
+}) {
   const { user } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -136,6 +149,35 @@ export function SiteNav({ className = '' }: { className?: string }) {
         Features
         <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
+
+      <nav className={`${quickLinksClass} items-center gap-0.5`} aria-label="About, contact and policies">
+        {QUICK_LINKS.map((item) => {
+          const active = location.pathname === item.to
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={() => setOpen(false)}
+              aria-current={active ? 'page' : undefined}
+              className={`inline-flex items-center whitespace-nowrap rounded-lg px-2 py-2 text-[12px] font-semibold transition hover:bg-lavender hover:text-ink ${
+                active ? 'bg-lavender text-primary' : 'text-muted'
+              }`}
+            >
+              {item.label}
+            </Link>
+          )
+        })}
+        <Link
+          to={adminHref}
+          onClick={() => setOpen(false)}
+          title="Admin Panel"
+          className={`inline-flex items-center whitespace-nowrap rounded-lg px-2 py-2 text-[12px] font-semibold transition hover:bg-lavender hover:text-ink ${
+            location.pathname.startsWith('/admin') ? 'bg-lavender text-primary' : 'text-muted'
+          }`}
+        >
+          Admin Panel
+        </Link>
+      </nav>
 
       {open && (
         <div

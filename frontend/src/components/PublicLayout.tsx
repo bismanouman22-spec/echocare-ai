@@ -26,7 +26,7 @@ export function PublicLayout() {
             <Logo size={34} />
             <span className="hidden sm:block">
               <span className="block text-sm font-extrabold leading-tight tracking-tight">EchoCare AI</span>
-              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted md:block">
+              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted xl:block">
                 Understand Every Lecture
               </span>
             </span>
@@ -66,6 +66,9 @@ export function PublicLayout() {
           <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5" aria-label="Footer">
             <Link to="/" className="transition hover:text-primary">
               Home
+            </Link>
+            <Link to="/about" className="transition hover:text-primary">
+              About
             </Link>
             <Link to="/contact" className="transition hover:text-primary">
               Contact

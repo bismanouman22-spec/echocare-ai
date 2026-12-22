@@ -28,7 +28,7 @@ import Tools from './pages/Tools'
 import { Translate } from './pages/Translate'
 import Welcome from './pages/Welcome'
 
-const PUBLIC_PATHS = ['/privacy', '/terms', '/contact']
+const PUBLIC_PATHS = ['/about', '/privacy', '/terms', '/contact']
 
 function safeNext(value: string | null): string {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
