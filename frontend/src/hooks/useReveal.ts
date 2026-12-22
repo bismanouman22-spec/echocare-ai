@@ -8,7 +8,7 @@ function hasPinnedPosition(el: HTMLElement): boolean {
 }
 
 function skipAuto(el: HTMLElement): boolean {
-  if (el.hasAttribute('data-reveal') || el.classList.contains('auto-reveal')) return true
+  if (el.hasAttribute('data-reveal')) return true
   if (el.closest(SKIP_ANCESTOR)) return true
   if (hasPinnedPosition(el)) return true
   if (el.parentElement?.closest('.auto-reveal, [data-reveal]')) return true
@@ -41,10 +41,10 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
         : null
 
     function reveal(el: HTMLElement) {
-      if (el.classList.contains('is-visible')) return
-      el.classList.add('is-visible')
       pending.delete(el)
       io?.unobserve(el)
+      if (el.classList.contains('is-visible')) return
+      el.classList.add('is-visible')
     }
 
     function revealIfInView(el: HTMLElement) {
@@ -72,12 +72,14 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
       root.querySelectorAll<HTMLElement>('[data-reveal]').forEach(observe)
       root.querySelectorAll<HTMLElement>(AUTO_SELECTOR).forEach((el) => {
         if (observed.has(el) || skipAuto(el)) return
-        el.classList.add('auto-reveal')
-        const parent = el.parentElement
-        if (parent) {
-          const siblings = Array.from(parent.children).filter((child) => child.classList.contains('auto-reveal'))
-          const index = Math.max(0, siblings.indexOf(el))
-          el.style.setProperty('--reveal-delay', `${Math.min(index, 5) * 70}ms`)
+        if (!el.classList.contains('auto-reveal')) {
+          el.classList.add('auto-reveal')
+          const parent = el.parentElement
+          if (parent) {
+            const siblings = Array.from(parent.children).filter((child) => child.classList.contains('auto-reveal'))
+            const index = Math.max(0, siblings.indexOf(el))
+            el.style.setProperty('--reveal-delay', `${Math.min(index, 5) * 70}ms`)
+          }
         }
         observe(el)
       })

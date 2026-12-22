@@ -34,6 +34,26 @@ const PARTICLES: { left: number; top: number; size: number; delay: number; durat
   { left: 96, top: 50, size: 3, delay: -22, duration: 25, tone: 'b', o: 0.5 },
 ]
 
+/* Tiny twinkling stars scattered across the canvas. */
+const STARS: { left: number; top: number; size: number; delay: number; duration: number; tone: Tone }[] = [
+  { left: 4, top: 14, size: 3, delay: -1, duration: 4.5, tone: 'a' },
+  { left: 11, top: 52, size: 2, delay: -2.3, duration: 5.6, tone: 'c' },
+  { left: 19, top: 8, size: 2.5, delay: -0.8, duration: 4.2, tone: 'b' },
+  { left: 26, top: 64, size: 2, delay: -3.1, duration: 5.2, tone: 'a' },
+  { left: 33, top: 28, size: 3, delay: -1.8, duration: 4.8, tone: 'c' },
+  { left: 41, top: 82, size: 2, delay: -0.4, duration: 5.9, tone: 'b' },
+  { left: 49, top: 14, size: 2.5, delay: -2.7, duration: 4.4, tone: 'a' },
+  { left: 57, top: 56, size: 2, delay: -1.2, duration: 5.4, tone: 'c' },
+  { left: 64, top: 32, size: 3, delay: -3.6, duration: 4.6, tone: 'b' },
+  { left: 72, top: 74, size: 2, delay: -0.9, duration: 5.8, tone: 'a' },
+  { left: 79, top: 18, size: 2.5, delay: -2.1, duration: 4.3, tone: 'c' },
+  { left: 86, top: 48, size: 2, delay: -3.4, duration: 5.1, tone: 'b' },
+  { left: 91, top: 86, size: 3, delay: -1.5, duration: 4.9, tone: 'a' },
+  { left: 95, top: 22, size: 2, delay: -2.9, duration: 5.5, tone: 'c' },
+  { left: 8, top: 90, size: 2.5, delay: -4.1, duration: 4.7, tone: 'b' },
+  { left: 52, top: 92, size: 2, delay: -0.2, duration: 6, tone: 'a' },
+]
+
 /* A handful of faint subject doodles for a calm study-space feel. */
 const FORMULAS: { text: string; left: number; top: number; size: number; rot: number; dur: number; delay: number; tone: Tone; o: number }[] = [
   { text: 'E = mc²', left: 7, top: 18, size: 20, rot: -8, dur: 22, delay: -3, tone: 'a', o: 0.14 },
@@ -60,18 +80,47 @@ const STUDY_ITEMS: { icon: typeof BookOpen; left: number; top: number; size: num
 export function Ambient() {
   return (
     <div className="ambient" aria-hidden="true">
+      <div className="ambient-glow" />
       <div className="ambient-horizon" />
       <div className="ambient-aurora">
         <span className="ambient-aurora-band ambient-aurora-1" />
         <span className="ambient-aurora-band ambient-aurora-2" />
         <span className="ambient-aurora-band ambient-aurora-3" />
+        <span className="ambient-aurora-band ambient-aurora-4" />
+      </div>
+      <div className="ambient-beams">
+        <span className="ambient-beam ambient-beam-1" />
+        <span className="ambient-beam ambient-beam-2" />
       </div>
       <div className="ambient-blob ambient-blob-1" />
       <div className="ambient-blob ambient-blob-2" />
       <div className="ambient-blob ambient-blob-3" />
       <div className="ambient-ring" />
+      <div className="ambient-rings">
+        <span className="ambient-ring-line ambient-ring-line-1" />
+        <span className="ambient-ring-line ambient-ring-line-2" />
+        <span className="ambient-ring-line ambient-ring-line-3" />
+      </div>
       <div className="ambient-grid" />
       <div className="ambient-paper" />
+      <div className="ambient-stars">
+        {STARS.map((star, index) => (
+          <span
+            key={index}
+            className="ambient-star"
+            style={
+              {
+                '--sx': `${star.left}%`,
+                '--sy': `${star.top}%`,
+                '--ss': `${star.size}px`,
+                '--sd': `${star.duration}s`,
+                '--sdelay': `${star.delay}s`,
+                '--sc': `var(--grad-${star.tone})`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
       <div className="ambient-formulas">
         {FORMULAS.map((formula) => (
           <span
@@ -142,6 +191,8 @@ export function Ambient() {
         <span className="ambient-streak ambient-streak-1" />
         <span className="ambient-streak ambient-streak-2" />
         <span className="ambient-streak ambient-streak-3" />
+        <span className="ambient-streak ambient-streak-4" />
+        <span className="ambient-streak ambient-streak-5" />
       </div>
       <div className="ambient-waves">
         <span className="ambient-wave ambient-wave-1" />

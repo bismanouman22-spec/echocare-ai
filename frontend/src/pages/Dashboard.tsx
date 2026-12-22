@@ -301,7 +301,7 @@ export default function Dashboard() {
 
         <div className="relative grid gap-7 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-9 lg:p-9">
           <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hero-rise hero-d1 flex flex-wrap items-center gap-2">
               <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[11px] font-semibold tracking-wide backdrop-blur-md">
                 <Sparkles size={13} className="animate-sparkle text-[color:var(--hero-accent)]" />
                 <span className="hero-accent">Your calm study space</span>
@@ -315,16 +315,16 @@ export default function Dashboard() {
               </span>
             </div>
 
-            <h2 className="mt-4 text-balance text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-[36px] lg:text-[40px]">
+            <h2 className="hero-rise hero-d2 mt-4 text-balance text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-[36px] lg:text-[40px]">
               Everything from today&apos;s lecture,
               <span className="text-gradient"> made simple.</span>
             </h2>
-            <p className="hero-accent mt-3.5 max-w-xl text-[13.5px] leading-7 opacity-80 sm:text-sm">
+            <p className="hero-rise hero-d3 hero-accent mt-3.5 max-w-xl text-[13.5px] leading-7 opacity-80 sm:text-sm">
               Record a class or upload an audio file. EchoCare writes the transcript, translates it, explains the
               difficult parts and builds your notes and practice — automatically.
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="hero-rise hero-d4 mt-6 flex flex-wrap items-center gap-3">
               <Link
                 to="/live"
                 className="group inline-flex items-center gap-2.5 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-[color:var(--hero-from)] shadow-[0_14px_34px_-12px_rgba(255,255,255,0.6)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-12px_rgba(255,255,255,0.8)]"
@@ -342,7 +342,7 @@ export default function Dashboard() {
               </Link>
             </div>
 
-            <div className="hero-accent mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11.5px] font-medium opacity-75">
+            <div className="hero-rise hero-d5 hero-accent mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11.5px] font-medium opacity-75">
               {['Live transcription & translation', 'Slides beside the transcript', 'Notes & flashcards automatically'].map((item) => (
                 <span key={item} className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={13} className="text-emerald-300" /> {item}
@@ -351,15 +351,16 @@ export default function Dashboard() {
             </div>
           </div>
 
+          <div className="hero-rise hero-d6">
           <div className="hero-visual relative overflow-hidden rounded-3xl border border-white/15">
             <img
               src="/images/hero-study.webp"
               alt=""
-              className="absolute inset-0 h-full w-full object-cover"
+              className="hero-art absolute inset-0 h-full w-full object-cover object-center"
               loading="eager"
               decoding="async"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#050316]/95 via-[#050316]/35 to-[#050316]/10" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#050316]/92 via-[#050316]/18 to-transparent" />
             <div className="hero-shine pointer-events-none absolute inset-0" aria-hidden="true" />
             <div className="relative flex min-h-[230px] flex-col justify-between gap-5 p-4 sm:min-h-[252px] sm:p-5">
               <div className="flex items-center justify-between gap-2">
@@ -383,6 +384,7 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
+          </div>
           </div>
         </div>
       </section>

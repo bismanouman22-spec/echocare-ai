@@ -93,7 +93,7 @@ export function SiteNav({
         key={`${item.label}-${item.to}`}
         to={featureHref(item)}
         onClick={() => setOpen(false)}
-        className="group flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition hover:bg-lavender"
+        className="group flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-all duration-200 hover:translate-x-0.5 hover:bg-lavender"
       >
         <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.iconClass} transition-transform duration-200 group-hover:scale-110`}>
           <Icon size={15} />
@@ -172,7 +172,7 @@ export function SiteNav({
         >
           <div className="max-h-[min(76vh,620px)] overflow-y-auto p-3">
             <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Learning workspace</p>
-            <div className="grid gap-0.5 sm:grid-cols-2">{LEARNING_LINKS.map(renderFeature)}</div>
+            <div className="stagger grid gap-0.5 sm:grid-cols-2">{LEARNING_LINKS.map(renderFeature)}</div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-soft bg-surface2/50 px-3.5 py-2 text-[10.5px] text-muted">
             <span className="inline-flex items-center gap-1.5">
