@@ -61,6 +61,18 @@ const SPLIT_KEY = 'echocare.slides.split'
 const SPLIT_MIN = 30
 const SPLIT_MAX = 72
 
+/* Runs its own 1-second tick so the whole 1,900-line classroom never re-renders just to update the clock. */
+function ElapsedClock({ base, startedAt }: { base: number; startedAt: number }) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (!startedAt) return
+    const id = window.setInterval(() => setTick((n) => (n + 1) % 100000), 1000)
+    return () => window.clearInterval(id)
+  }, [startedAt])
+  const seconds = startedAt ? base + Math.floor((Date.now() - startedAt) / 1000) : base
+  return <>{formatClock(seconds)}</>
+}
+
 function clampSplit(value: number): number {
   return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, Math.round(value * 10) / 10))
 }
@@ -163,6 +175,7 @@ export default function LiveClassroom() {
   const [geminiReady, setGeminiReady] = useState<boolean | null>(null)
   const [summary, setSummary] = useState<LiveSummary | null>(null)
   const [elapsed, setElapsed] = useState(0)
+  const [runStartedAt, setRunStartedAt] = useState(0)
   const [translationErrorShown, setTranslationErrorShown] = useState(false)
   const [generatingSummary, setGeneratingSummary] = useState(false)
   const [deck, setDeck] = useState<LoadedSlideDeck | null>(null)
@@ -310,10 +323,11 @@ export default function LiveClassroom() {
 
   const runTimer = () => {
     startedAtRef.current = Date.now()
-    if (timerRef.current) window.clearInterval(timerRef.current)
-    timerRef.current = window.setInterval(() => {
-      setElapsed(elapsedBaseRef.current + Math.floor((Date.now() - startedAtRef.current) / 1000))
-    }, 1000)
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+    setRunStartedAt(startedAtRef.current)
   }
 
   const startTimer = () => {
@@ -333,6 +347,7 @@ export default function LiveClassroom() {
       setElapsed(current)
       startedAtRef.current = 0
     }
+    setRunStartedAt(0)
   }
 
   const startTranscriber = (lang: string) => {
@@ -485,6 +500,7 @@ export default function LiveClassroom() {
     setSegments([])
     setInterim('')
     setElapsed(0)
+    setRunStartedAt(0)
     elapsedBaseRef.current = 0
     setTranslationErrorShown(false)
     setGeneratingSummary(false)
@@ -638,6 +654,7 @@ export default function LiveClassroom() {
     setInterim('')
     setError('')
     setElapsed(0)
+    setRunStartedAt(0)
     setGeneratingSummary(false)
     setMic('idle')
     setConnection('offline')
@@ -1387,7 +1404,7 @@ export default function LiveClassroom() {
             tone={aiReady ? 'good' : aiReady === false ? 'warn' : 'neutral'}
             value={aiReady ? 'Gemini ready' : aiReady === false ? 'Key missing' : '—'}
           />
-          <StatusRow label="Duration" value={formatClock(elapsed)} />
+          <StatusRow label="Duration" value={<ElapsedClock base={elapsed} startedAt={runStartedAt} />} />
           <StatusRow label="Segments" value={String(segments.length)} />
           <StatusRow label="Auto-save" tone="good" value="On" />
         </div>
@@ -1423,7 +1440,7 @@ export default function LiveClassroom() {
               <h2 className="text-sm font-bold">Lecture saved</h2>
             </div>
             <p className="hero-accent relative mt-1 text-[11px] opacity-75">
-              {segments.length} sentence{segments.length === 1 ? '' : 's'} · {formatClock(elapsed)} · saved to your
+              {segments.length} sentence{segments.length === 1 ? '' : 's'} · <ElapsedClock base={elapsed} startedAt={runStartedAt} /> · saved to your
               library
             </p>
           </div>
@@ -1699,17 +1716,17 @@ export default function LiveClassroom() {
           </span>
           {phase === 'live' && (
             <span className="chip chip-bad">
-              <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC {formatClock(elapsed)}
+              <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC <ElapsedClock base={elapsed} startedAt={runStartedAt} />
             </span>
           )}
           {phase === 'paused' && (
             <span className="chip chip-warn">
-              <Pause size={11} /> Paused {formatClock(elapsed)}
+              <Pause size={11} /> Paused <ElapsedClock base={elapsed} startedAt={runStartedAt} />
             </span>
           )}
           {(phase === 'stopping' || phase === 'finished') && (
             <span className="chip chip-neutral">
-              <Timer size={11} className="text-primary" /> {formatClock(elapsed)}
+              <Timer size={11} className="text-primary" /> <ElapsedClock base={elapsed} startedAt={runStartedAt} />
             </span>
           )}
           {geminiReady === false && (

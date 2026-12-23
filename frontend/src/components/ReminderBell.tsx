@@ -92,7 +92,9 @@ export function ReminderBell({ mode = 'student', onOpenDiary }: { mode?: Mode; o
 
   useEffect(() => {
     load()
-    const timer = window.setInterval(load, POLL_MS)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load()
+    }, POLL_MS)
     const onFocus = () => load()
     const onChanged = () => load()
     window.addEventListener('focus', onFocus)

@@ -2,7 +2,6 @@ import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, X } from 'lucide
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useRevealOnScroll } from '../hooks/useReveal'
 import { initials } from '../lib/format'
 import { Ambient } from './Ambient'
 import { FloatingChatbot } from './FloatingChatbot'
@@ -174,7 +173,6 @@ export function Layout() {
     }
   })
   const mainScrollRef = useRef<HTMLDivElement | null>(null)
-  useRevealOnScroll('main.app-main', location.pathname)
 
   useEffect(() => {
     setDrawerOpen(false)

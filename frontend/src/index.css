@@ -3962,3 +3962,95 @@ html[data-mode="light"] .home-hero-highlight {
     display: none !important;
   }
 }
+
+
+/* ------------------------------------------------------------ performance pass */
+/* Backdrop blur on scrolling cards/headers forces the browser to re-blur the page
+   under them on every frame. Use near-opaque surfaces instead. */
+[class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.card,
+.calm-panel,
+.page-hero,
+.home-art-card,
+.hero-stat,
+.site-header-bar,
+.app-header-bar,
+.site-footer,
+.home-hero-badge,
+.home-hero-cta-ghost,
+.menu-backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.card {
+  background-color: color-mix(in srgb, var(--c-surface-solid) 92%, transparent);
+}
+.site-header-bar,
+.app-header-bar {
+  background: color-mix(in srgb, var(--c-surface-solid) 95%, transparent);
+}
+
+/* Infinite animations that repaint gradients/text/box-shadows are disabled; static
+   gradients keep the same look while compositor-only transforms/opacity stay. */
+.btn-primary,
+.bg-brand,
+.bg-brand-r,
+.logo-mark,
+.sidebar-panel,
+.hero-panel,
+.text-gradient,
+.text-gradient-light,
+.animated-gradient,
+.text-shine,
+.hero-mesh,
+.hero-shine,
+.ambient-grid,
+.scroll-progress-bar,
+.sidebar-panel nav a[aria-current="page"]::after,
+.header-live::after,
+.animate-gradient,
+.animate-breathe,
+.calm-halo::before,
+.sheen-sweep::after {
+  animation: none !important;
+}
+.btn-primary::after {
+  animation: none !important;
+}
+.page-title-bar {
+  animation: title-bar 0.5s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+.live-dot,
+.rec-dot {
+  animation: breathe-soft 1.6s ease-in-out infinite !important;
+}
+.rec-dot {
+  animation-duration: 1.3s !important;
+}
+
+/* Drop costly rasterised blurs from decorative layers (their gradients are already soft). */
+.ambient-glow,
+.orb,
+.hero-beam,
+.calm-halo::before {
+  filter: none !important;
+  animation: none !important;
+}
+.aurora::before,
+.aurora::after,
+.aurora > span {
+  animation: none !important;
+}
+.hero-beam,
+.ambient-noise {
+  display: none !important;
+}
+html[data-mode="light"] .ambient-star {
+  animation: none !important;
+}
+.scroll-progress-bar {
+  box-shadow: none !important;
+}

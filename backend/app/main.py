@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from .classroom import router_api as classroom_api_router
 from .classroom import router_ws as classroom_ws_router
@@ -12,6 +13,7 @@ from .ws import router as ws_router
 
 app = FastAPI(title="EchoCare AI API", version="1.0.0")
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,

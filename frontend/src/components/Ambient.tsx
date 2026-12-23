@@ -37,7 +37,6 @@ export function Ambient() {
           />
         ))}
       </div>
-      <div className="ambient-noise" />
     </div>
   )
 }

@@ -152,7 +152,9 @@ export function AdminLiveClass({
 
   useEffect(() => {
     if (!session) return
-    const id = window.setInterval(() => void fetchState(true), 4000)
+    const id = window.setInterval(() => {
+      if (!document.hidden) void fetchState(true)
+    }, 4000)
     return () => window.clearInterval(id)
   }, [session, fetchState])
 

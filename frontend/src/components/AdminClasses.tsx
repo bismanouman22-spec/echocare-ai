@@ -39,7 +39,9 @@ export function AdminClasses({
   }, [refreshKey])
 
   useEffect(() => {
-    const timer = window.setInterval(() => void load(true), 12000)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load(true)
+    }, 12000)
     return () => window.clearInterval(timer)
   }, [load])
 

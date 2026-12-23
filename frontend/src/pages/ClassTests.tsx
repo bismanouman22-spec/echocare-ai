@@ -173,7 +173,7 @@ export default function ClassTests() {
 
   useEffect(() => {
     if (!attempt || deadlineClientMs === null) return
-    const id = window.setInterval(() => setNowMs(Date.now()), 500)
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
     return () => window.clearInterval(id)
   }, [attempt, deadlineClientMs])
 

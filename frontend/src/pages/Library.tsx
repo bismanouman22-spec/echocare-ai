@@ -314,6 +314,7 @@ export default function Library() {
   useEffect(() => {
     if (!hasProcessing) return
     const timer = window.setInterval(() => {
+      if (document.hidden) return
       loadList(true)
       if (selectedId) loadDetail(selectedId, true)
     }, 2500)

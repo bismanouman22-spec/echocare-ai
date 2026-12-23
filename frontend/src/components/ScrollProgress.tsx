@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 export function ScrollProgress() {
-  const [progress, setProgress] = useState(0)
+  const barRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     let frame = 0
     const update = () => {
       frame = 0
+      const bar = barRef.current
+      if (!bar) return
       const max = document.documentElement.scrollHeight - window.innerHeight
-      setProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0)
+      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+      bar.style.transform = `scaleX(${progress})`
     }
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -25,7 +28,7 @@ export function ScrollProgress() {
 
   return (
     <div className="scroll-progress" aria-hidden="true">
-      <div className="scroll-progress-bar" style={{ transform: `scaleX(${progress})` }} />
+      <div ref={barRef} className="scroll-progress-bar" />
     </div>
   )
 }

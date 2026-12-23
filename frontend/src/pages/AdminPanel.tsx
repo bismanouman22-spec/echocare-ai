@@ -53,7 +53,6 @@ import { ShellFooter } from '../components/SiteFooter'
 import { ThemePicker } from '../components/ThemePicker'
 import { Alert, ConfirmDialog, Modal, Skeleton, Spinner, Toast, Toggle } from '../components/ui'
 import { useLanguages } from '../context/LanguageContext'
-import { useRevealOnScroll } from '../hooks/useReveal'
 import { adminApi, getAdminProfile, setAdminProfile, setAdminToken } from '../lib/adminApi'
 import type { AdminProfile } from '../lib/adminApi'
 import { dueMeta, formatDueDate, kindMeta } from '../lib/diary'
@@ -306,7 +305,6 @@ export default function AdminPanel() {
   const profile = getAdminProfile() ?? { name: 'Administrator', email: 'admin@echocare.ai', role: 'admin' }
   const isSuper = profile.role === 'super_admin'
   const canManageAdmins = true
-  useRevealOnScroll('main.admin-main', tab)
 
   useEffect(() => {
     const onUnauthorized = () => navigate('/admin/login', { replace: true })
