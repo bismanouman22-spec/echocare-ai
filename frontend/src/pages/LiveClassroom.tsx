@@ -426,7 +426,7 @@ export default function LiveClassroom() {
               : segment,
           ),
         )
-        if (message.translation) voice.speak(message.translation, targetLang)
+        if (message.translation) voice.speak(message.translation, targetLang, message)
         break
       case 'segment_error':
         setSegments((previous) =>
@@ -845,7 +845,7 @@ export default function LiveClassroom() {
       setClassSegments((previous) =>
         previous.some((entry) => entry.seq === segment.seq) ? previous : [...previous, segment].slice(-60),
       )
-      if (segment.translation) voice.speak(segment.translation, segment.target_lang)
+      if (segment.translation) voice.speak(segment.translation, segment.target_lang, message)
       return
     }
     if (message.type === 'class_slide') {

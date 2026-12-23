@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from . import diary, gemini
+from . import diary, gemini, tts
 from .auth import user_from_token
 from .config import GEMINI_API_KEY
 from .db import get_conn
@@ -144,17 +144,16 @@ async def live_classroom(ws: WebSocket):
                 finally:
                     conn.close()
 
-                await send(
-                    ws,
-                    {
-                        "type": "segment_result",
-                        "id": client_id,
-                        "seq": seq,
-                        "original": text,
-                        "translation": translation,
-                        "explanation": explanation,
-                    },
-                )
+                payload = {
+                    "type": "segment_result",
+                    "id": client_id,
+                    "seq": seq,
+                    "original": text,
+                    "translation": translation,
+                    "explanation": explanation,
+                }
+                await tts.attach_audio(payload, translation, target_lang)
+                await send(ws, payload)
                 continue
 
             if kind == "stop":

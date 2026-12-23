@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { NeuralSpeaker, audioPlaybackSupported, requestSpeech } from '../lib/neuralVoice'
 import {
   TranslationSpeaker,
   VOICE_RATES,
@@ -29,6 +30,15 @@ const SAMPLE_PHRASES: Record<string, string> = {
   ja: 'ライブ翻訳の準備ができました。すべての文をはっきり聞くことができます。',
   pt: 'A tradução ao vivo está pronta. Você pode ouvir cada frase com clareza.',
   ru: 'Прямой перевод готов. Вы можете чётко слышать каждое предложение.',
+  zh: '实时翻译已准备就绪。您可以清楚地听到每一句话。',
+}
+
+export interface SpeechClip {
+  audio?: string
+  audio_mime?: string
+  audio_provider?: string
+  audio_voice?: string
+  audio_lang?: string
 }
 
 function readEnabled(): boolean {
@@ -36,14 +46,6 @@ function readEnabled(): boolean {
     return localStorage.getItem(VOICE_STORAGE_KEYS.enabled) === '1'
   } catch {
     return false
-  }
-}
-
-function readVoiceName(): string {
-  try {
-    return localStorage.getItem(VOICE_STORAGE_KEYS.name) ?? ''
-  } catch {
-    return ''
   }
 }
 
@@ -61,79 +63,75 @@ export interface TranslationVoiceController {
   supported: boolean
   enabled: boolean
   speaking: boolean
-  voices: SpeechSynthesisVoice[]
-  voiceName: string
   rate: number
   setEnabled: (next: boolean) => void
   toggle: () => void
-  setVoiceName: (name: string) => void
   setRate: (rate: number) => void
-  speak: (text: string, lang?: string) => void
+  speak: (text: string, lang?: string, clip?: SpeechClip) => void
   test: (lang?: string) => void
   stop: () => void
 }
 
 export function useTranslationVoice(): TranslationVoiceController {
-  const [supported] = useState(() => voiceSynthesisSupported())
+  const [supported] = useState(() => audioPlaybackSupported() || voiceSynthesisSupported())
   const [enabled, setEnabledState] = useState(readEnabled)
   const [speaking, setSpeaking] = useState(false)
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getBrowserVoices())
-  const [voiceName, setVoiceNameState] = useState(readVoiceName)
   const [rate, setRateState] = useState(readRate)
 
   const enabledRef = useRef(enabled)
-  const voicesRef = useRef(voices)
-  const voiceNameRef = useRef(voiceName)
   const rateRef = useRef(rate)
-  const speakerRef = useRef<TranslationSpeaker | null>(null)
+  const neuralRef = useRef<NeuralSpeaker | null>(null)
+  const browserRef = useRef<TranslationSpeaker | null>(null)
+  const requestGenRef = useRef(0)
   enabledRef.current = enabled
-  voicesRef.current = voices
-  voiceNameRef.current = voiceName
   rateRef.current = rate
 
-  const speaker = useCallback((): TranslationSpeaker | null => {
-    if (!supported) return null
-    if (!speakerRef.current) speakerRef.current = new TranslationSpeaker(setSpeaking)
-    return speakerRef.current
-  }, [supported])
+  const neural = useCallback((): NeuralSpeaker | null => {
+    if (!audioPlaybackSupported()) return null
+    if (!neuralRef.current) neuralRef.current = new NeuralSpeaker(setSpeaking)
+    return neuralRef.current
+  }, [])
+
+  const browser = useCallback((): TranslationSpeaker | null => {
+    if (!voiceSynthesisSupported()) return null
+    if (!browserRef.current) browserRef.current = new TranslationSpeaker(setSpeaking)
+    return browserRef.current
+  }, [])
 
   useEffect(() => {
     if (!supported) return
-    const active = speaker()
-    active?.setOnChange(setSpeaking)
+    const neuralSpeaker = neural()
+    const browserSpeaker = browser()
+    neuralSpeaker?.setOnChange(setSpeaking)
+    browserSpeaker?.setOnChange(setSpeaking)
     return () => {
-      active?.dispose()
-      speakerRef.current = null
+      neuralSpeaker?.dispose()
+      browserSpeaker?.dispose()
+      neuralRef.current = null
+      browserRef.current = null
     }
-  }, [speaker, supported])
+  }, [browser, neural, supported])
 
   useEffect(() => {
-    if (!supported) return
-    const emit = () => setVoices(getBrowserVoices())
-    emit()
-    const synth = window.speechSynthesis
-    const onVoices = () => emit()
-    try {
-      synth.addEventListener('voiceschanged', onVoices)
-    } catch {
-      /* older browsers */
+    if (!supported || !enabled) return
+    // Browsers only allow audio after a user gesture; resume on the first interaction.
+    const unlock = () => {
+      neural()?.unlock()
+      browser()?.unlock()
     }
-    const first = window.setTimeout(emit, 500)
-    const second = window.setTimeout(emit, 1600)
+    window.addEventListener('pointerdown', unlock, { passive: true })
+    window.addEventListener('keydown', unlock)
     return () => {
-      window.clearTimeout(first)
-      window.clearTimeout(second)
-      try {
-        synth.removeEventListener('voiceschanged', onVoices)
-      } catch {
-        /* older browsers */
-      }
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
     }
-  }, [supported])
+  }, [browser, enabled, neural, supported])
 
   const stop = useCallback(() => {
-    speaker()?.stop()
-  }, [speaker])
+    requestGenRef.current += 1
+    neural()?.stop()
+    browser()?.stop()
+  }, [browser, neural])
 
   const setEnabled = useCallback(
     (next: boolean) => {
@@ -145,26 +143,19 @@ export function useTranslationVoice(): TranslationVoiceController {
       } catch {
         /* storage unavailable */
       }
-      if (next) speaker()?.unlock()
-      else speaker()?.stop()
+      if (next) {
+        neural()?.unlock()
+        browser()?.unlock()
+      } else {
+        stop()
+      }
     },
-    [speaker, supported],
+    [browser, neural, stop, supported],
   )
 
   const toggle = useCallback(() => {
     setEnabled(!enabledRef.current)
   }, [setEnabled])
-
-  const setVoiceName = useCallback((name: string) => {
-    voiceNameRef.current = name
-    setVoiceNameState(name)
-    try {
-      if (name) localStorage.setItem(VOICE_STORAGE_KEYS.name, name)
-      else localStorage.removeItem(VOICE_STORAGE_KEYS.name)
-    } catch {
-      /* storage unavailable */
-    }
-  }, [])
 
   const setRate = useCallback((next: number) => {
     const safe = VOICE_RATES.some((option) => option.value === next) ? next : 1
@@ -177,16 +168,39 @@ export function useTranslationVoice(): TranslationVoiceController {
     }
   }, [])
 
+  const speakWithBrowser = useCallback(
+    (text: string, language: string, interrupt = false) => {
+      const speaker = browser()
+      if (!speaker) return
+      const voice = pickBestVoice(language, getBrowserVoices())
+      speaker.speak(text, { lang: language, voice, rate: rateRef.current, interrupt })
+    },
+    [browser],
+  )
+
   const speak = useCallback(
-    (text: string, lang?: string) => {
+    (text: string, lang?: string, clip?: SpeechClip) => {
       if (!supported || !enabledRef.current) return
       const clean = (text || '').trim()
       if (!clean) return
       const language = lang || 'en-US'
-      const voice = pickBestVoice(language, voicesRef.current, voiceNameRef.current || undefined)
-      speaker()?.speak(clean, { lang: language, voice, rate: rateRef.current })
+      const speaker = neural()
+      if (clip?.audio && speaker) {
+        speaker.unlock()
+        speaker.speak(
+          { audio: clip.audio, mime: clip.audio_mime, provider: clip.audio_provider, lang: clip.audio_lang },
+          {
+            rate: rateRef.current,
+            fallback: () => {
+              if (enabledRef.current) speakWithBrowser(clean, language)
+            },
+          },
+        )
+        return
+      }
+      speakWithBrowser(clean, language)
     },
-    [speaker, supported],
+    [neural, speakWithBrowser, supported],
   )
 
   const test = useCallback(
@@ -195,22 +209,37 @@ export function useTranslationVoice(): TranslationVoiceController {
       const language = lang || 'en-US'
       const base = language.toLowerCase().split(/[-_]/)[0]
       const phrase = SAMPLE_PHRASES[base] ?? SAMPLE_PHRASES.en
-      const voice = pickBestVoice(language, voicesRef.current, voiceNameRef.current || undefined)
-      speaker()?.speak(phrase, { lang: language, voice, rate: rateRef.current, interrupt: true })
+      const speaker = neural()
+      const generation = (requestGenRef.current += 1)
+      const fallback = () => {
+        if (generation === requestGenRef.current) speakWithBrowser(phrase, language, true)
+      }
+      if (!speaker) {
+        fallback()
+        return
+      }
+      speaker.unlock()
+      speaker.stop()
+      void requestSpeech(phrase, language)
+        .then((clip) => {
+          if (generation !== requestGenRef.current || !enabledRef.current) return
+          speaker.speak(clip, { rate: rateRef.current, interrupt: true, fallback })
+        })
+        .catch(() => {
+          if (generation !== requestGenRef.current) return
+          fallback()
+        })
     },
-    [speaker, supported],
+    [speakWithBrowser, supported],
   )
 
   return {
     supported,
     enabled,
     speaking,
-    voices,
-    voiceName,
     rate,
     setEnabled,
     toggle,
-    setVoiceName,
     setRate,
     speak,
     test,

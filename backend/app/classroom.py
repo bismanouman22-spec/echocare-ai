@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, W
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from . import gemini
+from . import gemini, tts
 from .auth import current_admin, current_classroom_principal, current_teacher, current_user, user_from_token
 from .config import UPLOAD_DIR
 from .db import get_conn
@@ -629,7 +629,10 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
     state["items"] = state["items"][-speech_store.MAX_ITEMS :]
 
     audience = audience_for_teacher(teacher["id"], session.get("class_name") or "")
-    await hub.broadcast({"type": "class_translation", **item}, audience)
+    broadcast = {"type": "class_translation", **item}
+    if translation:
+        await tts.attach_audio(broadcast, translation, target_lang)
+    await hub.broadcast(broadcast, audience)
     return {"skipped": False, **item}
 
 

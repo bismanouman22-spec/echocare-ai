@@ -7,6 +7,7 @@ from .config import FRONTEND_ORIGINS
 from .db import init_db
 from .routes import router as api_router
 from .teacher import router as teacher_router
+from .tts import router as tts_router
 from .ws import router as ws_router
 
 app = FastAPI(title="EchoCare AI API", version="1.0.0")
@@ -24,6 +25,7 @@ app.add_middleware(
 app.include_router(api_router)
 app.include_router(teacher_router)
 app.include_router(classroom_api_router)
+app.include_router(tts_router)
 app.include_router(ws_router)
 app.include_router(classroom_ws_router)
 
