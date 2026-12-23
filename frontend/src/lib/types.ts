@@ -531,6 +531,17 @@ export interface ClassroomSession {
   started_at: string
 }
 
+export interface ClassTranslationSegment {
+  session_id: number
+  seq: number
+  original: string
+  translation: string
+  explanation: string
+  source_lang: string
+  target_lang: string
+  created_at: string
+}
+
 export interface ContactMessage {
   id: number
   name: string

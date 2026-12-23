@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, W
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from . import gemini
 from .auth import current_admin, current_classroom_principal, current_teacher, current_user, user_from_token
 from .config import UPLOAD_DIR
 from .db import get_conn
@@ -145,6 +146,32 @@ class ClassroomHub:
 
 
 hub = ClassroomHub()
+
+
+class SpeechStore:
+    """Keeps the live spoken translation stream for each running class in memory."""
+
+    MAX_ITEMS = 60
+    MAX_CONTEXT = 6
+
+    def __init__(self) -> None:
+        self._sessions: dict[int, dict] = {}
+
+    def reset(self, session_id: int) -> None:
+        self._sessions[session_id] = {"seq": 0, "items": [], "context": [], "last": ""}
+        for old in sorted(self._sessions)[:-20]:
+            if old != session_id:
+                self._sessions.pop(old, None)
+
+    def state(self, session_id: int) -> dict:
+        return self._sessions.setdefault(session_id, {"seq": 0, "items": [], "context": [], "last": ""})
+
+    def snapshot(self, session_id: int) -> list[dict]:
+        state = self._sessions.get(session_id)
+        return list(state["items"]) if state else []
+
+
+speech_store = SpeechStore()
 
 
 def session_snapshot(row) -> dict:
@@ -318,6 +345,7 @@ async def classroom_socket(ws: WebSocket):
                     "active": active is not None,
                     "session": active,
                     "viewers": _viewers_for_session(active),
+                    "transcript": speech_store.snapshot(active["id"]) if active else [],
                 },
                 ensure_ascii=False,
             )
@@ -397,6 +425,7 @@ async def start_classroom(
 
     _remove_old_paths(old_rows)
     session = session_snapshot(row)
+    speech_store.reset(session["id"])
     await hub.broadcast({"type": "class_started", "session": session})
     return {"active": True, "session": session, "viewers": hub.viewers}
 
@@ -514,6 +543,7 @@ async def start_teacher_classroom(
 
     _remove_old_paths(old_rows)
     session = session_snapshot(row)
+    speech_store.reset(session["id"])
     audience = audience_for_teacher(teacher["id"], clean_class)
     await hub.broadcast({"type": "class_started", "session": session}, audience)
     viewers = _viewers_for_session(session)
@@ -546,6 +576,61 @@ async def teacher_classroom_slide(body: SlideBody, teacher: dict = Depends(curre
         audience,
     )
     return {"session": session, "viewers": _viewers_for_session(session)}
+
+
+class SpeechBody(BaseModel):
+    text: str
+    source_lang: str = "ur-PK"
+    target_lang: str = "en-US"
+
+
+@router_api.post("/teacher/classroom/speech")
+async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(current_teacher)):
+    """Translate a finished teacher sentence and broadcast it to enrolled students in real time."""
+    text = re.sub(r"\s+", " ", body.text or "").strip()
+    if not text:
+        raise HTTPException(400, "No speech text was received.")
+    text = text[:1200]
+    session = get_active_session(teacher["id"])
+    if session is None:
+        raise HTTPException(409, "No live class is running right now.")
+
+    source_lang = (body.source_lang or "ur-PK").strip() or "ur-PK"
+    target_lang = (body.target_lang or "en-US").strip() or "en-US"
+    state = speech_store.state(session["id"])
+    normalized = re.sub(r"\s+", " ", text.strip().lower()).strip(" .,!?،۔؟")
+    if not normalized or normalized == state["last"]:
+        return {"skipped": True, "session_id": session["id"]}
+
+    try:
+        result = await gemini.translate_and_explain(
+            text, source_lang, target_lang, list(state["context"][-speech_store.MAX_CONTEXT :])
+        )
+    except gemini.GeminiError as error:
+        raise HTTPException(503, str(error))
+
+    translation = result["translation"]
+    explanation = result["explanation"]
+    state["last"] = normalized
+    state["seq"] += 1
+    item = {
+        "session_id": session["id"],
+        "seq": state["seq"],
+        "original": text,
+        "translation": translation,
+        "explanation": explanation,
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+        "created_at": now_iso(),
+    }
+    state["context"].append(f"[{source_lang}] {text}\n[{target_lang}] {translation}")
+    state["context"] = state["context"][-speech_store.MAX_CONTEXT :]
+    state["items"].append(item)
+    state["items"] = state["items"][-speech_store.MAX_ITEMS :]
+
+    audience = audience_for_teacher(teacher["id"], session.get("class_name") or "")
+    await hub.broadcast({"type": "class_translation", **item}, audience)
+    return {"skipped": False, **item}
 
 
 @router_api.post("/teacher/classroom/stop")

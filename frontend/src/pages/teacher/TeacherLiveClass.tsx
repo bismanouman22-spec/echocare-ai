@@ -1,8 +1,12 @@
 import {
+  ArrowRight,
+  AudioLines,
   CircleAlert,
   FileText,
   Loader2,
   Maximize2,
+  Mic,
+  MicOff,
   MonitorPlay,
   Presentation,
   Radio,
@@ -10,6 +14,7 @@ import {
   Square,
   Upload,
   Users,
+  Volume2,
   Wifi,
   WifiOff,
 } from 'lucide-react'
@@ -19,6 +24,9 @@ import { PageHeader } from '../../components/PageHeader'
 import { SlideViewer } from '../../components/SlideDeckViewer'
 import type { TeacherOutletContext } from '../../components/teacher/TeacherShell'
 import { Alert, Spinner } from '../../components/ui'
+import { useLanguages } from '../../context/LanguageContext'
+import { isUrduText } from '../../lib/format'
+import { languageName } from '../../lib/languages'
 import {
   SLIDE_ACCEPT,
   disposeSlideDeck,
@@ -28,8 +36,9 @@ import {
   validateSlideFile,
 } from '../../lib/slides'
 import type { LoadedSlideDeck, SlideDeckSource } from '../../lib/slides'
+import { LiveTranscriber, isEmbeddedBrowser, requestMicrophone, speechSupported } from '../../lib/speech'
 import { teacherApi, teacherFetchBlob } from '../../lib/teacherApi'
-import type { ClassroomSession, TeacherSubject } from '../../lib/types'
+import type { ClassTranslationSegment, ClassroomSession, TeacherSubject } from '../../lib/types'
 
 interface ClassroomState {
   active: boolean
@@ -43,6 +52,7 @@ function defaultClassTitle(): string {
 
 export default function TeacherLiveClass() {
   const { notify } = useOutletContext<TeacherOutletContext>()
+  const { languages, speechLanguages, ready: languagesReady } = useLanguages()
   const [session, setSession] = useState<ClassroomSession | null>(null)
   const [viewers, setViewers] = useState(0)
   const [serverOnline, setServerOnline] = useState(true)
@@ -58,6 +68,16 @@ export default function TeacherLiveClass() {
   const [error, setError] = useState('')
   const [pickerError, setPickerError] = useState('')
   const [preparing, setPreparing] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(false)
+  const [voiceBusy, setVoiceBusy] = useState(false)
+  const [voiceSource, setVoiceSource] = useState('ur-PK')
+  const [voiceTarget, setVoiceTarget] = useState('en-US')
+  const [micState, setMicState] = useState<'idle' | 'listening' | 'denied'>('idle')
+  const [interim, setInterim] = useState('')
+  const [voiceError, setVoiceError] = useState('')
+  const [voicePending, setVoicePending] = useState(0)
+  const [sentCount, setSentCount] = useState(0)
+  const [latestTranslation, setLatestTranslation] = useState<ClassTranslationSegment | null>(null)
 
   const deckRef = useRef<LoadedSlideDeck | null>(null)
   const sessionRef = useRef<ClassroomSession | null>(null)
@@ -67,8 +87,129 @@ export default function TeacherLiveClass() {
   const openingRef = useRef(0)
   const slideSeqRef = useRef(0)
   const knownSessionIdRef = useRef<number | null>(null)
+  const transcriberRef = useRef<LiveTranscriber | null>(null)
+  const voiceOnRef = useRef(false)
+  const voiceSourceRef = useRef(voiceSource)
+  const voiceTargetRef = useRef(voiceTarget)
+  const speechChainRef = useRef<Promise<void>>(Promise.resolve())
+  const recentFinalsRef = useRef<string[]>([])
 
   slideIndexRef.current = slideIndex
+  voiceSourceRef.current = voiceSource
+  voiceTargetRef.current = voiceTarget
+
+  const stopVoice = useCallback(() => {
+    transcriberRef.current?.stop()
+    transcriberRef.current = null
+    voiceOnRef.current = false
+    setVoiceOn(false)
+    setVoiceBusy(false)
+    setMicState('idle')
+    setInterim('')
+  }, [])
+
+  const handleVoiceFinal = useCallback((text: string) => {
+    const cleaned = text.replace(/\s+/g, ' ').trim()
+    if (!cleaned || cleaned.length < 2) return
+    const key = cleaned.toLowerCase()
+    if (recentFinalsRef.current.includes(key)) return
+    recentFinalsRef.current.push(key)
+    if (recentFinalsRef.current.length > 8) recentFinalsRef.current.shift()
+
+    const sourceLang = voiceSourceRef.current
+    const targetLang = voiceTargetRef.current
+    setVoicePending((count) => count + 1)
+    speechChainRef.current = speechChainRef.current.then(async () => {
+      try {
+        if (!sessionRef.current || !voiceOnRef.current) return
+        const result = await teacherApi<ClassTranslationSegment & { skipped?: boolean }>('/classroom/speech', {
+          method: 'POST',
+          body: JSON.stringify({ text: cleaned, source_lang: sourceLang, target_lang: targetLang }),
+        })
+        if (!mountedRef.current || !voiceOnRef.current) return
+        if (!result?.skipped && result?.translation) {
+          setLatestTranslation(result)
+          setSentCount((count) => count + 1)
+        }
+        setVoiceError('')
+      } catch (err: any) {
+        if (!mountedRef.current || !voiceOnRef.current) return
+        setVoiceError(err?.message ?? 'Could not translate a sentence right now.')
+      } finally {
+        if (mountedRef.current) setVoicePending((count) => Math.max(0, count - 1))
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!languagesReady) return
+    if (!speechLanguages.some((language) => language.code === voiceSource) && speechLanguages.length > 0) {
+      setVoiceSource(speechLanguages[0].code)
+    }
+    if (!languages.some((language) => language.code === voiceTarget) && languages.length > 0) {
+      setVoiceTarget(
+        languages.find((language) => language.code === 'en-US')?.code ??
+          languages.find((language) => language.code !== voiceSource)?.code ??
+          languages[0].code,
+      )
+    }
+  }, [languagesReady, languages, speechLanguages, voiceSource, voiceTarget])
+
+  const startVoice = async () => {
+    if (!sessionRef.current) {
+      setVoiceError('Start the live class first, then turn on live voice translation.')
+      return
+    }
+    if (!speechSupported() || isEmbeddedBrowser()) {
+      setVoiceError(
+        'Live voice capture needs Google Chrome or Microsoft Edge opened directly (not inside an in-app browser). Open the Teacher Panel there, allow the microphone, and press Start speaking.',
+      )
+      return
+    }
+    setVoiceBusy(true)
+    setVoiceError('')
+    setInterim('')
+    recentFinalsRef.current = []
+    setSentCount(0)
+    setLatestTranslation(null)
+    setVoicePending(0)
+    try {
+      await requestMicrophone()
+    } catch (err: any) {
+      if (mountedRef.current) {
+        setVoiceBusy(false)
+        setMicState('denied')
+        setVoiceError(err?.message ?? 'Microphone access failed.')
+      }
+      return
+    }
+    if (!mountedRef.current || !sessionRef.current) {
+      if (mountedRef.current) setVoiceBusy(false)
+      return
+    }
+    const transcriber = new LiveTranscriber(voiceSourceRef.current, {
+      onInterim: (text) => setInterim(text),
+      onFinal: handleVoiceFinal,
+      onError: (code, message) => {
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+          setMicState('denied')
+          setVoiceError(message)
+          stopVoice()
+        } else if (code === 'unsupported') {
+          setVoiceError(message)
+          stopVoice()
+        } else {
+          setVoiceError(message)
+        }
+      },
+      onListeningChange: (listening) => setMicState(listening ? 'listening' : 'idle'),
+    })
+    transcriberRef.current = transcriber
+    voiceOnRef.current = true
+    setVoiceOn(true)
+    setVoiceBusy(false)
+    transcriber.start()
+  }
 
   const applyDeck = useCallback((next: LoadedSlideDeck | null) => {
     const previous = deckRef.current
@@ -144,6 +285,10 @@ export default function TeacherLiveClass() {
             setTitle(active.title)
           }
         } else if (sessionRef.current) {
+          stopVoice()
+          setLatestTranslation(null)
+          setVoiceError('')
+          setVoicePending(0)
           sessionRef.current = null
           knownSessionIdRef.current = null
           setSession(null)
@@ -158,7 +303,7 @@ export default function TeacherLiveClass() {
         if (mountedRef.current && !silent) setInitialLoading(false)
       }
     },
-    [notify, restoreActiveSession],
+    [notify, restoreActiveSession, stopVoice],
   )
 
   useEffect(() => {
@@ -166,6 +311,9 @@ export default function TeacherLiveClass() {
     return () => {
       mountedRef.current = false
       openingRef.current += 1
+      transcriberRef.current?.stop()
+      transcriberRef.current = null
+      voiceOnRef.current = false
       const current = deckRef.current
       deckRef.current = null
       if (current) disposeSlideDeck(current)
@@ -251,6 +399,13 @@ export default function TeacherLiveClass() {
     }
     setBusy('start')
     setError('')
+    stopVoice()
+    setVoiceError('')
+    setInterim('')
+    setSentCount(0)
+    setVoicePending(0)
+    setLatestTranslation(null)
+    recentFinalsRef.current = []
     try {
       const form = new FormData()
       form.append('file', new File([currentDeck.file], currentDeck.name, { type: slideMime(currentDeck.kind) }))
@@ -283,6 +438,9 @@ export default function TeacherLiveClass() {
   const stopClass = async () => {
     setBusy('stop')
     setError('')
+    stopVoice()
+    setLatestTranslation(null)
+    setVoicePending(0)
     try {
       await teacherApi('/classroom/stop', { method: 'POST' })
       if (!mountedRef.current) return
@@ -300,6 +458,9 @@ export default function TeacherLiveClass() {
 
   const live = session !== null
   const pageWord = deck && deck.kind !== 'pdf' && deck.kind !== 'pptx' ? 'Page' : 'Slide'
+  const canCaptureVoice = speechSupported() && !isEmbeddedBrowser()
+  const voiceSourceRtl = isUrduText(voiceSource)
+  const voiceTargetRtl = isUrduText(latestTranslation?.target_lang || voiceTarget)
 
   return (
     <div>
@@ -493,6 +654,211 @@ export default function TeacherLiveClass() {
                 follow it.
               </span>
             </p>
+          )}
+        </div>
+
+        <div className="card relative overflow-hidden p-5">
+          <div
+            className="orb -right-12 -top-16 h-52 w-52 opacity-35"
+            style={{ background: 'radial-gradient(circle, rgba(124,58,237,0.75) 0%, transparent 70%)' }}
+            aria-hidden="true"
+          />
+          <div className="relative flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-start gap-3">
+              <span
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-md transition ${
+                  voiceOn
+                    ? 'bg-gradient-to-br from-violet-500 via-fuchsia-500 to-teal-400 text-white shadow-fuchsia-500/30'
+                    : 'bg-violet-500/12 text-violet-600 dark:text-violet-300'
+                }`}
+              >
+                <AudioLines size={19} className={voiceOn && micState === 'listening' ? 'animate-pulse' : ''} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-400">
+                    Live voice translation
+                  </p>
+                  {voiceOn && (
+                    <span className={`chip ${micState === 'listening' ? 'chip-ok' : 'chip-warn'}`}>
+                      {micState === 'listening' ? (
+                        <>
+                          <Mic size={11} /> Listening
+                        </>
+                      ) : (
+                        <>
+                          <Loader2 size={11} className="animate-spin" /> Starting…
+                        </>
+                      )}
+                    </span>
+                  )}
+                  {!live && <span className="chip chip-neutral">Available once class starts</span>}
+                </div>
+                <h2 className="mt-0.5 text-base font-extrabold tracking-tight text-ink">
+                  Students hear your lecture translated live
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs leading-6 text-muted">
+                  Turn this on while the class is live and speak normally into your microphone. Every finished sentence is
+                  translated and streamed only to the enrolled students in this class — their browser reads it aloud in a
+                  clear, natural voice while you keep teaching.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {live && !voiceOn && (
+                <button
+                  type="button"
+                  className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(124,58,237,0.85)] disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{ background: 'linear-gradient(120deg, #7c3aed, #0d9488)' }}
+                  onClick={() => void startVoice()}
+                  disabled={voiceBusy || !canCaptureVoice}
+                >
+                  {voiceBusy ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />}
+                  {voiceBusy ? 'Starting microphone…' : 'Start speaking'}
+                </button>
+              )}
+              {voiceOn && (
+                <button type="button" className="btn-soft px-4 py-2.5 text-xs" onClick={stopVoice}>
+                  <Square size={13} /> Stop voice
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="relative mt-4 grid gap-3 lg:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="voice-source">
+                I speak
+              </label>
+              <select
+                id="voice-source"
+                className="input"
+                value={voiceSource}
+                disabled={voiceOn || voiceBusy || !languagesReady}
+                onChange={(event) => setVoiceSource(event.target.value)}
+              >
+                {speechLanguages.map((language) => (
+                  <option key={language.code} value={language.code}>
+                    {language.name} ({language.native})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="voice-target">
+                Students hear — translated and read aloud
+              </label>
+              <select
+                id="voice-target"
+                className="input"
+                value={voiceTarget}
+                disabled={voiceOn || voiceBusy || !languagesReady}
+                onChange={(event) => setVoiceTarget(event.target.value)}
+              >
+                {languages.map((language) => (
+                  <option key={language.code} value={language.code}>
+                    {language.name} ({language.native})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {live && !canCaptureVoice && (
+            <div className="relative mt-3">
+              <Alert tone="warn">
+                Live voice capture needs Google Chrome or Microsoft Edge opened directly (not inside an in-app browser).
+                Students can still follow your slides, and you can enable voice from Chrome or Edge.
+              </Alert>
+            </div>
+          )}
+
+          {voiceError && (
+            <div className="relative mt-3">
+              <Alert tone="bad" onDismiss={() => setVoiceError('')}>
+                {voiceError}
+              </Alert>
+            </div>
+          )}
+
+          {live && (
+            <div className="relative mt-4 flex flex-wrap items-center gap-2">
+              <span
+                className={`chip ${
+                  micState === 'listening' ? 'chip-ok' : voiceOn ? 'chip-warn' : 'chip-neutral'
+                }`}
+              >
+                {micState === 'listening' ? <Mic size={11} /> : <MicOff size={11} />}
+                {micState === 'listening'
+                  ? 'Microphone listening'
+                  : voiceOn
+                    ? 'Connecting microphone…'
+                    : micState === 'denied'
+                      ? 'Microphone blocked'
+                      : 'Voice translation off'}
+              </span>
+              {voiceOn && (
+                <span className="chip chip-primary">
+                  <Volume2 size={11} /> {languageName(voiceSource)}
+                  <ArrowRight size={10} /> {languageName(voiceTarget)}
+                </span>
+              )}
+              {voiceOn && voicePending > 0 && (
+                <span className="chip chip-warn">
+                  <Loader2 size={11} className="animate-spin" />
+                  Translating{voicePending > 1 ? ` ${voicePending} sentences` : '…'}
+                </span>
+              )}
+              {sentCount > 0 && (
+                <span className="chip chip-ok">
+                  <Volume2 size={11} /> {sentCount} {sentCount === 1 ? 'sentence' : 'sentences'} sent to students
+                </span>
+              )}
+            </div>
+          )}
+
+          {voiceOn && (
+            <div className="relative mt-4 grid gap-3 xl:grid-cols-2">
+              <div className="rounded-xl border border-soft bg-surface2/60 px-3.5 py-3">
+                <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-violet-500" /> You are saying…
+                </p>
+                <p
+                  dir={interim && voiceSourceRtl ? 'rtl' : undefined}
+                  className={`${interim && voiceSourceRtl ? 'urdu text-right' : ''} mt-1 min-h-[1.75rem] text-sm leading-7 ${
+                    interim ? 'text-ink' : 'text-muted'
+                  }`}
+                >
+                  {interim || 'Speak clearly — your words appear here as you talk.'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-violet-500/25 bg-violet-500/10 px-3.5 py-3">
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">
+                  <Volume2 size={11} /> Students hear ({languageName(latestTranslation?.target_lang || voiceTarget)})
+                </p>
+                {latestTranslation ? (
+                  <>
+                    <p
+                      dir={voiceTargetRtl ? 'rtl' : undefined}
+                      className={`${voiceTargetRtl ? 'urdu text-right' : ''} mt-1 text-sm font-semibold leading-7 text-ink`}
+                    >
+                      {latestTranslation.translation}
+                    </p>
+                    <p
+                      dir={voiceSourceRtl ? 'rtl' : undefined}
+                      className={`${voiceSourceRtl ? 'urdu text-right' : ''} mt-1 text-[11px] leading-5 text-muted`}
+                    >
+                      “{latestTranslation.original}”
+                    </p>
+                  </>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    <div className="shimmer h-3 w-4/5 rounded" />
+                    <div className="shimmer h-3 w-3/5 rounded" />
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </div>
 

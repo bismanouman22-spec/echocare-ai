@@ -21,12 +21,14 @@ import {
   Sparkles,
   Square,
   Timer,
+  Volume2,
   Wifi,
   WifiOff,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LanguagePair } from '../components/LanguagePair'
+import { LiveTranslationAudio } from '../components/LiveTranslationAudio'
 import { Markdown } from '../components/Markdown'
 import { PageHeader } from '../components/PageHeader'
 import { SlideSourcePicker, SlideViewer } from '../components/SlideDeckViewer'
@@ -34,6 +36,7 @@ import { Alert, Modal } from '../components/ui'
 import { usePageAssistantContext } from '../context/AssistantContext'
 import { useAuth } from '../context/AuthContext'
 import { useLanguages } from '../context/LanguageContext'
+import { useTranslationVoice } from '../hooks/useTranslationVoice'
 import { api, classroomWsUrl, fetchBlob, getToken, wsUrl } from '../lib/api'
 import { dueMeta, kindMeta } from '../lib/diary'
 import { formatClock, isUrduText, normalizeForDedupe } from '../lib/format'
@@ -48,7 +51,7 @@ import {
   rememberLastDeck,
 } from '../lib/slideStore'
 import { LiveTranscriber, requestMicrophone, speechSupported, isEmbeddedBrowser } from '../lib/speech'
-import type { ClassroomSession, LiveSegment, LiveSummary } from '../lib/types'
+import type { ClassTranslationSegment, ClassroomSession, LiveSegment, LiveSummary } from '../lib/types'
 
 type Phase = 'idle' | 'connecting' | 'live' | 'paused' | 'stopping' | 'finished'
 type Connection = 'offline' | 'connecting' | 'online'
@@ -78,6 +81,23 @@ function defaultTitle(): string {
     month: 'short',
     year: 'numeric',
   })}`
+}
+
+function normalizeClassSegments(raw: unknown, sessionId: number): ClassTranslationSegment[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((item) => item && typeof item === 'object')
+    .map((item: any) => ({
+      session_id: Number(item.session_id ?? sessionId),
+      seq: Number(item.seq) || 0,
+      original: String(item.original ?? ''),
+      translation: String(item.translation ?? ''),
+      explanation: String(item.explanation ?? ''),
+      source_lang: String(item.source_lang ?? ''),
+      target_lang: String(item.target_lang ?? ''),
+      created_at: String(item.created_at ?? ''),
+    }))
+    .filter((item) => item.original || item.translation)
 }
 
 function StatusRow({
@@ -126,6 +146,7 @@ function Waveform({ active, bars = 26, className = '' }: { active: boolean; bars
 export default function LiveClassroom() {
   const { user } = useAuth()
   const { languages, speechLanguages, ready: languagesReady } = useLanguages()
+  const voice = useTranslationVoice()
   const prefs = user?.preferences ?? {}
 
   const [title, setTitle] = useState(defaultTitle())
@@ -160,6 +181,7 @@ export default function LiveClassroom() {
   const [teacherDeckLoading, setTeacherDeckLoading] = useState(false)
   const [teacherDeckError, setTeacherDeckError] = useState('')
   const [classNotice, setClassNotice] = useState('')
+  const [classSegments, setClassSegments] = useState<ClassTranslationSegment[]>([])
 
   const wsRef = useRef<WebSocket | null>(null)
   const transcriberRef = useRef<LiveTranscriber | null>(null)
@@ -260,7 +282,7 @@ export default function LiveClassroom() {
   useEffect(() => {
     const container = scrollRef.current
     if (container) container.scrollTop = container.scrollHeight
-  }, [segments, interim])
+  }, [segments, interim, classSegments])
 
   useEffect(() => {
     let cancelled = false
@@ -404,6 +426,7 @@ export default function LiveClassroom() {
               : segment,
           ),
         )
+        if (message.translation) voice.speak(message.translation, targetLang)
         break
       case 'segment_error':
         setSegments((previous) =>
@@ -708,6 +731,7 @@ export default function LiveClassroom() {
 
   const clearTeacherClass = useCallback((noticeText: string) => {
     classSessionRef.current = null
+    setClassSegments([])
     teacherOpeningRef.current += 1
     setClassSession(null)
     setTeacherSlide(0)
@@ -774,6 +798,8 @@ export default function LiveClassroom() {
       classSessionRef.current = session
       setClassSession(session)
       setTeacherSlide(Math.max(0, session.slide_index || 0))
+      setClassSegments([])
+      voice.stop()
       const previous = teacherDeckRef.current
       teacherDeckRef.current = null
       setTeacherDeck(null)
@@ -781,18 +807,45 @@ export default function LiveClassroom() {
       if (previous) disposeSlideDeck(previous)
       await loadTeacherDeck(session.id)
     },
-    [loadTeacherDeck],
+    [loadTeacherDeck, voice],
   )
 
   classEventHandlerRef.current = (message: any) => {
     if (!message || typeof message !== 'object') return
     if (message.type === 'class_state') {
-      if (message.active && message.session) void applyClassSession(message.session as ClassroomSession)
-      else if (classSessionRef.current) clearTeacherClass('')
+      if (message.active && message.session) {
+        const active = message.session as ClassroomSession
+        void applyClassSession(active)
+        setClassSegments(normalizeClassSegments(message.transcript, active.id))
+      } else if (classSessionRef.current) {
+        clearTeacherClass('')
+        voice.stop()
+      }
       return
     }
     if (message.type === 'class_started' && message.session) {
       void applyClassSession(message.session as ClassroomSession)
+      return
+    }
+    if (message.type === 'class_translation') {
+      const current = classSessionRef.current
+      if (!current) return
+      if (message.session_id != null && Number(message.session_id) !== current.id) return
+      const segment: ClassTranslationSegment = {
+        session_id: current.id,
+        seq: Number(message.seq) || 0,
+        original: String(message.original ?? ''),
+        translation: String(message.translation ?? ''),
+        explanation: String(message.explanation ?? ''),
+        source_lang: String(message.source_lang ?? sourceLang),
+        target_lang: String(message.target_lang ?? targetLang),
+        created_at: String(message.created_at ?? ''),
+      }
+      if (!segment.original && !segment.translation) return
+      setClassSegments((previous) =>
+        previous.some((entry) => entry.seq === segment.seq) ? previous : [...previous, segment].slice(-60),
+      )
+      if (segment.translation) voice.speak(segment.translation, segment.target_lang)
       return
     }
     if (message.type === 'class_slide') {
@@ -813,6 +866,7 @@ export default function LiveClassroom() {
       if (!current) return
       if (message.session_id != null && Number(message.session_id) !== current.id) return
       clearTeacherClass('The live class has ended. Your own slides and transcript are back.')
+      voice.stop()
     }
   }
 
@@ -946,12 +1000,22 @@ export default function LiveClassroom() {
   const activeDeck = showingTeacher ? teacherDeck : classActive ? null : deck
   const activeSlideIndex = showingTeacher ? teacherSlide : slideIndex
   const activeSlideTexts = showingTeacher ? teacherSlideTexts : slideTexts
+  const latestClassSegment = classSegments.length > 0 ? classSegments[classSegments.length - 1] : null
+  const classSourceLang = latestClassSegment?.source_lang || sourceLang
+  const classTargetLang = latestClassSegment?.target_lang || targetLang
+  const panelSourceLang = classActive ? classSourceLang : sourceLang
+  const panelTargetLang = classActive ? classTargetLang : targetLang
+  const panelSourceRtl = isUrduText(panelSourceLang)
+  const panelTargetRtl = isUrduText(panelTargetLang)
+  const voiceLive = phase === 'live'
 
   const assistantContext = useMemo(() => {
     const deck = activeDeck
     const slideIndex = activeSlideIndex
     const slideTexts = activeSlideTexts
-    const transcriptLines = segments
+    const transcriptSource: { original: string; translation: string }[] =
+      classActive && classSegments.length > 0 ? classSegments : segments
+    const transcriptLines = transcriptSource
       .filter((segment) => segment.original.trim())
       .slice(-12)
       .map((segment) => {
@@ -1010,7 +1074,7 @@ export default function LiveClassroom() {
         : undefined,
       transcript: transcriptLines.length > 0 ? transcriptLines : undefined,
     }
-  }, [activeDeck, activeSlideIndex, activeSlideTexts, segments, phase, title, classActive, classSession])
+  }, [activeDeck, activeSlideIndex, activeSlideTexts, segments, classSegments, phase, title, classActive, classSession])
 
   usePageAssistantContext(assistantContext)
 
@@ -1026,31 +1090,122 @@ export default function LiveClassroom() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-soft px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <AudioLines size={17} className="text-primary" />
-          <h2 className="text-sm font-bold text-ink">Live transcript</h2>
-          {phase === 'live' && (
-            <span className="flex items-center gap-1.5 rounded-full border border-bad-border bg-bad-soft px-2 py-0.5 text-[10px] font-bold tracking-wider text-bad">
-              <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
+          <h2 className="text-sm font-bold text-ink">{classActive ? 'Teacher live translation' : 'Live transcript'}</h2>
+          {classActive ? (
+            <span className="flex items-center gap-1.5 rounded-full border border-ok-border bg-ok-soft px-2 py-0.5 text-[10px] font-bold tracking-wider text-ok">
+              <span className="live-dot h-1.5 w-1.5 rounded-full bg-ok" /> LIVE
             </span>
+          ) : (
+            <>
+              {phase === 'live' && (
+                <span className="flex items-center gap-1.5 rounded-full border border-bad-border bg-bad-soft px-2 py-0.5 text-[10px] font-bold tracking-wider text-bad">
+                  <span className="rec-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
+                </span>
+              )}
+              {phase === 'paused' && (
+                <span className="chip chip-warn">
+                  <Pause size={10} /> Paused
+                </span>
+              )}
+            </>
           )}
-          {phase === 'paused' && (
-            <span className="chip chip-warn">
-              <Pause size={10} /> Paused
+          {classActive && voice.enabled && voice.speaking && (
+            <span className="chip chip-primary">
+              <Volume2 size={10} /> Reading aloud
             </span>
           )}
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden sm:block">
-            <Waveform active={waveformActive} />
+            <Waveform active={classActive ? voice.speaking : waveformActive} />
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted md:flex">
-            <span>{languageName(sourceLang)}</span>
+            <span>{languageName(panelSourceLang)}</span>
             <ArrowRight size={11} />
-            <span>{languageName(targetLang)}</span>
+            <span>{languageName(panelTargetLang)}</span>
           </div>
         </div>
       </div>
 
       <div ref={scrollRef} className="@container flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: activeDeck || classActive ? '70vh' : '62vh' }}>
+        {classActive ? (
+          classSegments.length === 0 ? (
+            <div className="flex h-full min-h-[380px] flex-col items-center justify-center px-6 text-center">
+              <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                <Volume2 size={26} />
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-ok">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                </span>
+              </div>
+              <h3 className="text-sm font-semibold text-ink">Waiting for your teacher to speak…</h3>
+              <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted">
+                Your teacher&apos;s sentences will appear here in{' '}
+                <span className="font-semibold text-ink">{languageName(panelSourceLang)}</span> and{' '}
+                <span className="font-semibold text-ink">{languageName(panelTargetLang)}</span>.{' '}
+                {voice.enabled
+                  ? 'Each translation will also be read aloud automatically.'
+                  : 'Turn on “Hear live translation” above to listen in a clear, natural voice.'}
+              </p>
+              <div className="mt-5">
+                <Waveform active={voice.speaking} bars={36} className="justify-center" />
+              </div>
+            </div>
+          ) : (
+            classSegments.map((segment, index) => {
+              const isLatest = index === classSegments.length - 1
+              const sourceCode = segment.source_lang || classSourceLang
+              const targetCode = segment.target_lang || classTargetLang
+              const rtlSource = isUrduText(sourceCode)
+              const rtlTarget = isUrduText(targetCode)
+              return (
+                <article
+                  key={`${segment.session_id}-${segment.seq}-${index}`}
+                  className="animate-fade-up rounded-2xl border border-soft bg-surface-solid/70 p-4"
+                >
+                  <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                    <span className="chip chip-primary">Sentence {segment.seq || index + 1}</span>
+                    {isLatest && voice.enabled && voice.speaking && (
+                      <span className="chip chip-ok">
+                        <Volume2 size={11} className="animate-pulse" /> Speaking aloud
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid gap-3 @lg:grid-cols-2">
+                    <div className={`rounded-xl bg-surface2/70 px-3.5 py-3 ${rtlSource ? 'text-right' : ''}`}>
+                      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                        {languageName(sourceCode)}
+                      </p>
+                      <p className={`${rtlSource ? 'urdu' : ''} ${fontClass} font-medium leading-relaxed text-ink`}>
+                        {segment.original}
+                      </p>
+                    </div>
+                    <div className={`rounded-xl bg-primary-soft/50 px-3.5 py-3 ${rtlTarget ? 'text-right' : ''}`}>
+                      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary-dark/80">
+                        {languageName(targetCode)}
+                      </p>
+                      <p className={`${rtlTarget ? 'urdu' : ''} text-[15px] font-medium leading-relaxed text-primary-dark md:text-base`}>
+                        {segment.translation || '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {showExplanations && segment.explanation && (
+                    <div className="mt-3 rounded-xl border border-soft bg-lavender/80 px-3.5 py-2.5">
+                      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                        <Sparkles size={11} /> AI explanation
+                      </p>
+                      <p className={`${rtlTarget ? 'urdu' : ''} mt-1 text-[13px] leading-6 text-ink/80`}>
+                        {segment.explanation}
+                      </p>
+                    </div>
+                  )}
+                </article>
+              )
+            })
+          )
+        ) : (
+          <>
         {segments.length === 0 && !interim && (
           <div className="flex h-full min-h-[380px] flex-col items-center justify-center px-6 text-center">
             <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary">
@@ -1168,6 +1323,8 @@ export default function LiveClassroom() {
             <Loader2 size={15} className="animate-spin" />
             Lecture stopped. Generating your summary and AI notes…
           </div>
+        )}
+          </>
         )}
       </div>
     </div>
@@ -1369,7 +1526,7 @@ export default function LiveClassroom() {
     <div>
       <PageHeader
         title="Live Classroom"
-        subtitle="Speak or play your lecture — Urdu text, English translation and simple explanations appear live."
+        subtitle="Speak or play your lecture — translated sentences appear live and can be read aloud in a clear, natural voice."
         badge={
           classActive ? (
             <span className="chip chip-ok">
@@ -1379,9 +1536,17 @@ export default function LiveClassroom() {
         }
         actions={
           <span className="chip chip-neutral">
-            <LanguagesIcon size={12} /> <LanguagePair source={languageName(sourceLang)} target={languageName(targetLang)} />
+            <LanguagesIcon size={12} /> <LanguagePair source={languageName(panelSourceLang)} target={languageName(panelTargetLang)} />
           </span>
         }
+      />
+
+      <LiveTranslationAudio
+        voice={voice}
+        language={panelTargetLang}
+        sourceLanguage={panelSourceLang}
+        context={classActive ? 'class' : 'own'}
+        active={classActive || voiceLive}
       />
 
       {isEmbeddedBrowser() && (
