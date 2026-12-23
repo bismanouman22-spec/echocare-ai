@@ -22,11 +22,13 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { HeroArt } from '../components/HeroArt'
 import { LanguagePair } from '../components/LanguagePair'
 import { PageHeader } from '../components/PageHeader'
 import { PictoIcon } from '../components/PictoIcon'
 import { Alert, ProgressBar, Skeleton } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { useTheme } from '../context/ThemeContext'
 import { api } from '../lib/api'
 import { formatDateOnly, formatDuration, formatMinutes, formatShortDate, greeting } from '../lib/format'
 import { languageName } from '../lib/languages'
@@ -175,6 +177,7 @@ function ActivityChart({ days }: { days: { date: string; label: string; lectures
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const { theme } = useTheme()
   const [stats, setStats] = useState<Stats | null>(null)
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState('')
@@ -352,39 +355,14 @@ export default function Dashboard() {
           </div>
 
           <div className="hero-rise hero-d6">
-          <div className="hero-visual relative overflow-hidden rounded-3xl border border-white/15">
-            <img
-              src="/images/hero-study.webp"
-              alt=""
-              className="hero-art absolute inset-0 h-full w-full object-cover object-center"
-              loading="eager"
-              decoding="async"
+            <HeroArt
+              theme={theme}
+              stats={{
+                words: loading ? '—' : words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words),
+                sentences: loading ? '—' : String(stats?.segment_count ?? 0),
+                subjects: loading ? '—' : String(stats?.subjects.length ?? 0),
+              }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#050316]/92 via-[#050316]/18 to-transparent" />
-            <div className="hero-shine pointer-events-none absolute inset-0" aria-hidden="true" />
-            <div className="relative flex min-h-[230px] flex-col justify-between gap-5 p-4 sm:min-h-[252px] sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/85 backdrop-blur-md">
-                  <Layers size={12} className="text-[color:var(--hero-accent)]" /> Today at a glance
-                </span>
-                <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[10.5px] font-semibold text-white/80 backdrop-blur-md sm:inline-flex">
-                  <Sparkles size={12} className="text-[color:var(--hero-accent)]" /> AI powered
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-                {[
-                  { label: 'Words heard', value: words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words) },
-                  { label: 'Sentences', value: String(stats?.segment_count ?? 0) },
-                  { label: 'Subjects', value: String(stats?.subjects.length ?? 0) },
-                ].map((item) => (
-                  <div key={item.label} className="hero-stat rounded-2xl px-2.5 py-3 text-center sm:px-3 sm:py-3.5">
-                    <p className="text-[22px] font-extrabold leading-none tracking-tight sm:text-2xl">{loading ? '—' : item.value}</p>
-                    <p className="hero-accent mt-1.5 text-[9px] font-bold uppercase tracking-[0.12em] opacity-75 sm:text-[9.5px]">{item.label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
           </div>
         </div>
       </section>
