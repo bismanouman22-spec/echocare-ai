@@ -35,7 +35,7 @@ const QUICK_LINKS: { to: string; label: string; Icon: typeof Info }[] = [
 
 export function SiteNav({
   className = '',
-  quickLinksClass = 'hidden xl:flex',
+  quickLinksClass = 'hidden min-[1400px]:flex',
 }: {
   className?: string
   quickLinksClass?: string

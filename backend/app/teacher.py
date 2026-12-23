@@ -1,16 +1,19 @@
 import asyncio
 import hmac
+import io
 import json
 import random
 import re
 import secrets
 import smtplib
+import zipfile
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Optional
 from urllib.parse import urlencode
+from xml.etree import ElementTree as ET
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from .auth import (
@@ -1054,6 +1057,7 @@ class TestBody(BaseModel):
     max_attempts: int = 1
     access_code: str = ""
     shuffle_questions: bool = False
+    questions_per_attempt: int = 0
     show_results: bool = True
     questions: list[TestQuestionIn] = Field(default_factory=list)
 
@@ -1138,6 +1142,11 @@ def _validate_test_body(conn, teacher_id: int, body: TestBody):
         raise HTTPException(400, "Maximum attempts must be between 1 and 10.")
     access_code = clean_text(body.access_code, 24)
     questions = _clean_questions(body.questions)
+    per_attempt = int(body.questions_per_attempt or 0)
+    if per_attempt < 0:
+        raise HTTPException(400, "Questions per attempt cannot be negative.")
+    if per_attempt > len(questions):
+        raise HTTPException(400, f"Questions per attempt cannot exceed the total number of questions ({len(questions)}).")
     return {
         "title": title,
         "description": clean_text(body.description, 800),
@@ -1150,6 +1159,7 @@ def _validate_test_body(conn, teacher_id: int, body: TestBody):
         "max_attempts": attempts,
         "access_code": access_code,
         "shuffle_questions": 1 if body.shuffle_questions else 0,
+        "questions_per_attempt": per_attempt,
         "show_results": 1 if body.show_results else 0,
         "questions": questions,
     }
@@ -1219,6 +1229,7 @@ def _test_payload(conn, row, include_questions: bool = True) -> dict:
         "max_attempts": row["max_attempts"],
         "access_code": row["access_code"],
         "shuffle_questions": bool(row["shuffle_questions"]),
+        "questions_per_attempt": int(row["questions_per_attempt"] or 0),
         "show_results": bool(row["show_results"]),
         "status": row["status"],
         "created_at": row["created_at"],
@@ -1268,8 +1279,8 @@ async def teacher_create_test(body: TestBody, teacher: dict = Depends(current_te
         cursor = conn.execute(
             """INSERT INTO teacher_tests
                (teacher_id, subject_id, title, description, instructions, class_name, duration_minutes, opens_at, due_at,
-                max_attempts, access_code, shuffle_questions, show_results, status, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)""",
+                max_attempts, access_code, shuffle_questions, questions_per_attempt, show_results, status, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)""",
             (
                 teacher["id"],
                 data["subject_id"],
@@ -1283,6 +1294,7 @@ async def teacher_create_test(body: TestBody, teacher: dict = Depends(current_te
                 data["max_attempts"],
                 data["access_code"],
                 data["shuffle_questions"],
+                data["questions_per_attempt"],
                 data["show_results"],
                 timestamp,
                 timestamp,
@@ -1326,8 +1338,8 @@ async def teacher_update_test(test_id: int, body: TestBody, teacher: dict = Depe
         conn.execute(
             """UPDATE teacher_tests
                SET subject_id = ?, title = ?, description = ?, instructions = ?, class_name = ?, duration_minutes = ?,
-                   opens_at = ?, due_at = ?, max_attempts = ?, access_code = ?, shuffle_questions = ?, show_results = ?,
-                   updated_at = ?
+                   opens_at = ?, due_at = ?, max_attempts = ?, access_code = ?, shuffle_questions = ?,
+                   questions_per_attempt = ?, show_results = ?, updated_at = ?
                WHERE id = ? AND teacher_id = ?""",
             (
                 data["subject_id"],
@@ -1341,6 +1353,7 @@ async def teacher_update_test(test_id: int, body: TestBody, teacher: dict = Depe
                 data["max_attempts"],
                 data["access_code"],
                 data["shuffle_questions"],
+                data["questions_per_attempt"],
                 data["show_results"],
                 now_iso(),
                 test_id,
@@ -1464,6 +1477,362 @@ async def teacher_test_attempts(test_id: int, teacher: dict = Depends(current_te
     return {"test": {"id": test["id"], "title": test["title"]}, "attempts": payload, "stats": stats}
 
 
+# ------------------------------------------------------------------ test import (PDF / DOCX / text)
+
+
+DOC_MAX_BYTES = 8 * 1024 * 1024
+_NUMBERED_Q_RE = re.compile(r"^\s*(?:Q(?:uestion)?\s*\.?\s*)?(\d{1,3})\s*[\).:\-]\s*(.+)$", re.IGNORECASE)
+_OPTION_RE = re.compile(r"^\s*[\(\[]?([A-Fa-f])[\)\].:\-]\s*(.+?)\s*$")
+_ANSWER_RE = re.compile(r"^\s*(?:Correct\s+answer|Answer\s+key|Answer|Ans(?:wer)?|Key|Correct\s+option)\s*[:=\-]?\s*(.+?)\s*$", re.IGNORECASE)
+_EXPLANATION_RE = re.compile(r"^\s*(?:Explanation|Reason|Why)\s*[:=\-]\s*(.+?)\s*$", re.IGNORECASE)
+_INLINE_MARKER_RE = re.compile(r"(?<=\S)[ \t]+(?=[\(\[]?[A-F][\)\].][ \t]+\S)")
+_KEY_LINE_RE = re.compile(r"^\s*(\d{1,3})\s*[\).:\-]?\s*(?:[\(\[]?([A-Fa-f])[\)\].:\-]?|(True|False|T|F))\s*$", re.IGNORECASE)
+
+
+def _extract_document_text(filename: str, data: bytes) -> str:
+    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
+    if ext in ("txt", "md", "markdown", "csv", "text"):
+        for encoding in ("utf-8-sig", "utf-16", "latin-1"):
+            try:
+                return data.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        raise HTTPException(400, "Could not read this text file.")
+    if ext == "docx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                xml_bytes = archive.read("word/document.xml")
+        except (zipfile.BadZipFile, KeyError):
+            raise HTTPException(400, "This doesn't look like a valid .docx document.")
+        namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        root = ET.fromstring(xml_bytes)
+        paragraphs = []
+        for paragraph in root.iter(f"{namespace}p"):
+            text = "".join(node.text or "" for node in paragraph.iter(f"{namespace}t"))
+            paragraphs.append(text)
+        return "\n".join(paragraphs)
+    if ext == "pdf":
+        try:
+            from pypdf import PdfReader
+        except ImportError:
+            raise HTTPException(503, "PDF import is not available on this server right now. Upload DOCX or TXT instead.")
+        try:
+            reader = PdfReader(io.BytesIO(data))
+            pages = []
+            for page in reader.pages:
+                try:
+                    pages.append(page.extract_text() or "")
+                except Exception:
+                    pages.append("")
+            return "\n".join(pages)
+        except Exception:
+            raise HTTPException(400, "Could not read this PDF. Make sure it is not password-protected or image-only (scanned).")
+    if ext == "doc":
+        raise HTTPException(400, "Legacy .doc files aren't supported. Save the document as .docx or PDF and upload it again.")
+    raise HTTPException(400, "Unsupported file type. Upload a PDF, DOCX, TXT, MD or CSV file.")
+
+
+def _split_inline_options(line: str) -> list[str]:
+    matches = list(_INLINE_MARKER_RE.finditer(line))
+    if len(matches) < 2:
+        return [line]
+    parts: list[str] = []
+    last = 0
+    for match in matches:
+        parts.append(line[last:match.start()].strip())
+        last = match.start()
+    parts.append(line[last:].strip())
+    return [part for part in parts if part]
+
+
+def _resolve_option_answer(raw: str, options: list[str]) -> Optional[int]:
+    value = (raw or "").strip().strip("*_`\"' ")
+    if not value:
+        return None
+    low = value.lower()
+    for index, option in enumerate(options):
+        if option.lower() == low:
+            return index
+    letter_match = re.match(r"^(?:option\s*)?[\(\[]?([a-f])(?:[\)\].:\-,]|\s|$)", low)
+    if letter_match:
+        index = ord(letter_match.group(1)) - 97
+        if 0 <= index < len(options):
+            return index
+    digit_match = re.match(r"^(\d{1,2})(?:[\)\].:\-,]|\s|$)", low)
+    if digit_match:
+        number = int(digit_match.group(1))
+        if number == 0:
+            return 0
+        if 1 <= number <= len(options):
+            return number - 1
+    return None
+
+
+def _resolve_tf_answer(raw: str) -> Optional[str]:
+    value = (raw or "").strip().strip("*_`\"' ").lower()
+    if not value:
+        return None
+    if value in ("true", "t"):
+        return "True"
+    if value in ("false", "f"):
+        return "False"
+    letter_match = re.match(r"^[\(\[]?([a-f])(?:[\)\].:\-,]|\s|$)", value)
+    if letter_match:
+        if letter_match.group(1) == "a":
+            return "True"
+        if letter_match.group(1) == "b":
+            return "False"
+    return None
+
+
+def _parse_questions_from_text(text: str) -> tuple[list[dict], list[str]]:
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ").replace("\u200b", "")
+    raw_lines = normalized.split("\n")
+
+    # Optional trailing answer key: "Answer Key" header followed by "1. B", "2. True" rows.
+    answer_key: dict[int, str] = {}
+    key_start = None
+    for index, raw in enumerate(raw_lines):
+        if re.match(r"^\s*(?:answer\s+key|answers\s+key|answers)\s*:?\s*$", raw, re.IGNORECASE):
+            key_start = index
+            break
+    if key_start is not None:
+        for raw in raw_lines[key_start + 1:]:
+            match = _KEY_LINE_RE.match(raw.strip())
+            if not match:
+                continue
+            number = int(match.group(1))
+            if match.group(2):
+                answer_key[number] = match.group(2).upper()
+            elif match.group(3):
+                answer_key[number] = "True" if match.group(3).lower() in ("true", "t") else "False"
+        raw_lines = raw_lines[:key_start]
+
+    lines: list[str] = []
+    for raw in raw_lines:
+        cleaned = re.sub(r"[ \t]+", " ", raw).strip()
+        if not cleaned:
+            continue
+        if re.match(r"^\s*(?:page\s+)?\d{1,3}\s*(?:of\s*\d{1,3})?\s*$", cleaned, re.IGNORECASE):
+            continue
+        for part in _split_inline_options(cleaned):
+            lines.append(part)
+
+    blocks: list[list[str]] = []
+    current: Optional[list[str]] = None
+    for line in lines:
+        if _ANSWER_RE.match(line) or _EXPLANATION_RE.match(line) or _OPTION_RE.match(line):
+            if current is not None:
+                current.append(line)
+            continue
+        if _NUMBERED_Q_RE.match(line):
+            current = [line]
+            blocks.append(current)
+        elif current is not None:
+            current.append(line)
+
+    questions: list[dict] = []
+    warnings: list[str] = []
+
+    for block in blocks:
+        first = block[0]
+        start_match = _NUMBERED_Q_RE.match(first)
+        if not start_match:
+            continue
+        number = int(start_match.group(1))
+        prompt_parts = [start_match.group(2).strip()]
+        option_map: dict[int, str] = {}
+        answer_raw = ""
+        explanation = ""
+        for line in block[1:]:
+            answer_match = _ANSWER_RE.match(line)
+            if answer_match and not answer_raw:
+                answer_raw = answer_match.group(1).strip()
+                continue
+            explanation_match = _EXPLANATION_RE.match(line)
+            if explanation_match and not explanation:
+                explanation = explanation_match.group(1).strip()
+                continue
+            option_match = _OPTION_RE.match(line)
+            if option_match:
+                index = ord(option_match.group(1).upper()) - 65
+                if 0 <= index < 6 and index not in option_map:
+                    option_map[index] = option_match.group(2).strip()
+                    continue
+            if not answer_raw and not explanation:
+                prompt_parts.append(line)
+        prompt = re.sub(r"\s+", " ", " ".join(prompt_parts)).strip()
+        if len(prompt) < 2:
+            continue
+        options = [option_map[key] for key in sorted(option_map)]
+        if not answer_raw and number in answer_key:
+            answer_raw = answer_key[number]
+
+        if len(options) >= 2 and {option.lower() for option in options} == {"true", "false"}:
+            answer = _resolve_tf_answer(answer_raw)
+            if answer is None:
+                warnings.append(f"Question {number} skipped: could not detect a True/False answer.")
+                continue
+            questions.append(
+                {
+                    "kind": "true_false",
+                    "prompt": prompt[:1200],
+                    "options": ["True", "False"],
+                    "correct_answer": answer,
+                    "points": 1,
+                    "explanation": explanation[:500],
+                }
+            )
+            continue
+
+        if len(options) >= 2:
+            correct_index = _resolve_option_answer(answer_raw, options)
+            if correct_index is None:
+                warnings.append(f"Question {number} skipped: could not detect which option is correct.")
+                continue
+            questions.append(
+                {
+                    "kind": "mcq",
+                    "prompt": prompt[:1200],
+                    "options": [option[:300] for option in options[:6]],
+                    "correct_answer": str(correct_index),
+                    "points": 1,
+                    "explanation": explanation[:500],
+                }
+            )
+            continue
+
+        tf_answer = _resolve_tf_answer(answer_raw)
+        if tf_answer is not None:
+            questions.append(
+                {
+                    "kind": "true_false",
+                    "prompt": prompt[:1200],
+                    "options": ["True", "False"],
+                    "correct_answer": tf_answer,
+                    "points": 1,
+                    "explanation": explanation[:500],
+                }
+            )
+        else:
+            warnings.append(f"Question {number} skipped: no answer options were found.")
+        if len(questions) >= 100:
+            warnings.append("Only the first 100 questions were imported.")
+            break
+
+    return questions, warnings
+
+
+async def _ai_import_questions(text: str) -> list[dict]:
+    from .gemini import _generate, _parse_json
+
+    excerpt = text.strip()[:12000]
+    if len(excerpt) < 40:
+        return []
+    prompt = f"""You are EchoCare AI. Build a multiple-choice test from the study document below.
+Rules:
+- Create up to 20 questions (fewer if the document is short).
+- If the document already contains questions with answers, keep them and fix the formatting.
+- Otherwise write questions that are answerable from the document content.
+- Each question has exactly 4 options and exactly one correct answer.
+- "answer" is the 0-based index (0-3) of the correct option.
+- "explanation" is one short sentence explaining the answer.
+- "kind" is "mcq" (or "true_false" with options ["True","False"] and answer 0 for True or 1 for False).
+
+Document:
+{excerpt}
+
+Respond ONLY with JSON: {{"questions": [{{"kind": "mcq", "question": "...", "options": ["...", "...", "...", "..."], "answer": 0, "explanation": "..."}}]}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.3, max_output=6000, timeout=90)
+    data = _parse_json(raw)
+    items = data.get("questions")
+    if not isinstance(items, list):
+        return []
+    incoming: list[TestQuestionIn] = []
+    for item in items[:20]:
+        if not isinstance(item, dict):
+            continue
+        kind = "true_false" if str(item.get("kind") or "").lower() == "true_false" else "mcq"
+        question_text = clean_text(str(item.get("question") or ""), 1200)
+        if len(question_text) < 2:
+            continue
+        explanation = clean_text(str(item.get("explanation") or ""), 500)
+        if kind == "true_false":
+            raw_answer = item.get("answer", 0)
+            answer_text = str(raw_answer).strip().lower()
+            if answer_text in ("1", "false", "f", "b"):
+                correct = "False"
+            else:
+                correct = "True"
+            incoming.append(
+                TestQuestionIn(kind="true_false", prompt=question_text, options=["True", "False"], correct_answer=correct, explanation=explanation)
+            )
+            continue
+        raw_options = item.get("options")
+        options = [clean_text(str(option), 300) for option in raw_options] if isinstance(raw_options, list) else []
+        options = [option for option in options if option]
+        try:
+            answer_index = int(item.get("answer", 0))
+        except (TypeError, ValueError):
+            answer_index = 0
+        if len(options) != 4 or not (0 <= answer_index < len(options)):
+            continue
+        incoming.append(
+            TestQuestionIn(
+                kind="mcq",
+                prompt=question_text,
+                options=options,
+                correct_answer=str(answer_index),
+                explanation=explanation,
+            )
+        )
+    if not incoming:
+        return []
+    try:
+        return _clean_questions(incoming)
+    except HTTPException:
+        return []
+
+
+@router.post("/teacher/tests/import")
+async def teacher_import_test(file: UploadFile = File(...), teacher: dict = Depends(current_teacher)):
+    filename = (file.filename or "document").strip()
+    data = await file.read(DOC_MAX_BYTES + 1)
+    if len(data) > DOC_MAX_BYTES:
+        raise HTTPException(413, "File is too large. The maximum size is 8 MB.")
+    if not data:
+        raise HTTPException(400, "The uploaded file is empty.")
+    text = _extract_document_text(filename, data)[:200000]
+    if len(text.strip()) < 10:
+        raise HTTPException(400, "No readable text was found in this file. If it is a scanned PDF, try a text-based document.")
+    questions, warnings = _parse_questions_from_text(text)
+    source = "document"
+    if not questions:
+        try:
+            questions = await _ai_import_questions(text)
+            if questions:
+                source = "ai"
+                warnings.insert(0, "Questions were generated by Echo AI from the document content. Review them before saving.")
+        except Exception:
+            questions = []
+    if not questions:
+        raise HTTPException(
+            422,
+            "No questions with answers were detected. Format each question as '1. Question?', options as 'A) ... B) ...', "
+            "and the answer as 'Answer: B'. You can also type questions manually.",
+        )
+    stem = re.sub(r"[_\-.]+", " ", filename.rsplit(".", 1)[0]).strip() or "Imported test"
+    return {
+        "filename": filename,
+        "title": stem[:120],
+        "count": len(questions),
+        "source": source,
+        "warnings": warnings[:12],
+        "questions": questions,
+        "chars": len(text),
+    }
+
+
 # ------------------------------------------------------------------ tests (student)
 
 
@@ -1577,6 +1946,8 @@ def _student_tests_for_user(conn, user_id: int) -> list[dict]:
                     "due_at": test["due_at"],
                     "max_attempts": test["max_attempts"],
                     "access_code_required": bool(test["access_code"]),
+                    "shuffle_questions": bool(test["shuffle_questions"]),
+                    "questions_per_attempt": int(test["questions_per_attempt"] or 0),
                     "show_results": bool(test["show_results"]),
                     "status": test["status"],
                     "availability": availability,
@@ -1601,20 +1972,68 @@ async def student_list_tests(user: dict = Depends(current_user)):
     return {"tests": tests, "total": len(tests)}
 
 
+def _attempt_question_ids(attempt) -> list[int]:
+    try:
+        raw = attempt["question_ids"] or ""
+    except (IndexError, KeyError):
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    ids: list[int] = []
+    for value in parsed:
+        try:
+            ids.append(int(value))
+        except (TypeError, ValueError):
+            continue
+    return ids
+
+
+def _select_test_questions(test, questions) -> list:
+    items = list(questions)
+    limit = int(test["questions_per_attempt"] or 0)
+    if limit > 0 and limit < len(items):
+        return random.sample(items, limit)
+    if test["shuffle_questions"]:
+        random.shuffle(items)
+    return items
+
+
+def _ordered_attempt_questions(questions, ids: list[int]) -> list:
+    if not ids:
+        return []
+    by_id = {question["id"]: question for question in questions}
+    return [by_id[question_id] for question_id in ids if question_id in by_id]
+
+
 def _attempt_start_payload(conn, test, enrollment, attempt) -> dict:
     started = parse_dt(attempt["started_at"]) or datetime.now(timezone.utc)
     expires_at = None
     if test["duration_minutes"] > 0:
         expires_at = (started + timedelta(minutes=test["duration_minutes"])).isoformat()
-    questions = conn.execute(
+    all_questions = conn.execute(
         "SELECT * FROM teacher_test_questions WHERE test_id = ? ORDER BY position ASC, id ASC", (test["id"],)
     ).fetchall()
+    stored_ids = _attempt_question_ids(attempt)
+    ordered = _ordered_attempt_questions(all_questions, stored_ids)
+    if ordered:
+        questions = ordered
+    else:
+        questions = _select_test_questions(test, all_questions)
+        stored_ids = [question["id"] for question in questions]
+        selected_max = round(sum(question["points"] for question in questions), 2)
+        conn.execute(
+            "UPDATE teacher_test_attempts SET question_ids = ?, max_score = ? WHERE id = ?",
+            (json.dumps(stored_ids), selected_max, attempt["id"]),
+        )
+        conn.commit()
     question_items = [
         {"id": q["id"], "kind": q["kind"], "prompt": q["prompt"], "options": json.loads(q["options"] or "[]"), "points": q["points"]}
         for q in questions
     ]
-    if test["shuffle_questions"]:
-        random.shuffle(question_items)
     teacher = conn.execute("SELECT name FROM teacher_accounts WHERE id = ?", (test["teacher_id"],)).fetchone()
     saved_answers = {}
     try:
@@ -1721,6 +2140,10 @@ async def student_submit_test(test_id: int, body: TestSubmitBody, user: dict = D
         questions = conn.execute(
             "SELECT * FROM teacher_test_questions WHERE test_id = ? ORDER BY position ASC, id ASC", (test_id,)
         ).fetchall()
+        attempt_ids = _attempt_question_ids(attempt)
+        ordered_questions = _ordered_attempt_questions(questions, attempt_ids)
+        if ordered_questions:
+            questions = ordered_questions
         normalized_answers: dict[str, str] = {}
         for key, value in (body.answers or {}).items():
             if not str(key).isdigit():
@@ -1804,6 +2227,9 @@ async def student_test_result(test_id: int, attempt_id: int, user: dict = Depend
             questions = conn.execute(
                 "SELECT * FROM teacher_test_questions WHERE test_id = ? ORDER BY position ASC, id ASC", (test_id,)
             ).fetchall()
+            ordered_questions = _ordered_attempt_questions(questions, _attempt_question_ids(attempt))
+            if ordered_questions:
+                questions = ordered_questions
             review = []
             for question in questions:
                 try:

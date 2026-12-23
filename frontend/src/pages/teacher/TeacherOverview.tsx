@@ -111,7 +111,7 @@ export default function TeacherOverview() {
             <button type="button" className="btn-ghost px-3 py-2 text-xs" onClick={() => void load(true)} disabled={refreshing}>
               {refreshing ? <Spinner size={14} /> : <RefreshCw size={14} />} Refresh
             </button>
-            <Link to="/teacher/live" className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]" style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}>
+            <Link to="/teacher/live" className="btn px-4 py-2 text-xs text-white bg-brand-r shadow-brand" >
               <PictoIcon name="teacherLive" size={20} /> Start live class
             </Link>
           </>
@@ -132,7 +132,7 @@ export default function TeacherOverview() {
           label="Enrolled students"
           value={String(totals?.students ?? 0)}
           hint={`${totals?.active_students ?? 0} active · ${totals?.pending_invites ?? 0} pending invite${(totals?.pending_invites ?? 0) === 1 ? '' : 's'}`}
-          accent="from-teal-400 to-cyan-500"
+          accent="from-primary to-[var(--grad-b)]"
           loading={loading}
         />
         <StatCard
@@ -165,7 +165,7 @@ export default function TeacherOverview() {
         {/* Live class card */}
         <div
           className="card relative overflow-hidden p-5"
-          style={live?.active ? { borderColor: 'rgba(20,184,166,0.45)' } : undefined}
+          style={live?.active ? { borderColor: 'color-mix(in srgb, var(--c-primary) 45%, transparent)' } : undefined}
         >
           <div
             className="orb -right-12 -top-16 h-52 w-52 opacity-35"
@@ -176,13 +176,13 @@ export default function TeacherOverview() {
             <div className="flex items-start gap-3">
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-md ${
-                  live?.active ? 'bg-gradient-to-br from-teal-500 to-cyan-500' : 'bg-teal-500/10 text-teal-600 dark:text-teal-300'
+                  live?.active ? 'bg-brand-r' : 'bg-primary-soft text-primary-dark'
                 }`}
               >
                 {live?.active ? <Radio size={19} className="animate-pulse" /> : <MonitorPlay size={19} />}
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-600 dark:text-teal-400">Live classroom</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary-dark">Live classroom</p>
                 <h2 className="mt-0.5 text-base font-extrabold tracking-tight text-ink">
                   {live?.active ? live.title || 'Live class is running' : 'Ready to present?'}
                 </h2>
@@ -201,9 +201,9 @@ export default function TeacherOverview() {
             <Link
               to="/teacher/live"
               className={`btn shrink-0 px-4 py-2.5 text-xs text-white ${
-                live?.active ? '' : 'shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]'
+                live?.active ? '' : 'bg-brand-r shadow-brand'
               }`}
-              style={{ background: live?.active ? 'linear-gradient(120deg, #0d9488, #06b6d4)' : undefined }}
+              style={{ background: live?.active ? 'linear-gradient(120deg, var(--grad-a), var(--grad-b))' : undefined }}
             >
               {live?.active ? (
                 <>
@@ -234,7 +234,7 @@ export default function TeacherOverview() {
         <div className="card p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
-              <Sparkles size={15} className="text-teal-500" /> Getting started
+              <Sparkles size={15} className="text-primary" /> Getting started
             </h2>
             <span className={`chip ${allDone ? 'chip-ok' : 'chip-primary'}`}>
               {checklist.filter((item) => item.done).length} / {checklist.length} done
@@ -271,9 +271,9 @@ export default function TeacherOverview() {
         <div className="card overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-soft px-5 py-3.5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
-              <Users size={15} className="text-teal-500" /> Recent students
+              <Users size={15} className="text-primary" /> Recent students
             </h2>
-            <Link to="/teacher/students" className="text-[11px] font-semibold text-teal-600 transition hover:underline dark:text-teal-400">
+            <Link to="/teacher/students" className="text-[11px] font-semibold text-primary-dark transition hover:underline dark:text-primary-400">
               Manage all
             </Link>
           </div>
@@ -299,7 +299,7 @@ export default function TeacherOverview() {
             <ul className="divide-y divide-soft/70">
               {data?.recent_students.map((student) => (
                 <li key={student.id} className="flex items-center gap-3 px-5 py-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-500/15 text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary-dark">
                     {student.name.slice(0, 1).toUpperCase()}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -324,7 +324,7 @@ export default function TeacherOverview() {
             <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
               <ClipboardCheck size={15} className="text-violet-500" /> Recent tests
             </h2>
-            <Link to="/teacher/tests" className="text-[11px] font-semibold text-teal-600 transition hover:underline dark:text-teal-400">
+            <Link to="/teacher/tests" className="text-[11px] font-semibold text-primary-dark transition hover:underline dark:text-primary-400">
               All tests
             </Link>
           </div>

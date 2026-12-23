@@ -13,62 +13,10 @@ import { ReminderBell } from './ReminderBell'
 import { ScrollProgress } from './ScrollProgress'
 import { ShellFooter } from './SiteFooter'
 import { SiteNav } from './SiteNav'
+import { STUDENT_NAV_ITEMS as ALL_ITEMS, STUDENT_SECTIONS as SECTIONS } from './navData'
 import { ThemePicker } from './ThemePicker'
 
 const COLLAPSE_KEY = 'echocare.sidebar'
-
-interface NavEntry {
-  to: string
-  label: string
-  picto: PictoName
-  end?: boolean
-}
-
-const SECTIONS: { title: string; items: NavEntry[] }[] = [
-  {
-    title: 'Overview',
-    items: [{ to: '/', label: 'Dashboard', picto: 'dashboard', end: true }],
-  },
-  {
-    title: 'Classroom',
-    items: [
-      { to: '/live', label: 'Live Classroom', picto: 'live' },
-      { to: '/library', label: 'Lecture Library', picto: 'library' },
-      { to: '/tests', label: 'Class Tests', picto: 'tests' },
-      { to: '/translate', label: 'Translate', picto: 'translate' },
-    ],
-  },
-  {
-    title: 'Study & AI',
-    items: [
-      { to: '/assistant', label: 'Echo AI Assistant', picto: 'assistant' },
-      { to: '/notes', label: 'AI Notes', picto: 'notes' },
-      { to: '/tools', label: 'Study Tools', picto: 'tools' },
-      { to: '/search', label: 'Search & Bookmarks', picto: 'search' },
-    ],
-  },
-  {
-    title: 'Planning & Progress',
-    items: [
-      { to: '/planner', label: 'Study Planner', picto: 'planner' },
-      { to: '/diary', label: 'Study Diary', picto: 'diary' },
-      { to: '/tracker', label: 'Student Tracker', picto: 'tracker' },
-    ],
-  },
-  {
-    title: 'Account',
-    items: [
-      { to: '/languages', label: 'Languages', picto: 'languages' },
-      { to: '/settings', label: 'Settings', picto: 'settings' },
-      { to: '/about', label: 'About', picto: 'about' },
-      { to: '/contact', label: 'Contact Us', picto: 'contact' },
-      { to: '/privacy', label: 'Privacy Policy', picto: 'privacy' },
-      { to: '/terms', label: 'Terms & Conditions', picto: 'terms' },
-    ],
-  },
-]
-
-const ALL_ITEMS = SECTIONS.flatMap((section) => section.items)
 
 function NavItem({
   to,
@@ -286,7 +234,8 @@ export function Layout() {
       )}
 
       <div className={`relative flex min-h-screen flex-col transition-[padding] duration-300 ease-out ${collapsed ? 'lg:pl-[78px]' : 'lg:pl-64'}`}>
-        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="app-header">
+          <div className="app-header-bar">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -321,6 +270,7 @@ export function Layout() {
             >
               <UserBadge />
             </Link>
+          </div>
           </div>
         </header>
 

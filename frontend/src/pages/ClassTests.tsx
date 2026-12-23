@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  Shuffle,
   Trophy,
   XCircle,
 } from 'lucide-react'
@@ -442,6 +443,11 @@ export default function ClassTests() {
                   <span className="chip chip-neutral py-1 text-[10.5px]">
                     <ListChecks size={11} /> {test.question_count} question{test.question_count === 1 ? '' : 's'}
                   </span>
+                  {(test.questions_per_attempt ?? 0) > 0 && (
+                    <span className="chip chip-primary py-1 text-[10.5px]">
+                      <Shuffle size={11} /> {test.questions_per_attempt} random
+                    </span>
+                  )}
                   <span className="chip chip-neutral py-1 text-[10.5px]">{test.total_points} pts</span>
                   <span className="chip chip-neutral py-1 text-[10.5px]">
                     <Clock size={11} /> {test.duration_minutes > 0 ? `${test.duration_minutes} min` : 'No time limit'}
@@ -571,6 +577,11 @@ export default function ClassTests() {
               <span className="chip chip-neutral py-1 text-[10.5px]">
                 <ListChecks size={11} /> {startTarget.question_count} question{startTarget.question_count === 1 ? '' : 's'}
               </span>
+              {(startTarget.questions_per_attempt ?? 0) > 0 && (
+                <span className="chip chip-primary py-1 text-[10.5px]">
+                  <Shuffle size={11} /> {startTarget.questions_per_attempt} random for you
+                </span>
+              )}
               <span className="chip chip-neutral py-1 text-[10.5px]">{startTarget.total_points} pts</span>
               <span className="chip chip-neutral py-1 text-[10.5px]">
                 <Clock size={11} /> {startTarget.duration_minutes > 0 ? `${startTarget.duration_minutes} minutes` : 'No time limit'}

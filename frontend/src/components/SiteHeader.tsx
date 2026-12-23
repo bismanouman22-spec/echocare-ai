@@ -1,19 +1,34 @@
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, Menu, Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { initials } from '../lib/format'
 import { BrandLockup } from './Logo'
+import { MenuDrawer } from './MenuDrawer'
 import { ReminderBell } from './ReminderBell'
 import { SiteNav } from './SiteNav'
 import { ThemePicker } from './ThemePicker'
 
 export function SiteHeader({ className = '' }: { className?: string }) {
   const { user } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
   const assistantHref = user ? '/assistant' : `/login?next=${encodeURIComponent('/assistant')}`
 
   return (
+    <>
     <header className={`site-header sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4 ${className}`}>
       <div className="site-header-bar mx-auto flex h-[60px] max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((value) => !value)}
+          className={`menu-toggle shrink-0 ${menuOpen ? 'is-active' : ''}`}
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          aria-controls="site-menu-drawer"
+          title="Menu"
+        >
+          <Menu size={19} />
+        </button>
         <Link to="/" className="group flex shrink-0 items-center" aria-label="EchoCare AI home">
           <BrandLockup
             size={34}
@@ -62,5 +77,7 @@ export function SiteHeader({ className = '' }: { className?: string }) {
         </div>
       </div>
     </header>
+    <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
+    </>
   )
 }

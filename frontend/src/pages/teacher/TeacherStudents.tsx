@@ -431,8 +431,7 @@ export default function TeacherStudents() {
             </button>
             <button
               type="button"
-              className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-              style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+              className="btn px-4 py-2 text-xs text-white bg-brand-r shadow-brand"
               onClick={() => openEnroll('bulk')}
             >
               <Plus size={14} /> Bulk enroll via Gmail
@@ -567,7 +566,7 @@ export default function TeacherStudents() {
               return (
                 <li key={student.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-500/15 text-xs font-bold text-teal-700 dark:text-teal-300">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-dark">
                       {(student.name || student.email).slice(0, 1).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -827,8 +826,7 @@ export default function TeacherStudents() {
             </button>
             <button
               type="submit"
-              className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-              style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+              className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
               disabled={enrollBusy || (enrollTab === 'bulk' && bulkValid.length === 0)}
             >
               {enrollBusy ? <Spinner size={14} /> : <UserPlus size={14} />}
@@ -965,8 +963,7 @@ export default function TeacherStudents() {
               </button>
               <button
                 type="submit"
-                className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
                 disabled={editBusy}
               >
                 {editBusy ? <Spinner size={14} /> : <Check size={14} />} Save changes
@@ -1017,8 +1014,7 @@ export default function TeacherStudents() {
                 Close
               </button>
               <a
-                className="btn px-4 py-2.5 text-xs text-white no-underline shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                className="btn px-4 py-2.5 text-xs text-white no-underline bg-brand-r shadow-brand"
                 href={inviteFallback.result.compose_url || gmailComposeUrl(teacher?.name ?? 'Your teacher', inviteFallback.student)}
                 target="_blank"
                 rel="noopener noreferrer"

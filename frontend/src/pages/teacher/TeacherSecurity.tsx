@@ -205,7 +205,7 @@ export default function TeacherSecurity() {
           {/* Profile */}
           <div className="card p-5">
             <div className="mb-4 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-300">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary-dark">
                 <UserRound size={18} />
               </span>
               <div>
@@ -278,8 +278,7 @@ export default function TeacherSecurity() {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                  style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                  className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
                   disabled={profileBusy}
                 >
                   {profileBusy ? <Spinner size={14} /> : <Check size={14} />} Save profile
@@ -291,7 +290,7 @@ export default function TeacherSecurity() {
           {/* Password */}
           <div className="card p-5">
             <div className="mb-4 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-300">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary-dark">
                 <KeyRound size={18} />
               </span>
               <div>
@@ -366,8 +365,7 @@ export default function TeacherSecurity() {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                  style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                  className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
                   disabled={passwordBusy}
                 >
                   {passwordBusy ? <Spinner size={14} /> : <Lock size={14} />} Update password
@@ -381,7 +379,7 @@ export default function TeacherSecurity() {
           {/* Session */}
           <div className="card p-5">
             <div className="mb-4 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-300">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary-dark">
                 <ShieldCheck size={18} />
               </span>
               <div>
@@ -432,21 +430,21 @@ export default function TeacherSecurity() {
             <p className="mt-0.5 text-[11.5px] text-muted">Automatically enforced for your teacher account.</p>
             <ul className="mt-3 space-y-2 text-xs">
               <li className="flex items-start gap-2.5 rounded-xl bg-surface2/50 px-3 py-2.5">
-                <Lock size={14} className="mt-0.5 shrink-0 text-teal-500" />
+                <Lock size={14} className="mt-0.5 shrink-0 text-primary" />
                 <span className="text-muted">
                   <strong className="font-semibold text-ink">Brute-force lockout:</strong> {data?.security.max_failed_attempts ?? 5}{' '}
                   failed attempts in {data?.security.lockout_minutes ?? 15} minutes locks sign-in for that period.
                 </span>
               </li>
               <li className="flex items-start gap-2.5 rounded-xl bg-surface2/50 px-3 py-2.5">
-                <KeyRound size={14} className="mt-0.5 shrink-0 text-teal-500" />
+                <KeyRound size={14} className="mt-0.5 shrink-0 text-primary" />
                 <span className="text-muted">
                   <strong className="font-semibold text-ink">Password strength:</strong> at least{' '}
                   {data?.security.password_min_length ?? 8} characters including a letter and a number.
                 </span>
               </li>
               <li className="flex items-start gap-2.5 rounded-xl bg-surface2/50 px-3 py-2.5">
-                <Mail size={14} className="mt-0.5 shrink-0 text-teal-500" />
+                <Mail size={14} className="mt-0.5 shrink-0 text-primary" />
                 <span className="text-muted">
                   <strong className="font-semibold text-ink">Gmail invitations:</strong>{' '}
                   {data?.security.smtp_configured ? (
@@ -473,7 +471,7 @@ export default function TeacherSecurity() {
             <h2 className="text-sm font-extrabold tracking-tight text-ink">Recent sign-in activity</h2>
             <p className="text-[11px] text-muted">The latest {events.length} sign-in attempts for your teacher email.</p>
           </div>
-          {refreshing && <Spinner size={14} className="text-teal-500" />}
+          {refreshing && <Spinner size={14} className="text-primary" />}
         </div>
         {loading ? (
           <div className="space-y-2 p-4">

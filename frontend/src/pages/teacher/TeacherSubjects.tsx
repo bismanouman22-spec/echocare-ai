@@ -135,8 +135,7 @@ export default function TeacherSubjects() {
             </button>
             <button
               type="button"
-              className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-              style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+              className="btn px-4 py-2 text-xs text-white bg-brand-r shadow-brand"
               onClick={openCreate}
             >
               <Plus size={14} /> New subject
@@ -173,8 +172,7 @@ export default function TeacherSubjects() {
             action={
               <button
                 type="button"
-                className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                className="btn px-4 py-2 text-xs text-white bg-brand-r shadow-brand"
                 onClick={openCreate}
               >
                 <Plus size={14} /> New subject
@@ -323,8 +321,7 @@ export default function TeacherSubjects() {
             </button>
             <button
               type="submit"
-              className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-              style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+              className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
               disabled={busy}
             >
               {busy ? <Spinner size={14} /> : <Check size={14} />}

@@ -136,7 +136,7 @@ export function LandingHero({
                   </span>
                 ))}
               </span>
-              <span className="text-[11.5px] font-semibold text-muted">Trusted by 10K+ Students Worldwide</span>
+              <span className="text-[11.5px] font-semibold text-muted">Join 10,000+ learners studying smarter</span>
             </span>
             <span className="hidden h-4 w-px bg-soft sm:block" aria-hidden="true" />
             <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-muted">

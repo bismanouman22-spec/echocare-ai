@@ -163,6 +163,42 @@ export const THEMES: ThemeOption[] = [
     accent: ['#f97316', '#fb7185'],
     themeColor: '#fff3ee',
   },
+  {
+    id: 'mocha',
+    label: 'Mocha Espresso',
+    mode: 'dark',
+    hint: 'Warm coffee-house browns with soft caramel glow — cozy late-night study.',
+    swatch: ['#120c09', '#1d140e', '#e0a870'],
+    accent: ['#b45309', '#eab676'],
+    themeColor: '#120c09',
+  },
+  {
+    id: 'blossom',
+    label: 'Cherry Blossom',
+    mode: 'light',
+    hint: 'Soft orchid pinks with fresh magenta accents for a bright, playful workspace.',
+    swatch: ['#fdf3f9', '#ffffff', '#a21caf'],
+    accent: ['#a21caf', '#ec4899'],
+    themeColor: '#fdf3f9',
+  },
+  {
+    id: 'nordic',
+    label: 'Arctic Frost',
+    mode: 'light',
+    hint: 'Cool glacier blues on crisp snow-white surfaces — calm, clean daylight.',
+    swatch: ['#eef4f9', '#ffffff', '#1565a0'],
+    accent: ['#1565a0', '#38bdf8'],
+    themeColor: '#eef4f9',
+  },
+  {
+    id: 'lime',
+    label: 'Electric Lime',
+    mode: 'dark',
+    hint: 'Acid lime and deep forest black for a bold, high-energy night mode.',
+    swatch: ['#070b04', '#111a0b', '#a3e635'],
+    accent: ['#65a30d', '#a3e635'],
+    themeColor: '#070b04',
+  },
 ]
 
 export type Theme = (typeof THEMES)[number]['id']

@@ -237,12 +237,12 @@ function AdminSidebar({
           <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Workspaces</p>
           <Link
             to="/teacher"
-            className="group flex items-center gap-3 rounded-xl border border-teal-300/20 bg-gradient-to-r from-teal-500/20 to-cyan-500/10 px-3 py-2.5 text-sm font-semibold text-teal-50 transition hover:border-teal-300/40 hover:from-teal-500/30 hover:to-cyan-500/20"
+            className="group flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.07] px-3 py-2.5 text-sm font-semibold text-white transition hover:border-white/30 hover:bg-white/[0.13]"
           >
             <PictoIcon name="teacherPanel" size={32} />
             <span className="min-w-0 flex-1">
               <span className="block truncate">Teacher Panel</span>
-              <span className="block truncate text-[10.5px] font-medium text-teal-100/65">Classes, live slides &amp; tests</span>
+              <span className="block truncate text-[10.5px] font-medium text-white/65">Classes, live slides &amp; tests</span>
             </span>
             <ChevronRight size={15} className="shrink-0 opacity-70 transition group-hover:translate-x-0.5" />
           </Link>
@@ -954,7 +954,8 @@ export default function AdminPanel() {
       )}
 
       <div className="relative flex min-h-screen flex-col lg:pl-64">
-        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="app-header">
+          <div className="app-header-bar">
           <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
             <Menu size={18} />
           </button>
@@ -989,6 +990,7 @@ export default function AdminPanel() {
               <span className="hidden sm:inline">Refresh</span>
             </button>
             <ThemePicker />
+          </div>
           </div>
         </header>
 

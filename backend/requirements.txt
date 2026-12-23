@@ -5,3 +5,5 @@ python-dotenv>=1.0.1
 PyJWT>=2.9.0
 python-multipart>=0.0.9
 edge-tts>=7.4.2
+pypdf>=4.3.0
+

@@ -502,13 +502,13 @@ export default function TeacherLiveClass() {
             <div className="flex items-start gap-3">
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-md ${
-                  live ? 'bg-gradient-to-br from-teal-500 to-cyan-500' : 'bg-teal-500/10 text-teal-600 dark:text-teal-300'
+                  live ? 'bg-brand-r' : 'bg-primary-soft text-primary-dark'
                 }`}
               >
                 {live ? <Radio size={19} className="animate-pulse" /> : <MonitorPlay size={19} />}
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-600 dark:text-teal-400">Live classroom</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary-dark">Live classroom</p>
                 <h2 className="mt-0.5 text-base font-extrabold tracking-tight text-ink">
                   {live ? session?.title || 'Live class is running' : 'Prepare your live class'}
                 </h2>
@@ -608,8 +608,7 @@ export default function TeacherLiveClass() {
             ) : (
               <button
                 type="button"
-                className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
                 onClick={startClass}
                 disabled={!deck || busy !== null || preparing || restoring}
               >
@@ -618,7 +617,7 @@ export default function TeacherLiveClass() {
               </button>
             )}
             {deck && live && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 px-3 py-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary-soft px-3 py-2 text-[11px] font-semibold text-primary-dark">
                 <Maximize2 size={13} /> Press F or double-click the slide to project fullscreen
               </span>
             )}
@@ -646,7 +645,7 @@ export default function TeacherLiveClass() {
 
           {!live && deck && (
             <p className="relative mt-3 flex items-start gap-2 text-[11px] leading-5 text-muted">
-              <FileText size={13} className="mt-0.5 shrink-0 text-teal-500" />
+              <FileText size={13} className="mt-0.5 shrink-0 text-primary" />
               <span>
                 Ready to share: <strong className="font-semibold text-ink">{deck.name}</strong> ({slideKindLabel(deck.kind)},{' '}
                 {deck.slideCount} {pageWord.toLowerCase()}
@@ -668,7 +667,7 @@ export default function TeacherLiveClass() {
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-md transition ${
                   voiceOn
-                    ? 'bg-gradient-to-br from-violet-500 via-fuchsia-500 to-teal-400 text-white shadow-fuchsia-500/30'
+                    ? 'bg-gradient-to-br from-violet-500 via-fuchsia-500 to-primary-400 text-white shadow-fuchsia-500/30'
                     : 'bg-violet-500/12 text-violet-600 dark:text-violet-300'
                 }`}
               >
@@ -709,7 +708,7 @@ export default function TeacherLiveClass() {
                 <button
                   type="button"
                   className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(124,58,237,0.85)] disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{ background: 'linear-gradient(120deg, #7c3aed, #0d9488)' }}
+                  style={{ background: 'linear-gradient(120deg, var(--grad-a), var(--grad-c))' }}
                   onClick={() => void startVoice()}
                   disabled={voiceBusy || !canCaptureVoice}
                 >
@@ -864,7 +863,7 @@ export default function TeacherLiveClass() {
 
         {initialLoading || restoring ? (
           <div className="card flex min-h-[300px] flex-col items-center justify-center gap-3 p-6 text-center">
-            <Loader2 size={22} className="animate-spin text-teal-500" />
+            <Loader2 size={22} className="animate-spin text-primary" />
             <p className="text-sm font-semibold text-ink">
               {restoring ? 'Restoring the live document…' : 'Checking live class status…'}
             </p>
@@ -889,7 +888,7 @@ export default function TeacherLiveClass() {
           />
         ) : (
           <div className="card flex flex-col items-center justify-center gap-3 p-8 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-500/12 text-teal-600 dark:text-teal-300">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-primary-dark">
               <Presentation size={26} />
             </span>
             <p className="text-sm font-bold text-ink">No presentation or document selected yet</p>

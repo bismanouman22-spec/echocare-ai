@@ -266,6 +266,7 @@ CREATE TABLE IF NOT EXISTS teacher_tests (
     max_attempts INTEGER NOT NULL DEFAULT 1,
     access_code TEXT NOT NULL DEFAULT '',
     shuffle_questions INTEGER NOT NULL DEFAULT 0,
+    questions_per_attempt INTEGER NOT NULL DEFAULT 0,
     show_results INTEGER NOT NULL DEFAULT 1,
     status TEXT NOT NULL DEFAULT 'draft',
     created_at TEXT NOT NULL,
@@ -292,6 +293,7 @@ CREATE TABLE IF NOT EXISTS teacher_test_attempts (
     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     status TEXT NOT NULL DEFAULT 'in_progress',
     answers TEXT NOT NULL DEFAULT '{}',
+    question_ids TEXT NOT NULL DEFAULT '',
     score REAL NOT NULL DEFAULT 0,
     max_score REAL NOT NULL DEFAULT 0,
     tab_switches INTEGER NOT NULL DEFAULT 0,
@@ -350,6 +352,14 @@ CLASSROOM_COLUMNS = {
     "class_name": "TEXT NOT NULL DEFAULT ''",
 }
 
+TEST_COLUMNS = {
+    "questions_per_attempt": "INTEGER NOT NULL DEFAULT 0",
+}
+
+ATTEMPT_COLUMNS = {
+    "question_ids": "TEXT NOT NULL DEFAULT ''",
+}
+
 
 def get_conn() -> sqlite3.Connection:
     path = database_path()
@@ -371,6 +381,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _add_missing_columns(conn, "lectures", LECTURE_COLUMNS)
     _add_missing_columns(conn, "admins", ADMIN_COLUMNS)
     _add_missing_columns(conn, "classroom_sessions", CLASSROOM_COLUMNS)
+    _add_missing_columns(conn, "teacher_tests", TEST_COLUMNS)
+    _add_missing_columns(conn, "teacher_test_attempts", ATTEMPT_COLUMNS)
 
 
 def init_db() -> None:

@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   Eye,
+  FileUp,
   Lock,
   Pencil,
   Plus,
@@ -14,10 +15,11 @@ import {
   Search,
   Send,
   ShieldAlert,
+  Shuffle,
   Trash2,
   Users,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
@@ -142,8 +144,14 @@ export default function TeacherTests() {
   const [maxAttempts, setMaxAttempts] = useState('1')
   const [accessCode, setAccessCode] = useState('')
   const [shuffle, setShuffle] = useState(false)
+  const [questionsPerAttempt, setQuestionsPerAttempt] = useState('0')
   const [showResults, setShowResults] = useState(true)
   const [questions, setQuestions] = useState<DraftQuestion[]>([])
+  const [importBusy, setImportBusy] = useState(false)
+  const [importError, setImportError] = useState('')
+  const [importNotice, setImportNotice] = useState('')
+  const [importWarnings, setImportWarnings] = useState<string[]>([])
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Results
   const [resultsTest, setResultsTest] = useState<TeacherTest | null>(null)
@@ -218,8 +226,13 @@ export default function TeacherTests() {
     setMaxAttempts('1')
     setAccessCode('')
     setShuffle(false)
+    setQuestionsPerAttempt('0')
     setShowResults(true)
     setQuestions([blankQuestion('mcq')])
+    setImportBusy(false)
+    setImportError('')
+    setImportNotice('')
+    setImportWarnings([])
   }
 
   const openCreate = () => {
@@ -247,6 +260,7 @@ export default function TeacherTests() {
       setMaxAttempts(String(detail.max_attempts ?? 1))
       setAccessCode(detail.access_code || '')
       setShuffle(Boolean(detail.shuffle_questions))
+      setQuestionsPerAttempt(String(detail.questions_per_attempt ?? 0))
       setShowResults(Boolean(detail.show_results))
       setEditingLocked((detail.stats?.attempts ?? 0) > 0)
       setQuestions(
@@ -334,6 +348,69 @@ export default function TeacherTests() {
     })
   }
 
+  const importQuestionsFromFile = async (file: File) => {
+    setImportError('')
+    setImportNotice('')
+    setImportWarnings([])
+    if (file.size > 8 * 1024 * 1024) {
+      setImportError('File is too large. The maximum size is 8 MB.')
+      return
+    }
+    setImportBusy(true)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const data = await teacherApi<{
+        filename: string
+        title: string
+        count: number
+        source: string
+        warnings: string[]
+        questions: {
+          kind: 'mcq' | 'true_false'
+          prompt: string
+          options: string[]
+          correct_answer: string
+          points: number
+          explanation: string
+        }[]
+      }>('/tests/import', { method: 'POST', body })
+      const imported: DraftQuestion[] = (data.questions ?? []).map((question) => {
+        const isTf = question.kind === 'true_false'
+        return {
+          key: draftKey(),
+          kind: isTf ? 'true_false' : 'mcq',
+          prompt: question.prompt,
+          options: isTf ? ['True', 'False'] : [...question.options],
+          correct: isTf ? (question.correct_answer === 'False' ? 'False' : 'True') : String(question.correct_answer ?? '0'),
+          points: String(question.points ?? 1),
+          explanation: question.explanation || '',
+        }
+      })
+      if (!imported.length) {
+        setImportError('No questions could be read from this file.')
+        return
+      }
+      setQuestions((previous) => {
+        const hasContent = previous.some(
+          (question) => question.prompt.trim().length > 0 || question.options.some((option) => option.trim().length > 0),
+        )
+        return [...(hasContent ? previous : []), ...imported].slice(0, 100)
+      })
+      if (!title.trim() && data.title) setTitle(data.title)
+      setImportNotice(
+        `Imported ${imported.length} question${imported.length === 1 ? '' : 's'} from ${data.filename}${
+          data.source === 'ai' ? ' using Echo AI' : ''
+        }. Review them below before saving.`,
+      )
+      setImportWarnings(data.warnings ?? [])
+    } catch (err: any) {
+      setImportError(err?.message ?? 'Could not import this file.')
+    } finally {
+      setImportBusy(false)
+    }
+  }
+
   const submitTest = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!editorOpen || editingLocked) return
@@ -358,6 +435,15 @@ export default function TeacherTests() {
     }
     if (questions.length === 0) {
       setFormError('Add at least one question.')
+      return
+    }
+    const perAttemptValue = Number(questionsPerAttempt || 0)
+    if (!Number.isInteger(perAttemptValue) || perAttemptValue < 0) {
+      setFormError('Questions per student must be a whole number (0 means all questions).')
+      return
+    }
+    if (perAttemptValue > questions.length) {
+      setFormError(`Questions per student cannot exceed the total number of questions (${questions.length}).`)
       return
     }
 
@@ -437,6 +523,7 @@ export default function TeacherTests() {
         max_attempts: attemptsValue,
         access_code: accessCode.trim(),
         shuffle_questions: shuffle,
+        questions_per_attempt: perAttemptValue,
         show_results: showResults,
         questions: payloadQuestions,
       }
@@ -516,8 +603,7 @@ export default function TeacherTests() {
             </button>
             <button
               type="button"
-              className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-              style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+              className="btn px-4 py-2 text-xs text-white bg-brand-r shadow-brand"
               onClick={openCreate}
             >
               <Plus size={14} /> New test
@@ -596,8 +682,7 @@ export default function TeacherTests() {
             action={
               <button
                 type="button"
-                className="btn px-4 py-2 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                className="btn px-4 py-2 text-xs text-white bg-brand-r shadow-brand"
                 onClick={openCreate}
               >
                 <Plus size={14} /> New test
@@ -661,6 +746,11 @@ export default function TeacherTests() {
                         <ClipboardList size={12} /> {test.question_count ?? 0} question{(test.question_count ?? 0) === 1 ? '' : 's'} ·{' '}
                         {test.total_points ?? 0} pts
                       </span>
+                      {(test.questions_per_attempt ?? 0) > 0 && (
+                        <span className="chip chip-primary py-0.5 text-[10px]">
+                          <Shuffle size={10} /> {test.questions_per_attempt} random of {test.question_count ?? 0}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1">
                         <Clock size={12} />{' '}
                         {test.duration_minutes > 0 ? `${test.duration_minutes} min timer` : 'No timer'}
@@ -698,8 +788,7 @@ export default function TeacherTests() {
                     ) : (
                       <button
                         type="button"
-                        className="btn px-3 py-2 text-[11px] text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                        style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                        className="btn px-3 py-2 text-[11px] text-white bg-brand-r shadow-brand"
                         onClick={() => void changeStatus(test, 'publish')}
                         disabled={busy || (test.question_count ?? 0) === 0}
                       >
@@ -758,7 +847,7 @@ export default function TeacherTests() {
       >
         {loadingTest ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm font-medium text-muted">
-            <Spinner size={18} className="text-teal-500" /> Loading test…
+            <Spinner size={18} className="text-primary" /> Loading test…
           </div>
         ) : (
           <form onSubmit={submitTest} className="space-y-5">
@@ -767,6 +856,65 @@ export default function TeacherTests() {
                 Student attempts already exist for this test, so details and questions are locked. Close it and create a new
                 test if you need to change something.
               </Alert>
+            )}
+
+            {canEdit && !editingLocked && (
+              <div className="rounded-2xl border border-dashed border-primary/40 bg-primary-soft/30 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-r text-white shadow-brand">
+                      <FileUp size={18} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-ink">Import questions from a PDF or document</p>
+                      <p className="mt-0.5 text-[11.5px] leading-5 text-muted">
+                        Upload a PDF, DOCX, TXT, MD or CSV file. Numbered questions, options (A–D), answers and answer keys
+                        are detected automatically — then edit anything below. You can also type questions manually.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        event.target.value = ''
+                        if (file) void importQuestionsFromFile(file)
+                      }}
+                      disabled={importBusy || saving}
+                    />
+                    <button
+                      type="button"
+                      className="btn-primary px-3.5 py-2 text-xs"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={importBusy || saving}
+                    >
+                      {importBusy ? <Spinner size={14} /> : <FileUp size={14} />}
+                      {importBusy ? 'Reading file…' : 'Upload file'}
+                    </button>
+                  </div>
+                </div>
+                {importError && (
+                  <Alert tone="bad" className="mt-3" onDismiss={() => setImportError('')}>
+                    {importError}
+                  </Alert>
+                )}
+                {importNotice && (
+                  <Alert tone="ok" className="mt-3" onDismiss={() => setImportNotice('')}>
+                    {importNotice}
+                  </Alert>
+                )}
+                {importWarnings.length > 0 && (
+                  <ul className="mt-2 space-y-1 rounded-xl border border-warn-border bg-warn-soft/60 px-3 py-2 text-[11px] leading-5 text-ink">
+                    {importWarnings.map((warning) => (
+                      <li key={warning}>• {warning}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -940,6 +1088,28 @@ export default function TeacherTests() {
                   </div>
                   <Toggle checked={shuffle} onChange={setShuffle} label="Shuffle questions" disabled={!canEdit || saving} />
                 </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-soft/70 pt-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-ink">Random questions per student</p>
+                    <p className="text-[11px] text-muted">
+                      0 = every question. Set a number to give each student a random selection from the pool on every attempt.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <input
+                      id="test-per-attempt"
+                      type="number"
+                      min={0}
+                      max={Math.max(0, questions.length)}
+                      className="input w-20 py-1.5 text-center text-xs font-bold"
+                      value={questionsPerAttempt}
+                      onChange={(event) => setQuestionsPerAttempt(event.target.value)}
+                      disabled={!canEdit || saving}
+                      aria-label="Questions per student"
+                    />
+                    <span className="whitespace-nowrap text-[11px] font-semibold text-muted">of {questions.length}</span>
+                  </div>
+                </div>
                 <div className="mt-2 flex items-center justify-between gap-3 border-t border-soft/70 pt-2">
                   <div>
                     <p className="text-xs font-semibold text-ink">Show results to students</p>
@@ -990,7 +1160,7 @@ export default function TeacherTests() {
                 {questions.map((question, index) => (
                   <div key={question.key} className="rounded-2xl border border-soft bg-surface2/40 p-4">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-xs font-bold text-teal-700 dark:text-teal-300">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-xs font-bold text-primary-dark">
                         {index + 1}
                       </span>
                       <select
@@ -1076,7 +1246,7 @@ export default function TeacherTests() {
                                 disabled={!canEdit || saving}
                                 className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed ${
                                   active
-                                    ? 'border-teal-500/40 bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                                    ? 'border-primary/40 bg-primary-soft text-primary-dark'
                                     : 'border-soft bg-surface-solid text-muted hover:text-ink'
                                 }`}
                                 aria-pressed={active}
@@ -1099,7 +1269,7 @@ export default function TeacherTests() {
                                 onClick={() => updateQuestion(question.key, { correct: String(optionIndex) })}
                                 disabled={!canEdit || saving}
                                 className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition disabled:cursor-not-allowed ${
-                                  active ? 'border-teal-500 bg-teal-500 text-white' : 'border-soft bg-surface-solid text-transparent hover:border-teal-400'
+                                  active ? 'border-primary bg-primary text-white' : 'border-soft bg-surface-solid text-transparent hover:border-primary'
                                 }`}
                                 title="Mark as correct answer"
                                 aria-label={`Mark option ${optionIndex + 1} as correct`}
@@ -1174,8 +1344,7 @@ export default function TeacherTests() {
               {canEdit && (
                 <button
                   type="submit"
-                  className="btn px-4 py-2.5 text-xs text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.85)]"
-                  style={{ background: 'linear-gradient(120deg, #0d9488, #06b6d4)' }}
+                  className="btn px-4 py-2.5 text-xs text-white bg-brand-r shadow-brand"
                   disabled={saving}
                 >
                   {saving ? <Spinner size={14} /> : <Check size={14} />}
@@ -1198,7 +1367,7 @@ export default function TeacherTests() {
       >
         {resultsLoading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm font-medium text-muted">
-            <Spinner size={18} className="text-teal-500" /> Loading submissions…
+            <Spinner size={18} className="text-primary" /> Loading submissions…
           </div>
         ) : resultsError ? (
           <Alert tone="bad">{resultsError}</Alert>

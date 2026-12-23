@@ -129,7 +129,7 @@ export default function TeacherLogin() {
       {/* Brand showcase */}
       <section
         className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between"
-        style={{ background: 'linear-gradient(150deg, #042f2e 0%, #0e4a53 48%, #0f172a 100%)' }}
+        style={{ background: 'linear-gradient(150deg, var(--hero-from, #042f2e) 0%, var(--sidebar-from, #0e4a53) 48%, var(--c-deep, #0f172a) 100%)' }}
       >
         <div className="hero-mesh" aria-hidden="true" />
         <div className="landing-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
@@ -141,24 +141,24 @@ export default function TeacherLogin() {
           <Logo size={46} />
           <div>
             <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-teal-200/80">Teacher Panel</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-200/80">Teacher Panel</p>
           </div>
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-teal-100">
+          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-primary-100">
             <ShieldCheck size={12} /> Separate teacher login
           </span>
         </div>
 
         <div className="relative max-w-xl">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-teal-100 backdrop-blur">
-            <span className="live-dot h-1.5 w-1.5 rounded-full bg-teal-300" />
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-primary-100 backdrop-blur">
+            <span className="live-dot h-1.5 w-1.5 rounded-full bg-primary-300" />
             Built for classrooms & projectors
           </p>
           <h1 className="text-[42px] font-extrabold leading-[1.1] tracking-tight">
             Run your class,
             <br />
-            <span className="bg-gradient-to-r from-teal-200 via-cyan-200 to-white bg-clip-text text-transparent">not just your slides.</span>
+            <span className="bg-gradient-to-r from-primary-200 via-cyan-200 to-white bg-clip-text text-transparent">not just your slides.</span>
           </h1>
-          <p className="mt-5 max-w-lg text-[15px] leading-7 text-teal-50/80">
+          <p className="mt-5 max-w-lg text-[15px] leading-7 text-primary-50/80">
             Enroll students with their Gmail addresses, present any document in fullscreen on the projector, and run
             timed tests — all from one secure teacher workspace.
           </p>
@@ -167,17 +167,17 @@ export default function TeacherLogin() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-teal-300/40 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-primary-300/40 hover:bg-white/[0.09]"
               >
                 <PictoIcon name={feature.picto} size={36} />
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
-                <p className="mt-1 text-[12px] leading-5 text-teal-50/70">{feature.text}</p>
+                <p className="mt-1 text-[12px] leading-5 text-primary-50/70">{feature.text}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative flex items-center gap-2 text-[11px] text-teal-100/60">
+        <div className="relative flex items-center gap-2 text-[11px] text-primary-100/60">
           <ShieldCheck size={13} />
           Teacher sessions are separate from student and admin accounts and expire automatically.
         </div>
@@ -192,7 +192,7 @@ export default function TeacherLogin() {
         <div className="w-full max-w-md animate-fade-up">
           <Link
             to="/login"
-            className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-soft bg-surface-solid/70 px-3.5 py-1.5 text-[11px] font-semibold text-muted shadow-sm backdrop-blur transition hover:border-teal-400/50 hover:text-teal-600"
+            className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-soft bg-surface-solid/70 px-3.5 py-1.5 text-[11px] font-semibold text-muted shadow-sm backdrop-blur transition hover:border-primary/50 hover:text-primary-dark"
           >
             <ArrowLeft size={13} /> Back to student sign in
           </Link>
@@ -205,7 +205,7 @@ export default function TeacherLogin() {
           </div>
 
           <div className="mb-7">
-            <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-teal-500/25 bg-teal-500/10 px-3 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+            <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
               <School size={12} /> {setupMode ? 'First-time setup' : 'Teacher access'}
             </p>
             <h2 className="text-[26px] font-extrabold tracking-tight text-ink sm:text-3xl">
@@ -221,7 +221,7 @@ export default function TeacherLogin() {
           <div className="card animated-border p-6 sm:p-7">
             {!status && !statusError ? (
               <div className="flex items-center justify-center gap-2 py-10 text-sm font-medium text-muted">
-                <Spinner size={18} className="text-teal-500" /> Checking teacher panel status…
+                <Spinner size={18} className="text-primary" /> Checking teacher panel status…
               </div>
             ) : statusError ? (
               <div className="space-y-3 text-center">
@@ -334,7 +334,7 @@ export default function TeacherLogin() {
 
                 <button
                   type="submit"
-                  className="btn w-full bg-gradient-to-r from-teal-500 to-cyan-500 py-3 text-white shadow-[0_10px_26px_-8px_rgba(20,184,166,0.85)] hover:brightness-110 disabled:opacity-60"
+                  className="btn w-full bg-brand-r py-3 text-white shadow-brand hover:brightness-110 disabled:opacity-60"
                   disabled={busy}
                 >
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <PictoIcon name="next" size={22} />}

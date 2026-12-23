@@ -77,20 +77,17 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <div
-      className="relative flex h-full flex-col overflow-hidden text-white"
-      style={{ background: 'linear-gradient(180deg, #042f2e 0%, #0b2a3a 55%, #0f172a 100%)' }}
-    >
-      <div className="teacher-sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+    <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
+      <div className="sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
         className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
-        style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.85) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
       />
       <div className="relative flex items-center gap-3 px-5 pb-5 pt-5">
         <Logo size={38} />
         <span className="min-w-0">
           <span className="block text-[15px] font-bold leading-tight tracking-tight">EchoCare AI</span>
-          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] text-teal-200/80">Teacher Panel</span>
+          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] sidebar-accent opacity-70">Teacher Panel</span>
         </span>
       </div>
 
@@ -99,7 +96,7 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
-            <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-teal-200/50">
+            <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">
               {group.title}
             </p>
             <div className="space-y-1">
@@ -112,8 +109,8 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
                   className={({ isActive }) =>
                     `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
                       isActive
-                        ? 'bg-gradient-to-r from-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.9)]'
-                        : 'text-teal-50/75 hover:bg-white/[0.07] hover:text-white'
+                        ? 'bg-brand-r text-white shadow-brand'
+                        : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
                     }`
                   }
                 >
@@ -122,7 +119,7 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
                       <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{item.label}</span>
-                        <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'text-teal-100/45'}`}>
+                        <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'sidebar-accent opacity-45'}`}>
                           {item.sub}
                         </span>
                       </span>
@@ -134,11 +131,11 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
 
-        <div className={`mt-4 rounded-2xl border p-3.5 ${viaAdmin ? 'border-amber-300/25 bg-amber-300/[0.08]' : 'border-teal-300/15 bg-teal-300/[0.07]'}`}>
-          <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${viaAdmin ? 'text-amber-100' : 'text-teal-100'}`}>
+        <div className={`mt-4 rounded-2xl border p-3.5 ${viaAdmin ? 'border-amber-300/25 bg-amber-300/[0.08]' : 'border-white/10 bg-white/[0.05]'}`}>
+          <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${viaAdmin ? 'text-amber-100' : 'sidebar-accent'}`}>
             {viaAdmin ? <Crown size={13} /> : <ShieldCheck size={13} />} {viaAdmin ? `${adminRole} access` : 'Teacher workspace'}
           </p>
-          <p className={`mt-1 text-[11px] leading-5 ${viaAdmin ? 'text-amber-100/65' : 'text-teal-100/60'}`}>
+          <p className={`mt-1 text-[11px] leading-5 ${viaAdmin ? 'text-amber-100/65' : 'sidebar-accent opacity-55'}`}>
             {viaAdmin
               ? 'You opened the Teacher Panel with your admin session. Everything you create here lives in your own teacher workspace.'
               : 'Students only see live classes and tests for classes you enroll them in. Invitations are sent to Gmail addresses.'}
@@ -148,19 +145,19 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="relative space-y-2 border-t border-white/10 p-3">
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 text-xs font-bold text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
             {teacher ? initials(teacher.name) : '?'}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold leading-tight">{teacher?.name ?? 'Teacher'}</p>
-            <p className="truncate text-[11px] text-teal-100/60">{teacher?.email}</p>
+            <p className="truncate text-[11px] sidebar-accent opacity-60">{teacher?.email}</p>
           </div>
           <button
             type="button"
             onClick={signOut}
             title={viaAdmin ? 'Back to Admin Console' : 'Sign out'}
             aria-label={viaAdmin ? 'Back to Admin Console' : 'Sign out of teacher panel'}
-            className="cursor-pointer rounded-lg p-1.5 text-teal-100/60 transition hover:bg-white/10 hover:text-white"
+            className="cursor-pointer rounded-lg p-1.5 sidebar-accent opacity-60 transition hover:bg-white/10 hover:text-white"
           >
             {viaAdmin ? <ArrowRight size={16} /> : <LogOut size={16} />}
           </button>
@@ -178,7 +175,7 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <Link
             to="/"
-            className="flex items-center justify-between rounded-xl px-3 py-2 text-[11px] font-semibold text-teal-100/65 transition hover:bg-white/[0.06] hover:text-white"
+            className="flex items-center justify-between rounded-xl px-3 py-2 text-[11px] font-semibold sidebar-accent opacity-65 transition hover:bg-white/[0.06] hover:text-white"
           >
             <span className="flex items-center gap-1.5">
               <GraduationCap size={13} /> Student portal
@@ -225,7 +222,7 @@ export function TeacherShell() {
     <div className="relative min-h-screen bg-app text-ink">
       <a
         href="#teacher-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-teal-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
       >
         Skip to main content
       </a>
@@ -243,7 +240,7 @@ export function TeacherShell() {
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-teal-100/70 hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
               aria-label="Close menu"
             >
               <X size={18} />
@@ -254,7 +251,8 @@ export function TeacherShell() {
       )}
 
       <div className="relative flex min-h-screen flex-col lg:pl-64">
-        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="app-header">
+          <div className="app-header-bar">
           <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
             <Menu size={18} />
           </button>
@@ -275,10 +273,11 @@ export function TeacherShell() {
                 {adminRole === 'Super admin' ? <Crown size={12} /> : <ShieldCheck size={12} />} {adminRole}
               </span>
             )}
-            <span className="hidden items-center gap-1.5 rounded-full border border-teal-500/25 bg-teal-500/10 px-3 py-1.5 text-[11px] font-semibold text-teal-700 sm:inline-flex dark:text-teal-300">
+            <span className="hidden items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1.5 text-[11px] font-semibold text-primary-dark sm:inline-flex dark:text-primary">
               {teacher?.school || 'Teacher account'}
             </span>
             <ThemePicker />
+          </div>
           </div>
         </header>
 

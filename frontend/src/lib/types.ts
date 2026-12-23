@@ -713,6 +713,7 @@ export interface TeacherTest {
   max_attempts: number
   access_code: string
   shuffle_questions: boolean
+  questions_per_attempt?: number
   show_results: boolean
   status: 'draft' | 'published' | 'closed' | string
   created_at: string
@@ -798,6 +799,8 @@ export interface StudentTest {
   due_at: string
   max_attempts: number
   access_code_required: boolean
+  shuffle_questions?: boolean
+  questions_per_attempt?: number
   show_results: boolean
   status: string
   availability: 'open' | 'upcoming' | 'expired' | 'closed' | 'hidden' | string
