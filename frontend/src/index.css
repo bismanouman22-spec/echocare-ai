@@ -2720,6 +2720,260 @@ html[data-mode="light"] .ambient-star { opacity: 0 !important; }
   }
 }
 
+/* ------------------------------------------------------------ clean finish & motion polish */
+/* Logo mark: compact, glossy gradient squircle with a crisp pulse glyph. */
+.logo-mark {
+  background-image: linear-gradient(140deg, var(--grad-a) 0%, var(--grad-b) 42%, var(--grad-c) 74%, var(--grad-a) 100%);
+  background-size: 190% 190%;
+  animation: gradient-move 9s ease infinite;
+  box-shadow:
+    0 10px 22px -9px color-mix(in srgb, var(--grad-b) 82%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.18);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+}
+.logo-mark-ring {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  background: radial-gradient(120% 95% at 22% 12%, rgba(255, 255, 255, 0.34), transparent 56%);
+}
+.logo-mark-sheen {
+  background: linear-gradient(138deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 34%, transparent 52%);
+  opacity: 0.85;
+}
+a:hover .logo-mark,
+button:hover .logo-mark,
+.group:hover .logo-mark {
+  transform: rotate(-4deg) scale(1.05);
+  box-shadow:
+    0 13px 26px -10px color-mix(in srgb, var(--grad-b) 90%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.18);
+}
+
+/* Upgraded pictograms: vivid gradient tile, white glyph, soft inner highlight. */
+.picto-tile {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  border: 1px solid color-mix(in srgb, var(--picto-tint) 55%, white);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--picto-tint) 76%, white) 0%,
+    var(--picto-tint) 46%,
+    color-mix(in srgb, var(--picto-tint) 74%, black) 100%
+  );
+  box-shadow:
+    0 7px 16px -7px color-mix(in srgb, var(--picto-tint) 72%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease;
+}
+.picto-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.4), transparent 44%);
+  opacity: 0.55;
+}
+.picto-glyph {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+}
+.group:hover .picto-tile,
+a:hover > .picto-tile,
+button:hover > .picto-tile,
+.card-hover:hover .picto-tile {
+  transform: translateY(-2px) rotate(-3deg) scale(1.06);
+  box-shadow:
+    0 11px 20px -8px color-mix(in srgb, var(--picto-tint) 80%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.16);
+}
+
+/* Lightweight icon motion: only transforms on hover, no continuous repaint. */
+.btn svg,
+.btn-primary svg,
+.btn-soft svg,
+.btn-ghost svg,
+.btn-danger svg,
+.btn-success svg,
+.btn-icon svg {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn:hover:not(:disabled) svg:not(.picto-glyph):not(.animate-spin):not(.animate-sparkle),
+.btn-primary:hover:not(:disabled) svg:not(.picto-glyph):not(.animate-spin):not(.animate-sparkle),
+.btn-soft:hover:not(:disabled) svg:not(.picto-glyph):not(.animate-spin):not(.animate-sparkle),
+.btn-ghost:hover:not(:disabled) svg:not(.picto-glyph):not(.animate-spin):not(.animate-sparkle),
+.btn-icon:hover:not(:disabled) svg:not(.picto-glyph):not(.animate-spin):not(.animate-sparkle) {
+  transform: scale(1.1) rotate(-5deg);
+}
+.icon-nudge {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .icon-nudge,
+.btn:hover .icon-nudge,
+.btn-primary:hover .icon-nudge,
+.btn-ghost:hover .icon-nudge {
+  transform: translateX(3px);
+}
+.footer-link-icon {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease;
+}
+.group:hover .footer-link-icon {
+  transform: translateY(-1px) rotate(-4deg);
+}
+
+/* Sticky site header: glass surface with a subtle gradient wash. */
+.site-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--c-soft) 78%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c-surface-solid) 82%, transparent), color-mix(in srgb, var(--c-app) 70%, transparent));
+  backdrop-filter: blur(20px) saturate(1.12);
+  box-shadow: 0 12px 32px -26px color-mix(in srgb, var(--c-primary) 62%, transparent);
+}
+.site-nav-menu {
+  border-color: color-mix(in srgb, var(--c-primary) 20%, var(--c-soft));
+  box-shadow: 0 26px 64px -28px color-mix(in srgb, var(--c-deep) 58%, transparent);
+}
+
+/* Richer footer surface with soft ambient light. */
+.site-footer {
+  background:
+    radial-gradient(72% 120% at 10% 0%, color-mix(in srgb, var(--grad-a) 11%, transparent), transparent 60%),
+    radial-gradient(60% 110% at 92% 10%, color-mix(in srgb, var(--grad-c) 9%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c-surface-solid) 54%, transparent), color-mix(in srgb, var(--c-surface) 72%, transparent));
+  backdrop-filter: blur(18px);
+}
+.site-footer-glow {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--grad-b) 26%, transparent), transparent);
+  opacity: 0.4;
+  filter: blur(30px);
+}
+
+/* Sidebar dot mesh for student / teacher / admin panels. */
+.sidebar-mesh,
+.teacher-sidebar-mesh {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.4px);
+  background-size: 20px 20px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 68%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 68%);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+/* Landing hero backdrop grid, static and GPU-friendly. */
+.landing-grid {
+  background-image: radial-gradient(color-mix(in srgb, var(--c-primary) 20%, transparent) 1px, transparent 1.4px);
+  background-size: 26px 26px;
+  opacity: 0.4;
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 38%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 38%, #000 0%, transparent 78%);
+}
+html[data-mode="dark"] .landing-grid {
+  opacity: 0.28;
+}
+html[data-mode="dark"] .page-hero-pattern {
+  opacity: 0.25;
+}
+
+/* Page hero bands used across student, teacher, admin and public pages. */
+.page-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 18%, var(--c-soft));
+  background:
+    radial-gradient(90% 130% at 100% 0%, color-mix(in srgb, var(--grad-c) 16%, transparent), transparent 56%),
+    radial-gradient(70% 120% at 0% 100%, color-mix(in srgb, var(--c-primary) 13%, transparent), transparent 60%),
+    linear-gradient(120deg, color-mix(in srgb, var(--c-surface-solid) 88%, transparent), color-mix(in srgb, var(--c-surface) 82%, transparent));
+  box-shadow:
+    0 18px 42px -30px color-mix(in srgb, var(--c-primary) 68%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px);
+  animation: page-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (min-width: 640px) {
+  .page-hero {
+    padding: 1.35rem 1.6rem;
+  }
+}
+.page-hero::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--grad-a), var(--grad-b), var(--grad-c), transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.page-hero-pattern {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--c-primary) 22%, transparent) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(105deg, transparent 34%, #000 100%);
+  mask-image: linear-gradient(105deg, transparent 34%, #000 100%);
+  opacity: 0.4;
+  pointer-events: none;
+}
+.page-hero-orb {
+  position: absolute;
+  right: -70px;
+  top: -90px;
+  width: 240px;
+  height: 240px;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--grad-b) 32%, transparent) 0%, transparent 70%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+.page-hero-eyebrow {
+  margin-bottom: 0.28rem;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--c-primary);
+  opacity: 0.92;
+}
+.page-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--c-ink);
+}
+.page-hero-sub {
+  margin-top: 0.45rem;
+  max-width: 46rem;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--c-muted);
+}
+.page-hero-icon {
+  box-shadow:
+    0 12px 24px -10px color-mix(in srgb, var(--picto-tint) 74%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.16);
+}
+.hero-badge {
+  box-shadow:
+    0 10px 26px -18px color-mix(in srgb, var(--c-primary) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.hero-float-card {
+  box-shadow:
+    0 20px 40px -22px color-mix(in srgb, var(--c-deep) 50%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
 /* ------------------------------------------------------------ reduced motion */
 
 @media (prefers-reduced-motion: reduce) {

@@ -44,10 +44,12 @@ import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
 import { MoodIcon } from '../components/MoodIcon'
+import { PageHeader } from '../components/PageHeader'
 import { PictoIcon } from '../components/PictoIcon'
 import type { PictoName } from '../components/PictoIcon'
 import { ReminderBell } from '../components/ReminderBell'
 import { ScrollProgress } from '../components/ScrollProgress'
+import { ShellFooter } from '../components/SiteFooter'
 import { ThemePicker } from '../components/ThemePicker'
 import { Alert, ConfirmDialog, Modal, Skeleton, Spinner, Toast, Toggle } from '../components/ui'
 import { useLanguages } from '../context/LanguageContext'
@@ -182,6 +184,7 @@ function AdminSidebar({
   const visibleTabs = TABS
   return (
     <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
+      <div className="sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
         className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
         style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
@@ -950,18 +953,21 @@ export default function AdminPanel() {
         </div>
       )}
 
-      <div className="relative lg:pl-64">
+      <div className="relative flex min-h-screen flex-col lg:pl-64">
         <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
             <Menu size={18} />
           </button>
-          <div className="flex items-center gap-2 lg:hidden">
-            <Logo size={26} />
-            <span className="text-sm font-bold">Admin</span>
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <Logo size={28} />
+            <span className="text-sm font-extrabold tracking-tight">Admin Console</span>
           </div>
-          <div className="hidden min-w-0 lg:block">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">EchoCare Admin Console</p>
-            <p className="truncate text-sm font-bold text-ink">{currentTab.label}</p>
+          <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
+            <PictoIcon name={currentTab.picto} size={30} />
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">EchoCare Admin Console</p>
+              <p className="truncate text-sm font-bold text-ink">{currentTab.label}</p>
+            </div>
           </div>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
@@ -986,53 +992,47 @@ export default function AdminPanel() {
           </div>
         </header>
 
-        <main className="admin-main relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="admin-main relative z-10 mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div key={tab} className="animate-page-in">
             {/* Page heading */}
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">
-                    {tab === 'overview' && 'Admin Overview'}
-                    {tab === 'users' && 'All Students'}
-                    {tab === 'teachers' && 'Teachers'}
-                    {tab === 'lectures' && 'Lectures'}
-                    {tab === 'classes' && 'Classrooms'}
-                    {tab === 'classroom' && 'Live Class'}
-                    {tab === 'messages' && 'Contact Messages'}
-                    {tab === 'chats' && 'All Chats'}
-                    {tab === 'tracker' && 'Student Tracker'}
-                    {tab === 'diary' && 'Study Diary'}
-                    {tab === 'languages' && 'Languages'}
-                    {tab === 'admins' && 'Admin Accounts'}
-                  </h1>
-                  <span className="chip chip-primary">
-                    <PictoIcon name={currentTab.picto} size={16} /> {currentTab.sub}
-                  </span>
-                </div>
-                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">
-                  {tab === 'overview' && 'A live snapshot of EchoCare AI — users, conversations, mood check-ins, journals and study diary deadlines.'}
-                  {tab === 'users' && 'Add, edit or remove student accounts and review their activity across the platform.'}
-                  {tab === 'teachers' && 'Create and manage teacher accounts, reset passwords, deactivate access or remove teachers.'}
-                  {tab === 'lectures' && 'Every live and recorded lecture saved by students — review transcripts and delete lectures when needed.'}
-                  {tab === 'classes' && 'Monitor every classroom started by admins and teachers, see who is live and end any running class.'}
-                  {tab === 'classroom' &&
-                    'Open a presentation from your desktop, start the class, and every student in Live Classroom receives the deck and follows your slides automatically.'}
-                  {tab === 'messages' && 'Messages sent through the public Contact Us form — review, resolve and clean up the inbox.'}
-                  {tab === 'chats' && 'Browse every conversation students have had with the Echo AI assistant.'}
-                  {tab === 'tracker' && 'How students are feeling and what they are reflecting on — mood check-ins and private journal entries in one tracker.'}
-                  {tab === 'diary' && 'Quizzes, tests, assignments, projects, presentations and deadlines detected in lectures — see what every student has to do next.'}
-                  {tab === 'languages' &&
-                    (canManageAdmins
-                      ? 'Add or remove the languages students can use for live translation, recordings and AI notes.'
-                      : 'Languages students can use for live translation, recordings and AI notes. Only super admins can add or remove languages.')}
-                  {tab === 'admins' && 'Every admin has full access to manage students, teachers, lectures, classrooms, languages and admin accounts.'}
-                </p>
-              </div>
-              <Link to="/" className="btn-soft hidden px-3.5 py-2 text-xs sm:inline-flex">
-                <ExternalLink size={14} /> Student app
-              </Link>
-            </div>
+            <PageHeader
+              eyebrow="EchoCare Admin Console"
+              picto={currentTab.picto}
+              title={
+                tab === 'overview' ? 'Admin Overview'
+                : tab === 'users' ? 'All Students'
+                : tab === 'teachers' ? 'Teachers'
+                : tab === 'lectures' ? 'Lectures'
+                : tab === 'classes' ? 'Classrooms'
+                : tab === 'classroom' ? 'Live Class'
+                : tab === 'messages' ? 'Contact Messages'
+                : tab === 'chats' ? 'All Chats'
+                : tab === 'tracker' ? 'Student Tracker'
+                : tab === 'diary' ? 'Study Diary'
+                : tab === 'languages' ? 'Languages'
+                : 'Admin Accounts'
+              }
+              badge={<span className="chip chip-primary">{currentTab.sub}</span>}
+              subtitle={
+                tab === 'overview' ? 'A live snapshot of EchoCare AI — users, conversations, mood check-ins, journals and study diary deadlines.'
+                : tab === 'users' ? 'Add, edit or remove student accounts and review their activity across the platform.'
+                : tab === 'teachers' ? 'Create and manage teacher accounts, reset passwords, deactivate access or remove teachers.'
+                : tab === 'lectures' ? 'Every live and recorded lecture saved by students — review transcripts and delete lectures when needed.'
+                : tab === 'classes' ? 'Monitor every classroom started by admins and teachers, see who is live and end any running class.'
+                : tab === 'classroom' ? 'Open a presentation from your desktop, start the class, and every student in Live Classroom receives the deck and follows your slides automatically.'
+                : tab === 'messages' ? 'Messages sent through the public Contact Us form — review, resolve and clean up the inbox.'
+                : tab === 'chats' ? 'Browse every conversation students have had with the Echo AI assistant.'
+                : tab === 'tracker' ? 'How students are feeling and what they are reflecting on — mood check-ins and private journal entries in one tracker.'
+                : tab === 'diary' ? 'Quizzes, tests, assignments, projects, presentations and deadlines detected in lectures — see what every student has to do next.'
+                : tab === 'languages' ? 'Add or remove the languages students can use for live translation, recordings and AI notes.'
+                : 'Every admin has full access to manage students, teachers, lectures, classrooms, languages and admin accounts.'
+              }
+              actions={
+                <Link to="/" className="btn-soft hidden px-3.5 py-2 text-xs sm:inline-flex">
+                  <ExternalLink size={14} /> Student app
+                </Link>
+              }
+            />
 
             {/* ============ OVERVIEW ============ */}
             {tab === 'overview' && (
@@ -2538,6 +2538,8 @@ export default function AdminPanel() {
             {tab === 'messages' && <AdminMessages notify={notify} refreshKey={sectionRefresh} />}
           </div>
         </main>
+
+        <ShellFooter variant="admin" />
       </div>
 
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}

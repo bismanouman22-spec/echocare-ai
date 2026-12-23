@@ -11,6 +11,7 @@ import { PictoIcon } from './PictoIcon'
 import type { PictoName } from './PictoIcon'
 import { ReminderBell } from './ReminderBell'
 import { ScrollProgress } from './ScrollProgress'
+import { ShellFooter } from './SiteFooter'
 import { SiteNav } from './SiteNav'
 import { ThemePicker } from './ThemePicker'
 
@@ -126,6 +127,7 @@ function Sidebar({
 
   return (
     <div className="sidebar-panel relative flex h-full flex-col overflow-hidden text-white">
+      <div className="sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
         className="orb -left-16 -top-20 h-56 w-56 opacity-40"
         style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
@@ -243,9 +245,9 @@ export function Layout() {
     })
   }
 
-  const current =
-    ALL_ITEMS.find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)))?.label ??
-    'Dashboard'
+  const currentItem =
+    ALL_ITEMS.find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to))) ?? ALL_ITEMS[0]
+  const current = currentItem.label
 
   return (
     <div className="relative min-h-screen bg-app text-ink">
@@ -283,7 +285,7 @@ export function Layout() {
         </div>
       )}
 
-      <div className={`relative transition-[padding] duration-300 ease-out ${collapsed ? 'lg:pl-[78px]' : 'lg:pl-64'}`}>
+      <div className={`relative flex min-h-screen flex-col transition-[padding] duration-300 ease-out ${collapsed ? 'lg:pl-[78px]' : 'lg:pl-64'}`}>
         <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <button
             type="button"
@@ -293,13 +295,16 @@ export function Layout() {
           >
             <Menu size={18} />
           </button>
-          <div className="flex items-center gap-2 lg:hidden">
-            <Logo size={26} />
-            <span className="text-sm font-bold">EchoCare AI</span>
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <Logo size={28} />
+            <span className="text-sm font-extrabold tracking-tight">EchoCare AI</span>
           </div>
-          <div className="hidden min-w-0 2xl:block">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">EchoCare AI 2.0</p>
-            <p className="truncate text-sm font-bold text-ink">{current}</p>
+          <div className="hidden min-w-0 items-center gap-2.5 2xl:flex">
+            <PictoIcon name={currentItem.picto} size={30} />
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">EchoCare AI 2.0</p>
+              <p className="truncate text-sm font-bold text-ink">{current}</p>
+            </div>
           </div>
           <SiteNav className="hidden md:flex lg:ml-3" quickLinksClass="hidden xl:flex" />
 
@@ -319,11 +324,13 @@ export function Layout() {
           </div>
         </header>
 
-        <main id="main-content" ref={mainScrollRef} className="app-main relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main-content" ref={mainScrollRef} className="app-main relative z-10 mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div key={location.pathname} className="animate-page-in">
             <Outlet />
           </div>
         </main>
+
+        <ShellFooter variant="student" />
       </div>
 
       <FloatingChatbot />

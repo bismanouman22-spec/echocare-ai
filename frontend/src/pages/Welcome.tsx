@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  BookOpenCheck,
   CheckCircle2,
   ChevronDown,
   Info,
@@ -23,17 +22,10 @@ import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
 import { PictoIcon } from '../components/PictoIcon'
 import { ScrollProgress } from '../components/ScrollProgress'
-import { SiteNav } from '../components/SiteNav'
-import { ThemePicker } from '../components/ThemePicker'
+import { SiteFooter } from '../components/SiteFooter'
+import { SiteHeader } from '../components/SiteHeader'
 import { useLanguages } from '../context/LanguageContext'
 import { useRevealOnScroll } from '../hooks/useReveal'
-
-const NAV_LINKS = [
-  { href: '#about', label: 'About' },
-  { href: '#how-it-works', label: 'How it works' },
-  { href: '#languages', label: 'Languages' },
-  { href: '#faq', label: 'FAQ' },
-]
 
 const ABOUT_LINKS = [
   {
@@ -358,33 +350,12 @@ export default function Welcome() {
       <ScrollProgress />
 
       {/* Top navigation */}
-      <header className="header-live sticky top-0 z-40 border-b border-soft/70 bg-app/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="EchoCare AI home">
-            <Logo size={34} />
-            <span className="hidden sm:block">
-              <span className="block text-sm font-extrabold leading-tight tracking-tight">EchoCare AI</span>
-              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-muted 2xl:block">
-                Understand Every Lecture
-              </span>
-            </span>
-          </Link>
-          <SiteNav className="ml-1 sm:ml-2" />
-          <div className="ml-auto flex items-center gap-2">
-            <ThemePicker />
-            <Link to="/login" className="btn-ghost hidden px-3.5 py-2 text-xs sm:inline-flex">
-              Sign in
-            </Link>
-            <Link to="/login?mode=register" className="btn-primary px-3.5 py-2 text-xs">
-              Get started <ArrowRight size={14} />
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="relative z-10">
         {/* Hero */}
-        <section className="relative overflow-hidden">
+        <section className="landing-hero relative overflow-hidden">
+          <div className="landing-grid pointer-events-none absolute inset-0" aria-hidden="true" />
           <div
             className="orb animate-breathe -left-24 top-10 h-80 w-80 opacity-35"
             style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
@@ -395,14 +366,19 @@ export default function Welcome() {
             style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }}
             aria-hidden="true"
           />
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.02fr_0.98fr] lg:pb-24 lg:pt-20">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.02fr_0.98fr] lg:pb-24 lg:pt-20">
             <div>
-              <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-soft bg-surface px-3.5 py-1.5 text-[11px] font-semibold text-primary-dark shadow-sm backdrop-blur">
-                <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
-                Your calm study companion · Version 2.0
+              <p className="hero-badge animate-fade-up inline-flex items-center gap-2 rounded-full border border-soft bg-surface-solid/75 px-3.5 py-1.5 text-[11px] font-semibold text-primary-dark shadow-sm backdrop-blur">
+                <Sparkles size={12} className="animate-sparkle text-primary" />
+                Your calm study companion
+                <span className="h-3 w-px bg-soft" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 text-muted">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
+                  Version 2.0
+                </span>
               </p>
               <h1
-                className="animate-fade-up mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[54px]"
+                className="animate-fade-up mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[56px]"
                 style={{ animationDelay: '80ms' }}
               >
                 Understand every lecture, in the language{' '}
@@ -420,11 +396,11 @@ export default function Welcome() {
                 className="animate-fade-up mt-8 flex flex-wrap items-center gap-3"
                 style={{ animationDelay: '240ms' }}
               >
-                <Link to="/login?mode=register" className="btn-primary px-5 py-3 text-sm">
-                  Get started free <ArrowRight size={16} />
+                <Link to="/login?mode=register" className="btn-primary group px-5 py-3 text-sm">
+                  Get started free <ArrowRight size={16} className="icon-nudge" />
                 </Link>
-                <a href="#how-it-works" className="btn-ghost px-5 py-3 text-sm">
-                  <Play size={15} /> See how it works
+                <a href="#how-it-works" className="btn-ghost group px-5 py-3 text-sm">
+                  <Play size={15} className="transition-transform duration-200 group-hover:scale-110" /> See how it works
                 </a>
               </div>
 
@@ -442,7 +418,7 @@ export default function Welcome() {
 
             <div className="animate-fade-up relative" style={{ animationDelay: '180ms' }}>
               <div
-                className="animate-glow hero-glow absolute -inset-6 -z-10 rounded-[2.5rem] blur-2xl"
+                className="hero-glow absolute -inset-6 -z-10 rounded-[2.5rem] blur-2xl"
                 aria-hidden="true"
               />
               <div className="hero-panel hero-accent mb-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold shadow-lg">
@@ -451,19 +427,15 @@ export default function Welcome() {
               <div className="hero-panel animated-border shadow-brand-lg rounded-[1.75rem] p-2">
                 <LivePreview />
               </div>
-              <div className="animate-float-soft pointer-events-none absolute -left-10 top-28 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur xl:flex">
-                <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-lg text-white">
-                  <Mic size={12} />
-                </span>
+              <div className="hero-float-card animate-float-soft pointer-events-none absolute -left-10 top-28 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur xl:flex">
+                <PictoIcon name="live" size={24} />
                 Live translated
               </div>
               <div
-                className="animate-float-soft pointer-events-none absolute -bottom-5 -right-5 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur sm:flex"
+                className="hero-float-card animate-float-soft pointer-events-none absolute -bottom-5 -right-5 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur sm:flex"
                 style={{ animationDelay: '-2.6s' }}
               >
-                <span className="bg-brand flex h-6 w-6 items-center justify-center rounded-lg text-white">
-                  <BookOpenCheck size={12} />
-                </span>
+                <PictoIcon name="notes" size={24} />
                 Notes &amp; slides ready
               </div>
             </div>
@@ -789,93 +761,7 @@ export default function Welcome() {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-soft bg-surface/50 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <Logo size={34} />
-              <div>
-                <p className="text-sm font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted">Understand Every Lecture</p>
-              </div>
-            </div>
-            <p className="mt-3 max-w-sm text-xs leading-6 text-muted">
-              A study companion for students who learn in a second language — live translation, AI notes, slides,
-              flashcards, planning and wellbeing in one place.
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Explore</p>
-            <ul className="mt-3 space-y-2 text-[13px] font-medium">
-              {NAV_LINKS.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href} className="text-muted transition hover:text-primary">
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <Link to="/about" className="text-muted transition hover:text-primary">
-                  About EchoCare
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Account</p>
-            <ul className="mt-3 space-y-2 text-[13px] font-medium">
-              <li>
-                <Link to="/login" className="text-muted transition hover:text-primary">
-                  Sign in
-                </Link>
-              </li>
-              <li>
-                <Link to="/login?mode=register" className="text-muted transition hover:text-primary">
-                  Create free account
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">Legal &amp; help</p>
-            <ul className="mt-3 space-y-2 text-[13px] font-medium">
-              <li>
-                <Link to="/contact" className="text-muted transition hover:text-primary">
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy" className="text-muted transition hover:text-primary">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" className="text-muted transition hover:text-primary">
-                  Terms &amp; Conditions
-                </Link>
-              </li>
-              <li>
-                <Link to="/teacher/login" className="text-muted transition hover:text-primary">
-                  Teacher Panel
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin/login" className="text-muted transition hover:text-primary">
-                  Admin Panel
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-soft/70">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-[11px] text-muted sm:flex-row sm:px-6">
-            <span>© {new Date().getFullYear()} EchoCare AI. Built for students who learn in a second language.</span>
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles size={12} className="text-primary" /> Powered by Gemini
-            </span>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
 
       <FloatingChatbot />
     </div>

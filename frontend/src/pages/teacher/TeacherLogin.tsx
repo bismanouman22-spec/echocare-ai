@@ -131,12 +131,14 @@ export default function TeacherLogin() {
         className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between"
         style={{ background: 'linear-gradient(150deg, #042f2e 0%, #0e4a53 48%, #0f172a 100%)' }}
       >
+        <div className="hero-mesh" aria-hidden="true" />
+        <div className="landing-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
         <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.9) 0%, transparent 70%)' }} />
         <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, rgba(34,211,238,0.75) 0%, transparent 70%)', animationDelay: '-5s' }} />
         <div className="animate-spin-slow pointer-events-none absolute -bottom-48 -right-40 h-[460px] w-[460px] rounded-full border border-dashed border-white/15" aria-hidden="true" />
 
         <div className="relative flex items-center gap-3">
-          <Logo size={44} />
+          <Logo size={46} />
           <div>
             <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-teal-200/80">Teacher Panel</p>
@@ -165,9 +167,9 @@ export default function TeacherLogin() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-teal-300/40 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-teal-300/40 hover:bg-white/[0.09]"
               >
-                <PictoIcon name={feature.picto} size={40} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105" />
+                <PictoIcon name={feature.picto} size={36} />
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
                 <p className="mt-1 text-[12px] leading-5 text-teal-50/70">{feature.text}</p>
               </div>

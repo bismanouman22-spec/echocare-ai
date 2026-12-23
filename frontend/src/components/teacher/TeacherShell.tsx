@@ -20,6 +20,7 @@ import { Logo } from '../Logo'
 import { PictoIcon } from '../PictoIcon'
 import type { PictoName } from '../PictoIcon'
 import { ScrollProgress } from '../ScrollProgress'
+import { ShellFooter } from '../SiteFooter'
 import { ThemePicker } from '../ThemePicker'
 import { Toast } from '../ui'
 
@@ -80,6 +81,7 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
       className="relative flex h-full flex-col overflow-hidden text-white"
       style={{ background: 'linear-gradient(180deg, #042f2e 0%, #0b2a3a 55%, #0f172a 100%)' }}
     >
+      <div className="teacher-sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
         className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
         style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.85) 0%, transparent 70%)' }}
@@ -217,6 +219,7 @@ export function TeacherShell() {
     .filter((path) => (path === '/teacher' ? location.pathname === path : location.pathname.startsWith(path)))
     .sort((a, b) => b.length - a.length)[0]
   const pageTitle = PAGE_TITLES[basePath ?? '/teacher'] ?? 'Teacher Panel'
+  const pagePicto = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.to === (basePath ?? '/teacher'))?.picto
 
   return (
     <div className="relative min-h-screen bg-app text-ink">
@@ -250,18 +253,21 @@ export function TeacherShell() {
         </div>
       )}
 
-      <div className="relative lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className="relative flex min-h-screen flex-col lg:pl-64">
+        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
             <Menu size={18} />
           </button>
-          <div className="flex items-center gap-2 lg:hidden">
-            <Logo size={26} />
-            <span className="text-sm font-bold">Teacher Panel</span>
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <Logo size={28} />
+            <span className="text-sm font-extrabold tracking-tight">Teacher Panel</span>
           </div>
-          <div className="hidden min-w-0 lg:block">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Teacher Panel</p>
-            <p className="truncate text-sm font-bold text-ink">{pageTitle}</p>
+          <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
+            {pagePicto && <PictoIcon name={pagePicto} size={30} />}
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Teacher Panel</p>
+              <p className="truncate text-sm font-bold text-ink">{pageTitle}</p>
+            </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
             {viaAdmin && (
@@ -276,7 +282,7 @@ export function TeacherShell() {
           </div>
         </header>
 
-        <main id="teacher-main" className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="teacher-main" className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {teacher?.must_change_password && location.pathname !== '/teacher/security' && (
             <div className="alert alert-warn mb-5 flex-col items-start gap-2 sm:flex-row sm:items-center">
               <div className="flex items-start gap-3">
@@ -295,6 +301,8 @@ export function TeacherShell() {
             <Outlet context={{ notify } satisfies TeacherOutletContext} />
           </div>
         </main>
+
+        <ShellFooter variant="teacher" />
       </div>
 
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}

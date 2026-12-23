@@ -11,11 +11,9 @@ import {
   Lock,
   LogOut,
   Mail,
-  Mic,
   School,
   ShieldCheck,
   Sparkles,
-  Upload,
   UserCheck,
   UserRound,
   Users,
@@ -24,30 +22,32 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Ambient } from '../components/Ambient'
 import { Logo } from '../components/Logo'
+import { PictoIcon } from '../components/PictoIcon'
+import type { PictoName } from '../components/PictoIcon'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE } from '../lib/api'
 import type { EnrollmentInvitePreview, User } from '../lib/types'
 
-const FEATURES = [
+const FEATURES: { picto: PictoName; title: string; text: string }[] = [
   {
-    icon: Mic,
+    picto: 'live',
     title: 'Live Urdu classroom',
     text: 'Transcribed while the teacher speaks, translated the moment each sentence ends.',
   },
   {
-    icon: Upload,
+    picto: 'audio',
     title: 'Recorded lectures',
     text: 'Upload MP3 or WAV files — EchoCare transcribes, translates and writes notes.',
   },
   {
-    icon: Sparkles,
+    picto: 'assistant',
     title: 'Echo AI assistant',
     text: 'Ask anything, or ask questions directly from your own saved lectures.',
   },
   {
-    icon: GraduationCap,
+    picto: 'tools',
     title: 'Study toolkit',
     text: 'MCQs, flashcards, summaries, vocabulary and a planner — all powered by AI.',
   },
@@ -569,6 +569,8 @@ export default function Login() {
 
       {/* Brand showcase */}
       <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="hero-mesh" aria-hidden="true" />
+        <div className="landing-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
         <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
         <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-45" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }} />
         <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-35" style={{ background: 'radial-gradient(circle, var(--c-primary) 0%, transparent 70%)', animationDelay: '-8s' }} />
@@ -580,7 +582,7 @@ export default function Login() {
         />
 
         <Link to="/" className="relative flex w-fit items-center gap-3" aria-label="Back to EchoCare AI home">
-          <Logo size={44} />
+          <Logo size={46} />
           <div>
             <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
             <p className="hero-accent text-[10px] font-semibold uppercase tracking-[0.22em] opacity-65">Understand Every Lecture</p>
@@ -609,11 +611,9 @@ export default function Login() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.09]"
               >
-                <div className="bg-brand shadow-brand flex h-9 w-9 items-center justify-center rounded-xl text-white">
-                  <feature.icon size={17} />
-                </div>
+                <PictoIcon name={feature.picto} size={36} />
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
                 <p className="hero-accent mt-1 text-[12px] leading-5 opacity-70">{feature.text}</p>
               </div>

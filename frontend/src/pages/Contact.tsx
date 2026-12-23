@@ -87,14 +87,20 @@ export function Contact() {
 
   return (
     <div>
-      <header className="relative mb-8 overflow-hidden">
-        <div className="orb -right-10 -top-16 h-56 w-56 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} aria-hidden="true" />
-        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">Help &amp; support</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Contact Us</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
-          Questions, feedback, a bug to report, or a privacy request? Send the EchoCare AI admin team a message and it
-          will land directly in the <strong className="font-semibold text-ink">Admin Panel</strong> inbox.
-        </p>
+      <header className="page-hero mb-6">
+        <div className="page-hero-pattern" aria-hidden="true" />
+        <div className="page-hero-orb" aria-hidden="true" />
+        <div className="relative max-w-3xl">
+          <p className="page-hero-eyebrow">Help &amp; support</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="page-hero-title">Contact Us</h1>
+            <span className="chip chip-primary">We usually reply within one working day</span>
+          </div>
+          <p className="page-hero-sub">
+            Questions, feedback, a bug to report, or a privacy request? Send the EchoCare AI admin team a message and it
+            will land directly in the <strong className="font-semibold text-ink">Admin Panel</strong> inbox.
+          </p>
+        </div>
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">

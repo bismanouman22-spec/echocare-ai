@@ -2,42 +2,46 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
-  BarChart3,
+  AudioLines,
+  Blocks,
   BookMarked,
-  BookOpenCheck,
-  CalendarCheck,
+  CalendarRange,
+  ChartSpline,
   Check,
-  ClipboardCheck,
-  ClipboardList,
+  ClipboardPenLine,
   FileAudio,
   FileText,
+  Gauge,
   GraduationCap,
+  Headphones,
   HeartPulse,
   Info,
   KeyRound,
   Languages,
-  Layers,
-  LayoutDashboard,
-  Library,
+  Layers3,
+  LibraryBig,
+  ListChecks,
   Lock,
   LogOut,
   Mail,
-  MessageSquareText,
-  Mic,
+  MessagesSquare,
+  MicVocal,
   MonitorPlay,
   Moon,
   NotebookPen,
+  NotebookText,
   Palette,
   Presentation,
+  ScanSearch,
   School,
-  Search,
-  Settings,
+  ScrollText,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   UserPlus,
   UserRound,
-  Users,
+  UsersRound,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -48,47 +52,47 @@ interface PictoDef {
 }
 
 const PICTO = {
-  dashboard: { icon: LayoutDashboard, tint: '#7c3aed' },
-  live: { icon: Mic, tint: '#0d9488' },
-  tests: { icon: ClipboardCheck, tint: '#d97706' },
+  dashboard: { icon: Gauge, tint: '#7c3aed' },
+  live: { icon: AudioLines, tint: '#0d9488' },
+  tests: { icon: ClipboardPenLine, tint: '#d97706' },
   translate: { icon: Languages, tint: '#0284c7' },
-  library: { icon: Library, tint: '#db2777' },
-  notes: { icon: BookOpenCheck, tint: '#059669' },
-  assistant: { icon: MessageSquareText, tint: '#7c3aed' },
-  tools: { icon: GraduationCap, tint: '#c026d3' },
-  planner: { icon: CalendarCheck, tint: '#0891b2' },
+  library: { icon: LibraryBig, tint: '#db2777' },
+  notes: { icon: NotebookText, tint: '#059669' },
+  assistant: { icon: Sparkles, tint: '#7c3aed' },
+  tools: { icon: Blocks, tint: '#c026d3' },
+  planner: { icon: CalendarRange, tint: '#0891b2' },
   diary: { icon: NotebookPen, tint: '#ea580c' },
   tracker: { icon: Activity, tint: '#16a34a' },
-  search: { icon: Search, tint: '#2563eb' },
+  search: { icon: ScanSearch, tint: '#2563eb' },
   languages: { icon: Languages, tint: '#e11d48' },
-  settings: { icon: Settings, tint: '#475569' },
+  settings: { icon: SlidersHorizontal, tint: '#475569' },
   about: { icon: Info, tint: '#0284c7' },
   contact: { icon: Mail, tint: '#d97706' },
   privacy: { icon: ShieldCheck, tint: '#059669' },
-  terms: { icon: FileText, tint: '#475569' },
-  teacherOverview: { icon: LayoutDashboard, tint: '#0d9488' },
-  teacherLive: { icon: MonitorPlay, tint: '#0f766e' },
-  teacherStudents: { icon: Users, tint: '#0891b2' },
+  terms: { icon: ScrollText, tint: '#475569' },
+  teacherOverview: { icon: Gauge, tint: '#0d9488' },
+  teacherLive: { icon: Presentation, tint: '#0f766e' },
+  teacherStudents: { icon: UsersRound, tint: '#0891b2' },
   teacherSubjects: { icon: BookMarked, tint: '#6366f1' },
-  teacherTests: { icon: ClipboardList, tint: '#d97706' },
+  teacherTests: { icon: ListChecks, tint: '#d97706' },
   teacherSecurity: { icon: ShieldCheck, tint: '#059669' },
   teacherPanel: { icon: GraduationCap, tint: '#14b8a6' },
-  adminOverview: { icon: BarChart3, tint: '#d97706' },
-  adminUsers: { icon: Users, tint: '#7c3aed' },
-  adminClassroom: { icon: Presentation, tint: '#0d9488' },
+  adminOverview: { icon: ChartSpline, tint: '#d97706' },
+  adminUsers: { icon: UserRound, tint: '#7c3aed' },
+  adminClassroom: { icon: MonitorPlay, tint: '#0d9488' },
   adminMessages: { icon: Mail, tint: '#e11d48' },
-  adminChats: { icon: MessageSquareText, tint: '#2563eb' },
+  adminChats: { icon: MessagesSquare, tint: '#2563eb' },
   adminTracker: { icon: HeartPulse, tint: '#ec4899' },
   adminDiary: { icon: NotebookPen, tint: '#ea580c' },
   adminLanguages: { icon: Languages, tint: '#059669' },
   adminAdmins: { icon: UserPlus, tint: '#334155' },
   adminTeachers: { icon: School, tint: '#0d9488' },
   adminLectures: { icon: FileAudio, tint: '#7c3aed' },
-  adminClasses: { icon: Layers, tint: '#2563eb' },
-  mic: { icon: Mic, tint: '#0d9488' },
-  layers: { icon: Layers, tint: '#7c3aed' },
-  audio: { icon: FileAudio, tint: '#be123c' },
-  calendar: { icon: CalendarCheck, tint: '#0891b2' },
+  adminClasses: { icon: Layers3, tint: '#2563eb' },
+  mic: { icon: MicVocal, tint: '#0d9488' },
+  layers: { icon: Layers3, tint: '#7c3aed' },
+  audio: { icon: Headphones, tint: '#be123c' },
+  calendar: { icon: CalendarRange, tint: '#0891b2' },
   heart: { icon: HeartPulse, tint: '#f59e0b' },
   shield: { icon: ShieldCheck, tint: '#059669' },
   sparkles: { icon: Sparkles, tint: '#9333ea' },
@@ -104,13 +108,14 @@ const PICTO = {
   next: { icon: ArrowRight, tint: '#7c3aed' },
   signout: { icon: LogOut, tint: '#e11d48' },
   close: { icon: X, tint: '#64748b' },
+  files: { icon: FileText, tint: '#475569' },
 } satisfies Record<string, PictoDef>
 
 export type PictoName = keyof typeof PICTO
 
 /**
- * Simple, readable icon: a crisp line glyph on a flat soft-tinted tile.
- * The glyph inherits its text color so it stays legible on dark, light and colored surfaces.
+ * Crisp glyph on a polished gradient tile. The tile has a soft inner highlight
+ * and a hover lift handled in CSS, so no WebGL or per-frame JS is needed.
  */
 export function PictoIcon({
   name,
@@ -123,18 +128,14 @@ export function PictoIcon({
 }) {
   const def: PictoDef = PICTO[name]
   const Icon = def.icon
-  const glyph = Math.max(11, Math.round(size * 0.62))
+  const glyph = Math.max(11, Math.round(size * 0.56))
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-[28%] ${className}`}
-      style={{
-        width: size,
-        height: size,
-        background: `color-mix(in srgb, ${def.tint} 16%, transparent)`,
-      }}
+      className={`picto-tile inline-flex shrink-0 items-center justify-center text-white ${className}`}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), ['--picto-tint' as string]: def.tint }}
       aria-hidden="true"
     >
-      <Icon size={glyph} strokeWidth={1.9} />
+      <Icon size={glyph} strokeWidth={2} className="picto-glyph relative" />
     </span>
   )
 }

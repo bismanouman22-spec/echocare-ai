@@ -1,42 +1,40 @@
 import {
   ArrowLeft,
   ArrowRight,
-  BookHeart,
-  HeartPulse,
   Loader2,
   Lock,
   Mail,
-  MessageSquareText,
   ShieldCheck,
-  Users,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Ambient } from '../components/Ambient'
 import { Logo } from '../components/Logo'
+import { PictoIcon } from '../components/PictoIcon'
+import type { PictoName } from '../components/PictoIcon'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { adminApi, setAdminProfile, setAdminToken } from '../lib/adminApi'
 import type { AdminLoginResponse } from '../lib/types'
 
-const FEATURES = [
+const FEATURES: { picto: PictoName; title: string; text: string }[] = [
   {
-    icon: Users,
+    picto: 'adminUsers',
     title: 'Users overview',
     text: 'Total registered students, full user list and engagement at a glance.',
   },
   {
-    icon: MessageSquareText,
+    picto: 'adminChats',
     title: 'All conversations',
     text: 'Browse every Echo AI chat and read the full message history.',
   },
   {
-    icon: HeartPulse,
+    picto: 'adminTracker',
     title: 'Mood tracker insights',
     text: 'See how students feel day to day with mood distribution and trends.',
   },
   {
-    icon: BookHeart,
+    picto: 'adminDiary',
     title: 'Student journals',
     text: 'Review reflections and notes students keep in their private journal.',
   },
@@ -83,6 +81,8 @@ export default function AdminLogin() {
 
       {/* Brand showcase */}
       <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="hero-mesh" aria-hidden="true" />
+        <div className="landing-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
         <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }} />
         <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-45" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)', animationDelay: '-5s' }} />
         <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-35" style={{ background: 'radial-gradient(circle, var(--grad-a) 0%, transparent 70%)', animationDelay: '-8s' }} />
@@ -94,7 +94,7 @@ export default function AdminLogin() {
         />
 
         <div className="relative flex items-center gap-3">
-          <Logo size={44} />
+          <Logo size={46} />
           <div>
             <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
             <p className="hero-accent text-[10px] font-semibold uppercase tracking-[0.22em] opacity-65">Admin Console</p>
@@ -123,11 +123,9 @@ export default function AdminLogin() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.09]"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white shadow-[0_6px_16px_-6px_rgba(219,39,119,0.9)]">
-                  <feature.icon size={17} />
-                </div>
+                <PictoIcon name={feature.picto} size={36} />
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
                 <p className="mt-1 hero-accent text-[12px] leading-5 opacity-70">{feature.text}</p>
               </div>

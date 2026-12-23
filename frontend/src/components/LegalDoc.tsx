@@ -1,5 +1,6 @@
 import { CalendarDays } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { PageHeader } from './PageHeader'
 
 export interface LegalSection {
   id: string
@@ -22,15 +23,16 @@ export function LegalDoc({
 }) {
   return (
     <article>
-      <header className="relative mb-8 overflow-hidden">
-        <div className="orb -right-10 -top-16 h-56 w-56 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} aria-hidden="true" />
-        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">{eyebrow}</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{title}</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-muted">{intro}</p>
-        <span className="chip chip-neutral mt-4">
-          <CalendarDays size={11} /> Last updated: {updated}
-        </span>
-      </header>
+      <PageHeader
+        eyebrow={eyebrow}
+        title={title}
+        subtitle={intro}
+        badge={
+          <span className="chip chip-neutral">
+            <CalendarDays size={11} /> Last updated: {updated}
+          </span>
+        }
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="card p-4 lg:sticky lg:top-24">
