@@ -12,6 +12,8 @@
         var storedTheme = localStorage.getItem('echocare.theme')
         var themeIds = { dark: 1, light: 1, midnight: 1, emerald: 1, calm: 1, sunset: 1, cyber: 1, rose: 1, ocean: 1, amber: 1, aurora: 1, crimson: 1, graphite: 1, matcha: 1, sky: 1, coral: 1 }
         var lightThemes = { light: 1, rose: 1, ocean: 1, amber: 1, matcha: 1, sky: 1, coral: 1 }
+        var queryTheme = new URLSearchParams(location.search).get('theme')
+        if (queryTheme && themeIds[queryTheme]) storedTheme = queryTheme
         if (storedTheme && themeIds[storedTheme]) {
           document.documentElement.setAttribute('data-theme', storedTheme)
           document.documentElement.setAttribute('data-mode', lightThemes[storedTheme] ? 'light' : 'dark')
@@ -21,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Caveat:wght@600;700&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap"
       rel="stylesheet"
     />
   </head>

@@ -180,6 +180,8 @@ function isTheme(value: string | null | undefined): value is Theme {
 
 function readStoredTheme(): Theme | null {
   try {
+    const query = new URLSearchParams(window.location.search).get('theme')
+    if (isTheme(query)) return query
     const value = localStorage.getItem(THEME_KEY)
     return isTheme(value) ? value : null
   } catch {

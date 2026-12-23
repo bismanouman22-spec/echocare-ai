@@ -1,17 +1,24 @@
 import {
   ArrowRight,
+  AudioLines,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Heart,
   Info,
+  Languages,
   LanguagesIcon,
   Layers,
   Mail,
   MessageSquareText,
   Mic,
+  NotebookText,
   Play,
   Sparkles,
   Upload,
+  UserRound,
   Waves,
+  Zap,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -24,7 +31,9 @@ import { PictoIcon } from '../components/PictoIcon'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { SiteFooter } from '../components/SiteFooter'
 import { SiteHeader } from '../components/SiteHeader'
+import { useAuth } from '../context/AuthContext'
 import { useLanguages } from '../context/LanguageContext'
+import { useTheme } from '../context/ThemeContext'
 import { useRevealOnScroll } from '../hooks/useReveal'
 
 const ABOUT_LINKS = [
@@ -60,28 +69,11 @@ const ABOUT_LINKS = [
   },
 ]
 
-const PREVIEW = [
-  {
-    urdu: 'آج ہم پودوں میں فوٹو سنتھیسس کے عمل کا مطالعہ کریں گے۔',
-    english: 'Today we will study the process of photosynthesis in plants.',
-    explanation: 'Photosynthesis is how green plants use sunlight to turn water and carbon dioxide into food.',
-    slideTitle: 'Photosynthesis',
-    slidePoint: 'Plants convert light energy into chemical energy.',
-  },
-  {
-    urdu: 'کلوروفل سبز رنگ کا وہ مادہ ہے جو روشنی جذب کرتا ہے۔',
-    english: 'Chlorophyll is the green substance that absorbs sunlight.',
-    explanation: 'Chlorophyll gives leaves their green colour and captures light for photosynthesis.',
-    slideTitle: 'Chlorophyll',
-    slidePoint: 'Absorbs red and blue light; reflects green.',
-  },
-  {
-    urdu: 'اس عمل سے آکسیجن اور گلوکوز پیدا ہوتے ہیں۔',
-    english: 'This process produces oxygen and glucose.',
-    explanation: 'Glucose feeds the plant, while oxygen is released into the air for us to breathe.',
-    slideTitle: 'Products of photosynthesis',
-    slidePoint: '6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂',
-  },
+const HERO_FEATURES = [
+  { Icon: Zap, label: 'Live Transcription' },
+  { Icon: Languages, label: 'Real-Time Translation' },
+  { Icon: NotebookText, label: 'Smart Notes' },
+  { Icon: Sparkles, label: 'AI Assistant' },
 ]
 
 const STEPS = [
@@ -224,89 +216,90 @@ function CountUp({ value, suffix = '', duration = 1300 }: { value: number; suffi
   )
 }
 
-function LivePreview() {
-  const [index, setIndex] = useState(0)
+const WAVE_BARS = [0.7, 1.4, 1, 1.7, 1.2, 1.9, 0.9, 1.5, 0.8]
 
-  useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setIndex((current) => (current + 1) % PREVIEW.length), 4600)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  const segment = PREVIEW[index]
-
+function HeroArt({ theme }: { theme: string }) {
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-white/12 bg-white/[0.055] p-3 shadow-[0_30px_80px_-30px_rgba(10,5,22,0.9)] backdrop-blur-xl sm:p-4">
-      <span className="scan-line" aria-hidden="true" />
-      <div className="flex items-center justify-between gap-2 px-1 pb-3">
-        <div className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#fb7185]/80" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#fbbf24]/80" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#34d399]/80" />
+    <div className="home-hero-visual" aria-hidden="true">
+      <div className="home-hero-stage">
+        <img
+          src={`/images/hero-art-${theme}.webp`}
+          alt=""
+          width={1400}
+          height={734}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+        />
+      </div>
+
+      <div className="home-art-card home-art-translate animate-float-soft">
+        <div className="home-art-head">
+          <span className="home-art-icon">
+            <Languages size={13} />
+          </span>
+          <span className="home-art-title">
+            Urdu <span className="home-art-arrow">→</span> English
+          </span>
+          <span className="home-art-live" />
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-[#e9d5ff]">
-          <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" /> Live Classroom preview
+        <div className="home-art-translate-body">
+          <span className="home-art-wave">
+            {WAVE_BARS.map((height, bar) => (
+              <i key={bar} style={{ height: `${height}em`, animationDelay: `${bar * 0.11}s` }} />
+            ))}
+          </span>
+          <p>Lecture ka main point yahaan hai...</p>
+        </div>
+        <span className="home-art-pill">
+          <Check size={10} strokeWidth={3.2} /> Translated
         </span>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="rounded-2xl border border-white/10 bg-[#120a24]/80 p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#c4b5fd]/60">
-            <span>Teacher · Urdu</span>
-            <span className="inline-flex items-center gap-1.5 text-[#c4b5fd]/80">
-              <span className="flex h-3 items-end gap-[2px]" aria-hidden="true">
-                {[7, 12, 9, 5].map((height, bar) => (
-                  <span
-                    key={bar}
-                    className="soundbar"
-                    style={{ height, width: 2, animationDelay: `${bar * 0.14}s` }}
-                  />
-                ))}
+      <div className="home-art-card home-art-notes animate-float-soft" style={{ animationDelay: '-2.6s' }}>
+        <div className="home-art-head">
+          <span className="home-art-icon">
+            <Sparkles size={13} />
+          </span>
+          <span className="home-art-title">AI Notes Helper</span>
+        </div>
+        <ul>
+          {['Key Points', 'Summary', 'Study Guide'].map((item) => (
+            <li key={item}>
+              <span className="home-art-check">
+                <Check size={9} strokeWidth={3.4} />
               </span>
-              listening
-            </span>
-          </div>
-          <div key={`ur-${index}`} className="animate-fade-up mt-2">
-            <p className="urdu text-right text-[15px] leading-[2.15] text-white" dir="rtl" lang="ur">
-              {segment.urdu}
-            </p>
-          </div>
-          <div className="my-3.5 h-px bg-white/10" />
-          <div key={`en-${index}`} className="animate-fade-up" style={{ animationDelay: '120ms' }}>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#c4b5fd]/60">English translation</p>
-            <p className="mt-1 text-sm font-semibold leading-6 text-white">{segment.english}</p>
-            <p className="mt-2 flex items-start gap-1.5 text-[11.5px] leading-5 text-[#cbbcf0]/80">
-              <Sparkles size={12} className="mt-1 shrink-0 text-[#e879f9]" /> {segment.explanation}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col rounded-2xl border border-white/10 bg-gradient-to-br from-[#241247] to-[#140a2b] p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#c4b5fd]/60">
-            <span>Lecture slides</span>
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold text-[#e9d5ff]">
-              {index + 2} / 12
-            </span>
-          </div>
-          <div key={`slide-${index}`} className="animate-fade-up mt-3 flex-1 rounded-xl border border-white/10 bg-white/[0.05] p-3.5">
-            <div className="bg-brand flex h-7 w-7 items-center justify-center rounded-lg text-white">
-              <Layers size={14} />
-            </div>
-            <p className="mt-2.5 text-[13px] font-bold leading-5 text-white">{segment.slideTitle}</p>
-            <p className="mt-1 text-[11px] leading-5 text-[#cbbcf0]/75">{segment.slidePoint}</p>
-          </div>
-          <div className="mt-3 flex gap-1">
-            {PREVIEW.map((_, dot) => (
-              <span
-                key={dot}
-                className={`h-1 flex-1 rounded-full transition-all duration-500 ${
-                  dot === index ? 'bg-gradient-to-r from-[var(--hero-grad-a)] to-[var(--hero-grad-b)]' : 'bg-white/15'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
+              {item}
+            </li>
+          ))}
+        </ul>
       </div>
+
+      <div className="home-art-card home-art-stats">
+        {[
+          { Icon: AudioLines, value: '3.0k', label: 'Words Heard' },
+          { Icon: NotebookText, value: '141', label: 'Sentences' },
+          { Icon: Layers, value: '0', label: 'Subjects' },
+        ].map((stat) => (
+          <div key={stat.label} className="home-art-stat">
+            <span className="home-art-stat-icon">
+              <stat.Icon size={13} />
+            </span>
+            <span className="min-w-0">
+              <strong>{stat.value}</strong>
+              <small>{stat.label}</small>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <span className="home-hero-script">
+        Learn
+        <br />
+        Without
+        <br />
+        Limits
+      </span>
     </div>
   )
 }
@@ -317,9 +310,13 @@ function revealDelay(index: number, step = 70): CSSProperties {
 
 export default function Welcome() {
   useRevealOnScroll('.landing-root', 'welcome')
+  const { user } = useAuth()
+  const { theme } = useTheme()
   const { languages, speechLanguages } = useLanguages()
   const totalLanguages = languages.length
   const speechCount = speechLanguages.length
+  const liveHref = user ? '/live' : `/login?mode=register&next=${encodeURIComponent('/live')}`
+  const assistantHref = user ? '/assistant' : `/login?next=${encodeURIComponent('/assistant')}`
 
   const faqs = [
     {
@@ -354,100 +351,139 @@ export default function Welcome() {
 
       <main className="relative z-10">
         {/* Hero */}
-        <section className="landing-hero relative overflow-hidden">
-          <div className="landing-grid pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div
-            className="orb animate-breathe -left-24 top-10 h-80 w-80 opacity-35"
-            style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
-            aria-hidden="true"
-          />
-          <div
-            className="orb animate-breathe -right-28 top-40 h-96 w-96 opacity-30"
-            style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }}
-            aria-hidden="true"
-          />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.02fr_0.98fr] lg:pb-24 lg:pt-20">
+        <section className="home-hero relative overflow-hidden">
+          <div className="home-hero-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
+          <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
+          <svg className="home-hero-waves" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="hero-wave-grad-a" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" style={{ stopColor: 'var(--grad-a)' }} />
+                <stop offset="50%" style={{ stopColor: 'var(--grad-b)' }} />
+                <stop offset="100%" style={{ stopColor: 'var(--grad-c)' }} />
+              </linearGradient>
+              <linearGradient id="hero-wave-grad-b" x1="1" y1="0" x2="0" y2="0">
+                <stop offset="0%" style={{ stopColor: 'var(--grad-c)' }} />
+                <stop offset="100%" style={{ stopColor: 'var(--grad-a)' }} />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 96 C 180 150 360 40 600 82 C 840 124 980 20 1220 72 C 1340 96 1400 84 1440 62 L1440 200 L0 200 Z"
+              fill="url(#hero-wave-grad-a)"
+              opacity="0.2"
+            />
+            <path
+              d="M0 132 C 240 96 420 168 700 132 C 980 96 1120 168 1440 118 L1440 200 L0 200 Z"
+              fill="url(#hero-wave-grad-b)"
+              opacity="0.16"
+            />
+          </svg>
+
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-6 lg:pb-28 lg:pt-12">
             <div>
-              <p className="hero-badge animate-fade-up inline-flex items-center gap-2 rounded-full border border-soft bg-surface-solid/75 px-3.5 py-1.5 text-[11px] font-semibold text-primary-dark shadow-sm backdrop-blur">
-                <Sparkles size={12} className="animate-sparkle text-primary" />
-                Your calm study companion
-                <span className="h-3 w-px bg-soft" aria-hidden="true" />
-                <span className="inline-flex items-center gap-1.5 text-muted">
-                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
-                  Version 2.0
+              <p className="home-hero-badge animate-fade-up">
+                <span className="home-hero-badge-icon">
+                  <Zap size={11} strokeWidth={2.8} fill="currentColor" />
                 </span>
+                Your Smart Learning Partner
               </p>
+
               <h1
-                className="animate-fade-up mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[56px]"
-                style={{ animationDelay: '80ms' }}
+                className="home-hero-title animate-fade-up mt-5 text-balance text-[2.4rem] sm:text-[3.05rem] lg:text-[3.35rem] xl:text-[3.85rem]"
+                style={{ animationDelay: '70ms' }}
               >
-                Understand every lecture, in the language{' '}
-                <span className="text-gradient-light">you learn best.</span>
+                Everything from today&apos;s lecture,{' '}
+                <span className="home-hero-highlight">
+                  made simple.
+                  <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="hero-underline" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" style={{ stopColor: 'var(--grad-a)' }} />
+                        <stop offset="55%" style={{ stopColor: 'var(--grad-b)' }} />
+                        <stop offset="100%" style={{ stopColor: 'var(--grad-c)' }} />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      className="home-hero-underline"
+                      d="M6 13 C 78 5 190 5 294 10"
+                      fill="none"
+                      stroke="url(#hero-underline)"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
               </h1>
+
               <p
                 className="animate-fade-up mt-5 max-w-xl text-[15px] leading-7 text-muted sm:text-base"
-                style={{ animationDelay: '160ms' }}
+                style={{ animationDelay: '140ms' }}
               >
-                Your teacher speaks — EchoCare listens in real time. You get a live translation, a simple explanation,
-                your slides beside it, and study notes ready when class ends.
+                Record a class or upload an audio file. EchoCare writes the transcript, translates it, explains the
+                difficult parts and builds your notes — automatically.
               </p>
+
+              <div
+                className="animate-fade-up mt-7 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-2.5"
+                style={{ animationDelay: '210ms' }}
+              >
+                {HERO_FEATURES.map(({ Icon, label }) => (
+                  <div key={label} className="home-hero-feature">
+                    <span className="home-hero-feature-icon">
+                      <Icon size={17} strokeWidth={2.1} />
+                    </span>
+                    <span className="home-hero-feature-label">{label}</span>
+                  </div>
+                ))}
+              </div>
 
               <div
                 className="animate-fade-up mt-8 flex flex-wrap items-center gap-3"
-                style={{ animationDelay: '240ms' }}
+                style={{ animationDelay: '280ms' }}
               >
-                <Link to="/login?mode=register" className="btn-primary group px-5 py-3 text-sm">
-                  Get started free <ArrowRight size={16} className="icon-nudge" />
+                <Link to={liveHref} className="btn-primary home-hero-cta group">
+                  <Play size={16} fill="currentColor" className="transition-transform duration-200 group-hover:scale-110" />
+                  Start Live Lecture
                 </Link>
-                <a href="#how-it-works" className="btn-ghost group px-5 py-3 text-sm">
-                  <Play size={15} className="transition-transform duration-200 group-hover:scale-110" /> See how it works
-                </a>
+                <Link to={assistantHref} className="home-hero-cta home-hero-cta-ghost group">
+                  <Sparkles size={16} className="animate-sparkle" />
+                  Ask Echo AI
+                </Link>
               </div>
 
               <div
-                className="animate-fade-up mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted"
-                style={{ animationDelay: '320ms' }}
+                className="animate-fade-up mt-7 flex flex-wrap items-center gap-x-5 gap-y-3"
+                style={{ animationDelay: '340ms' }}
               >
-                {['Works right in your browser', 'No install needed', 'Your own private library'].map((point) => (
-                  <span key={point} className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 size={14} className="text-ok" /> {point}
+                <span className="flex items-center gap-2.5">
+                  <span className="home-hero-avatars" aria-hidden="true">
+                    {[0, 1, 2, 3].map((avatar) => (
+                      <span key={avatar} className="home-hero-avatar">
+                        <UserRound size={12} />
+                      </span>
+                    ))}
                   </span>
-                ))}
+                  <span className="text-[11.5px] font-semibold text-muted">Trusted by 10K+ Students Worldwide</span>
+                </span>
+                <span className="hidden h-4 w-px bg-soft sm:block" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-muted">
+                  <Heart size={13} className="text-primary" fill="currentColor" /> Learn Smarter, Not Harder
+                </span>
               </div>
             </div>
 
-            <div className="animate-fade-up relative" style={{ animationDelay: '180ms' }}>
-              <div
-                className="hero-glow absolute -inset-6 -z-10 rounded-[2.5rem] blur-2xl"
-                aria-hidden="true"
-              />
-              <div className="hero-panel hero-accent mb-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold shadow-lg">
-                <Sparkles size={12} className="animate-sparkle" /> A real preview of the Live Classroom
-              </div>
-              <div className="hero-panel animated-border shadow-brand-lg rounded-[1.75rem] p-2">
-                <LivePreview />
-              </div>
-              <div className="hero-float-card animate-float-soft pointer-events-none absolute -left-10 top-28 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur xl:flex">
-                <PictoIcon name="live" size={24} />
-                Live translated
-              </div>
-              <div
-                className="hero-float-card animate-float-soft pointer-events-none absolute -bottom-5 -right-5 z-10 hidden items-center gap-2 rounded-2xl border border-soft bg-surface-solid/95 px-3 py-2 text-[11px] font-bold text-ink shadow-lg backdrop-blur sm:flex"
-                style={{ animationDelay: '-2.6s' }}
-              >
-                <PictoIcon name="notes" size={24} />
-                Notes &amp; slides ready
-              </div>
+            <div className="animate-fade-up" style={{ animationDelay: '160ms' }}>
+              <HeroArt theme={theme} />
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-4 left-1/2 hidden -translate-x-1/2 sm:block">
+          <div className="home-hero-scroll">
             <a
               href="#how-it-works"
               aria-label="Scroll to how it works"
-              className="animate-bob pointer-events-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-soft bg-surface-solid/80 text-primary shadow-md backdrop-blur transition hover:border-lilac hover:text-primary-dark"
+              className="animate-bob inline-flex h-10 w-10 items-center justify-center rounded-full border border-soft bg-surface-solid/80 text-primary shadow-md backdrop-blur transition hover:border-lilac hover:text-primary-dark"
             >
-              <ChevronDown size={17} />
+              <ChevronDown size={18} />
             </a>
           </div>
         </section>

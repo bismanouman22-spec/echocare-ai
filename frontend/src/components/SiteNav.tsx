@@ -1,4 +1,4 @@
-import { ChevronDown, House, LayoutGrid, ShieldCheck } from 'lucide-react'
+import { ChevronDown, House, Info, LayoutGrid, Mail, ScrollText, Settings, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -26,16 +26,16 @@ const LEARNING_LINKS: FeatureLink[] = [
   { to: '/', label: 'Dashboard', description: 'Your study overview at a glance', picto: 'dashboard' },
 ]
 
-const QUICK_LINKS: { to: string; label: string }[] = [
-  { to: '/about', label: 'About' },
-  { to: '/contact', label: 'Contact' },
-  { to: '/terms', label: 'Terms' },
-  { to: '/privacy', label: 'Privacy' },
+const QUICK_LINKS: { to: string; label: string; Icon: typeof Info }[] = [
+  { to: '/about', label: 'About', Icon: Info },
+  { to: '/contact', label: 'Contact', Icon: Mail },
+  { to: '/terms', label: 'Terms', Icon: ScrollText },
+  { to: '/privacy', label: 'Privacy', Icon: ShieldCheck },
 ]
 
 export function SiteNav({
   className = '',
-  quickLinksClass = 'hidden lg:flex',
+  quickLinksClass = 'hidden xl:flex',
 }: {
   className?: string
   quickLinksClass?: string
@@ -95,8 +95,8 @@ export function SiteNav({
         to="/"
         onClick={() => setOpen(false)}
         aria-current={location.pathname === '/' ? 'page' : undefined}
-        className={`hidden items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition hover:bg-lavender hover:text-ink sm:inline-flex ${
-          location.pathname === '/' ? 'bg-lavender text-primary' : 'text-muted'
+        className={`hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold transition sm:inline-flex ${
+          location.pathname === '/' ? 'site-nav-active' : 'text-muted hover:bg-lavender hover:text-ink'
         }`}
       >
         <House size={14} aria-hidden="true" />
@@ -109,13 +109,14 @@ export function SiteNav({
         aria-expanded={open}
         aria-haspopup="true"
         aria-controls="site-features-menu"
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition hover:bg-lavender hover:text-ink ${
-          open ? 'bg-lavender text-primary' : 'text-muted'
+        aria-label="Features"
+        className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition sm:px-3.5 ${
+          open ? 'site-nav-active' : 'text-muted hover:bg-lavender hover:text-ink'
         }`}
       >
-        <LayoutGrid size={14} aria-hidden="true" />
-        Features
-        <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <LayoutGrid size={15} aria-hidden="true" />
+        <span className="hidden sm:inline">Features</span>
+        <ChevronDown size={14} aria-hidden="true" className={`hidden transition-transform duration-200 sm:block ${open ? 'rotate-180' : ''}`} />
       </button>
 
       <nav className={`${quickLinksClass} items-center gap-0.5`} aria-label="About, contact and policies">
@@ -127,10 +128,11 @@ export function SiteNav({
               to={item.to}
               onClick={() => setOpen(false)}
               aria-current={active ? 'page' : undefined}
-              className={`inline-flex items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[12px] font-semibold transition hover:bg-lavender hover:text-ink ${
-                active ? 'bg-lavender text-primary' : 'text-muted'
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition ${
+                active ? 'site-nav-active' : 'text-muted hover:bg-lavender hover:text-ink'
               }`}
             >
+              <item.Icon size={13} aria-hidden="true" />
               {item.label}
             </Link>
           )
@@ -139,11 +141,11 @@ export function SiteNav({
           to={adminHref}
           onClick={() => setOpen(false)}
           title="Admin Panel"
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[12px] font-semibold transition hover:bg-lavender hover:text-ink ${
-            location.pathname.startsWith('/admin') ? 'bg-lavender text-primary' : 'text-muted'
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition ${
+            location.pathname.startsWith('/admin') ? 'site-nav-active' : 'text-muted hover:bg-lavender hover:text-ink'
           }`}
         >
-          <ShieldCheck size={13} aria-hidden="true" />
+          <Settings size={13} aria-hidden="true" />
           Admin Panel
         </Link>
       </nav>
