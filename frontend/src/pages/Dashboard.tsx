@@ -21,14 +21,17 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
-import { HeroArt } from '../components/HeroArt'
+import { FloatingChatbot } from '../components/FloatingChatbot'
+import { LandingHero } from '../components/LandingHero'
 import { LanguagePair } from '../components/LanguagePair'
-import { PageHeader } from '../components/PageHeader'
 import { PictoIcon } from '../components/PictoIcon'
+import { ScrollProgress } from '../components/ScrollProgress'
+import { SiteFooter } from '../components/SiteFooter'
+import { SiteHeader } from '../components/SiteHeader'
 import { Alert, ProgressBar, Skeleton } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
 import { api } from '../lib/api'
 import { formatDateOnly, formatDuration, formatMinutes, formatShortDate, greeting } from '../lib/format'
 import { languageName } from '../lib/languages'
@@ -177,7 +180,6 @@ function ActivityChart({ days }: { days: { date: string; label: string; lectures
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const { theme } = useTheme()
   const [stats, setStats] = useState<Stats | null>(null)
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState('')
@@ -261,111 +263,44 @@ export default function Dashboard() {
       .slice(0, 6)
   }, [stats])
 
+  const heroStats = {
+    words: loading ? '—' : words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words),
+    sentences: loading ? '—' : String(stats?.segment_count ?? 0),
+    subjects: loading ? '—' : String(stats?.subjects.length ?? 0),
+  }
+
   return (
-    <div>
-      <PageHeader
-        title={`${greeting()}, ${firstName}`}
-        subtitle={today}
-        actions={
-          <>
-            <Link to="/library?upload=1" className="btn-ghost">
-              <PictoIcon name="audio" size={19} />
-              Upload recording
-            </Link>
-            <Link to="/live" className="btn-primary">
-              <PictoIcon name="live" size={19} />
-              Start live lecture
-            </Link>
-          </>
-        }
-      />
+    <div className="landing-root relative min-h-screen overflow-x-hidden bg-app text-ink">
+      <Ambient />
+      <ScrollProgress />
+      <SiteHeader />
+
+      <main className="relative z-10">
+        <LandingHero scrollTo="#dashboard-overview" stats={heroStats} />
+
+        <div id="dashboard-overview" className="relative mx-auto w-full max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:px-8">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">{today}</p>
+              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-ink">{greeting()}, {firstName}</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/library?upload=1" className="btn-ghost">
+                <PictoIcon name="audio" size={19} />
+                Upload recording
+              </Link>
+              <Link to="/live" className="btn-primary">
+                <PictoIcon name="live" size={19} />
+                Start live lecture
+              </Link>
+            </div>
+          </div>
 
       {error && (
         <Alert tone="bad" className="mb-5">
           {error}
         </Alert>
       )}
-
-      {/* Hero */}
-      <section className="hero-panel animated-border shadow-brand-lg calm-halo relative mb-6 overflow-hidden rounded-[30px] text-white">
-        <div className="hero-mesh" aria-hidden="true" />
-        <div className="hero-beam" aria-hidden="true" />
-        <div
-          className="animate-breathe pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full opacity-50 blur-3xl"
-          style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }}
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full opacity-40 blur-3xl"
-          style={{ background: 'radial-gradient(circle, var(--grad-a) 0%, transparent 70%)' }}
-          aria-hidden="true"
-        />
-        <div className="animate-spin-slow pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full border border-dashed border-white/10" aria-hidden="true" />
-
-        <div className="relative grid gap-7 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-9 lg:p-9">
-          <div className="max-w-2xl">
-            <div className="hero-rise hero-d1 flex flex-wrap items-center gap-2">
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[11px] font-semibold tracking-wide backdrop-blur-md">
-                <Sparkles size={13} className="animate-sparkle text-[color:var(--hero-accent)]" />
-                <span className="hero-accent">Your calm study space</span>
-              </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-70" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" />
-                </span>
-                Ready to listen
-              </span>
-            </div>
-
-            <h2 className="hero-rise hero-d2 mt-4 text-balance text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-[36px] lg:text-[40px]">
-              Everything from today&apos;s lecture,
-              <span className="text-gradient"> made simple.</span>
-            </h2>
-            <p className="hero-rise hero-d3 hero-accent mt-3.5 max-w-xl text-[13.5px] leading-7 opacity-80 sm:text-sm">
-              Record a class or upload an audio file. EchoCare writes the transcript, translates it, explains the
-              difficult parts and builds your notes and practice — automatically.
-            </p>
-
-            <div className="hero-rise hero-d4 mt-6 flex flex-wrap items-center gap-3">
-              <Link
-                to="/live"
-                className="group inline-flex items-center gap-2.5 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-[color:var(--hero-from)] shadow-[0_14px_34px_-12px_rgba(255,255,255,0.6)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-12px_rgba(255,255,255,0.8)]"
-              >
-                <PictoIcon name="live" size={24} className="transition-transform duration-300 group-hover:scale-110" />
-                Start live lecture
-                <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                to="/assistant"
-                className="group inline-flex items-center gap-2.5 rounded-2xl border border-white/20 bg-white/[0.09] px-5 py-3 text-sm font-bold text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-white/40 hover:bg-white/[0.16]"
-              >
-                <PictoIcon name="assistant" size={24} className="transition-transform duration-300 group-hover:scale-110" />
-                Ask Echo AI
-              </Link>
-            </div>
-
-            <div className="hero-rise hero-d5 hero-accent mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11.5px] font-medium opacity-75">
-              {['Live transcription & translation', 'Slides beside the transcript', 'Notes & flashcards automatically'].map((item) => (
-                <span key={item} className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 size={13} className="text-emerald-300" /> {item}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="hero-rise hero-d6">
-            <HeroArt
-              theme={theme}
-              stats={{
-                words: loading ? '—' : words >= 1000 ? `${(words / 1000).toFixed(1)}k` : String(words),
-                sentences: loading ? '—' : String(stats?.segment_count ?? 0),
-                subjects: loading ? '—' : String(stats?.subjects.length ?? 0),
-              }}
-            />
-          </div>
-        </div>
-      </section>
 
       {/* Stat cards */}
       <div className="stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -664,6 +599,11 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+        </div>
+      </main>
+
+      <SiteFooter />
+      <FloatingChatbot />
     </div>
   )
 }

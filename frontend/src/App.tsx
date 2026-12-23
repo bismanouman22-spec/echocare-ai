@@ -85,6 +85,8 @@ function Protected() {
     const target = `${location.pathname}${location.search}${location.hash}`
     return <Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />
   }
+  // Signed-in home shows the full landing-style dashboard without the app sidebar shell.
+  if (location.pathname === '/') return <Dashboard />
   return <Layout />
 }
 

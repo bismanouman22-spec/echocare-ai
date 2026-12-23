@@ -109,7 +109,7 @@ export function ThemePicker({ className = '' }: { className?: string }) {
         className="group inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-soft bg-surface2 pl-1.5 pr-2.5 text-xs font-semibold text-ink transition-colors hover:border-lilac hover:bg-lavender sm:pr-3"
       >
         <PictoIcon name="palette" size={26} className="transition-transform duration-300 group-hover:rotate-12" />
-        <span className="hidden max-w-[104px] truncate md:inline">{current.label}</span>
+        <span className="theme-picker-label hidden max-w-[104px] truncate md:inline">{current.label}</span>
         <span
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-2 ring-white/70"
           style={{ backgroundImage: `linear-gradient(135deg, ${current.accent[0]}, ${current.accent[1]})` }}
