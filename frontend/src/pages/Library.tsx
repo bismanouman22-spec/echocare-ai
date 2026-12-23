@@ -130,7 +130,7 @@ export default function Library() {
   const [savingMeta, setSavingMeta] = useState(false)
   const [reprocessing, setReprocessing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; title: string; kind: string } | null>(null)
   const [bookmarkBusy, setBookmarkBusy] = useState<number | 'new' | null>(null)
 
   const [audioUrl, setAudioUrl] = useState('')
@@ -378,7 +378,7 @@ export default function Library() {
 
   const closeDetail = () => {
     setSelectedId(null)
-    setConfirmDelete(false)
+    setDeleteTarget(null)
   }
 
   const saveMeta = async () => {
@@ -410,13 +410,16 @@ export default function Library() {
   }
 
   const deleteLecture = async () => {
-    if (!detail) return
+    if (!deleteTarget) return
+    const targetId = deleteTarget.id
     setDeleting(true)
     try {
-      await api(`/lectures/${detail.id}`, { method: 'DELETE' })
+      await api(`/lectures/${targetId}`, { method: 'DELETE' })
       showToast('Lecture deleted')
-      setConfirmDelete(false)
-      closeDetail()
+      setDeleteTarget(null)
+      if (detail?.id === targetId || selectedId === targetId) closeDetail()
+      setLectures((previous) => previous.filter((item) => item.id !== targetId))
+      setAllLectures((previous) => previous.filter((item) => item.id !== targetId))
       loadList(true)
       loadAll()
     } catch (err: any) {
@@ -726,13 +729,24 @@ export default function Library() {
                 >
                   <GraduationCap size={12} /> Tools
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => openLecture(lecture.id)}
-                  className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary-soft"
-                >
-                  Open <ArrowUpRight size={12} />
-                </button>
+                <div className="ml-auto flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={`Delete ${lecture.title}`}
+                    title="Delete saved lecture"
+                    onClick={() => setDeleteTarget({ id: lecture.id, title: lecture.title, kind: lecture.kind })}
+                    className="inline-flex cursor-pointer items-center rounded-lg p-1.5 text-muted transition hover:bg-bad-soft hover:text-bad"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openLecture(lecture.id)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary-soft"
+                  >
+                    Open <ArrowUpRight size={12} />
+                  </button>
+                </div>
               </div>
             </article>
           ))}
@@ -838,7 +852,7 @@ export default function Library() {
                 <button
                   type="button"
                   className="btn-danger ml-auto px-3 py-2 text-xs"
-                  onClick={() => setConfirmDelete(true)}
+                  onClick={() => setDeleteTarget({ id: detail.id, title: detail.title, kind: detail.kind })}
                 >
                   <Trash2 size={13} /> Delete lecture
                 </button>
@@ -1122,17 +1136,19 @@ export default function Library() {
       </Modal>
 
       <ConfirmDialog
-        open={confirmDelete}
-        title="Delete this lecture?"
+        open={deleteTarget !== null}
+        title="Delete this saved lecture?"
         message={
-          detail
-            ? `"${detail.title}" — including its transcript, translation, notes${detail.kind === 'recorded' ? ' and uploaded audio' : ''} — will be permanently removed. This cannot be undone.`
+          deleteTarget
+            ? `"${deleteTarget.title}" — including its transcript, translation, notes${deleteTarget.kind === 'recorded' ? ' and uploaded audio' : ''} — will be permanently removed. This cannot be undone.`
             : ''
         }
         confirmLabel="Delete lecture"
         busy={deleting}
         onConfirm={deleteLecture}
-        onCancel={() => setConfirmDelete(false)}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null)
+        }}
       />
 
       <UploadModal

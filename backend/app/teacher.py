@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .auth import (
     create_teacher_token,
     create_token,
-    current_super_admin,
+    current_admin,
     current_teacher,
     current_user,
     hash_password,
@@ -1863,7 +1863,7 @@ def _admin_teacher_payload(conn, row) -> dict:
 
 
 @router.get("/admin/teachers")
-async def admin_list_teachers(_admin: dict = Depends(current_super_admin)):
+async def admin_list_teachers(_admin: dict = Depends(current_admin)):
     conn = get_conn()
     try:
         rows = conn.execute("SELECT * FROM teacher_accounts ORDER BY created_at DESC, id DESC").fetchall()
@@ -1874,7 +1874,7 @@ async def admin_list_teachers(_admin: dict = Depends(current_super_admin)):
 
 
 @router.post("/admin/teachers")
-async def admin_create_teacher(body: AdminTeacherCreateBody, admin: dict = Depends(current_super_admin)):
+async def admin_create_teacher(body: AdminTeacherCreateBody, admin: dict = Depends(current_admin)):
     name = clean_text(body.name, 80)
     email = normalize_email(body.email)
     if len(name) < 2:
@@ -1905,7 +1905,7 @@ async def admin_create_teacher(body: AdminTeacherCreateBody, admin: dict = Depen
 
 
 @router.patch("/admin/teachers/{teacher_id}")
-async def admin_update_teacher(teacher_id: int, body: AdminTeacherUpdateBody, _admin: dict = Depends(current_super_admin)):
+async def admin_update_teacher(teacher_id: int, body: AdminTeacherUpdateBody, _admin: dict = Depends(current_admin)):
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM teacher_accounts WHERE id = ?", (teacher_id,)).fetchone()
@@ -1958,7 +1958,7 @@ async def admin_update_teacher(teacher_id: int, body: AdminTeacherUpdateBody, _a
 
 
 @router.delete("/admin/teachers/{teacher_id}")
-async def admin_delete_teacher(teacher_id: int, _admin: dict = Depends(current_super_admin)):
+async def admin_delete_teacher(teacher_id: int, _admin: dict = Depends(current_admin)):
     conn = get_conn()
     try:
         row = conn.execute("SELECT id FROM teacher_accounts WHERE id = ?", (teacher_id,)).fetchone()

@@ -1,44 +1,45 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
-import { PublicLayout } from './components/PublicLayout'
 import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
 import { useTeacherAuth } from './context/TeacherAuthContext'
 import { getAdminToken } from './lib/adminApi'
 import { getAdminTeacherToken } from './lib/teacherApi'
 import { TeacherShell } from './components/teacher/TeacherShell'
-import About from './pages/About'
-import AdminLogin from './pages/AdminLogin'
-import AdminPanel from './pages/AdminPanel'
-import Assistant from './pages/Assistant'
-import ClassTests from './pages/ClassTests'
-import { Contact } from './pages/Contact'
-import Dashboard from './pages/Dashboard'
-import Diary from './pages/Diary'
-import Languages from './pages/Languages'
-import Library from './pages/Library'
-import LiveClassroom from './pages/LiveClassroom'
-import Login from './pages/Login'
-import NotFound from './pages/NotFound'
-import Notes from './pages/Notes'
-import Planner from './pages/Planner'
-import { Privacy } from './pages/Privacy'
-import SearchPage from './pages/SearchPage'
-import Settings from './pages/Settings'
-import StudentTracker from './pages/StudentTracker'
-import { Terms } from './pages/Terms'
-import TeacherLiveClass from './pages/teacher/TeacherLiveClass'
-import TeacherLogin from './pages/teacher/TeacherLogin'
-import TeacherOverview from './pages/teacher/TeacherOverview'
-import TeacherSecurity from './pages/teacher/TeacherSecurity'
-import TeacherStudents from './pages/teacher/TeacherStudents'
-import TeacherSubjects from './pages/teacher/TeacherSubjects'
-import TeacherTests from './pages/teacher/TeacherTests'
-import Tools from './pages/Tools'
-import { Translate } from './pages/Translate'
-import Welcome from './pages/Welcome'
+
+const PublicLayout = lazy(() => import('./components/PublicLayout').then((m) => ({ default: m.PublicLayout })))
+const About = lazy(() => import('./pages/About'))
+const AdminLogin = lazy(() => import('./pages/AdminLogin'))
+const AdminPanel = lazy(() => import('./pages/AdminPanel'))
+const Assistant = lazy(() => import('./pages/Assistant'))
+const ClassTests = lazy(() => import('./pages/ClassTests'))
+const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.Contact })))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Diary = lazy(() => import('./pages/Diary'))
+const Languages = lazy(() => import('./pages/Languages'))
+const Library = lazy(() => import('./pages/Library'))
+const LiveClassroom = lazy(() => import('./pages/LiveClassroom'))
+const Login = lazy(() => import('./pages/Login'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+const Notes = lazy(() => import('./pages/Notes'))
+const Planner = lazy(() => import('./pages/Planner'))
+const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })))
+const SearchPage = lazy(() => import('./pages/SearchPage'))
+const Settings = lazy(() => import('./pages/Settings'))
+const StudentTracker = lazy(() => import('./pages/StudentTracker'))
+const Terms = lazy(() => import('./pages/Terms').then((m) => ({ default: m.Terms })))
+const TeacherLiveClass = lazy(() => import('./pages/teacher/TeacherLiveClass'))
+const TeacherLogin = lazy(() => import('./pages/teacher/TeacherLogin'))
+const TeacherOverview = lazy(() => import('./pages/teacher/TeacherOverview'))
+const TeacherSecurity = lazy(() => import('./pages/teacher/TeacherSecurity'))
+const TeacherStudents = lazy(() => import('./pages/teacher/TeacherStudents'))
+const TeacherSubjects = lazy(() => import('./pages/teacher/TeacherSubjects'))
+const TeacherTests = lazy(() => import('./pages/teacher/TeacherTests'))
+const Tools = lazy(() => import('./pages/Tools'))
+const Translate = lazy(() => import('./pages/Translate').then((m) => ({ default: m.Translate })))
+const Welcome = lazy(() => import('./pages/Welcome'))
 
 const PUBLIC_PATHS = ['/about', '/privacy', '/terms', '/contact']
 
@@ -139,7 +140,8 @@ function TeacherProtected() {
 export default function App() {
   return (
     <AssistantProvider>
-      <Routes>
+      <Suspense fallback={<Splash />}>
+        <Routes>
         <Route
           path="/login"
           element={
@@ -183,7 +185,8 @@ export default function App() {
           <Route path="/terms" element={<Terms />} />
           <Route path="*" element={<NotFound />} />
         </Route>
-      </Routes>
+        </Routes>
+      </Suspense>
     </AssistantProvider>
   )
 }

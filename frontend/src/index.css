@@ -2703,6 +2703,23 @@ html[data-mode="light"] .ambient-star { opacity: 0 !important; }
   background: transparent;
 }
 
+/* ------------------------------------------------------------ performance */
+/* The ambient wallpaper keeps only static soft light + lightweight twinkle stars;
+   this avoids continuously repainting full-screen blur filters. */
+.ambient-glow {
+  animation: none;
+  filter: none;
+  opacity: 0.85;
+}
+.ambient-star {
+  animation-duration: 6s;
+}
+@media (max-width: 900px) {
+  .ambient-star {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------ reduced motion */
 
 @media (prefers-reduced-motion: reduce) {

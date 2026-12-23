@@ -33,7 +33,10 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AdminClasses } from '../components/AdminClasses'
+import { AdminLectures } from '../components/AdminLectures'
 import { AdminLiveClass } from '../components/AdminLiveClass'
+import { AdminTeachers } from '../components/AdminTeachers'
 import { AdminMessages } from '../components/AdminMessages'
 import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
@@ -66,18 +69,37 @@ import type {
   AdminUser,
 } from '../lib/types'
 
-type TabKey = 'overview' | 'users' | 'classroom' | 'messages' | 'chats' | 'tracker' | 'diary' | 'languages' | 'admins'
+type TabKey =
+  | 'overview'
+  | 'users'
+  | 'teachers'
+  | 'lectures'
+  | 'classes'
+  | 'classroom'
+  | 'messages'
+  | 'chats'
+  | 'tracker'
+  | 'diary'
+  | 'languages'
+  | 'admins'
 
-const TABS: { key: TabKey; label: string; sub: string; picto: PictoName }[] = [
-  { key: 'overview', label: 'Overview', sub: 'Platform summary', picto: 'adminOverview' },
-  { key: 'users', label: 'Users', sub: 'All registered students', picto: 'adminUsers' },
-  { key: 'classroom', label: 'Live Class', sub: 'Teacher console & slide broadcast', picto: 'adminClassroom' },
-  { key: 'messages', label: 'Messages', sub: 'Contact form inbox', picto: 'adminMessages' },
-  { key: 'chats', label: 'Chats', sub: 'Echo AI conversations', picto: 'adminChats' },
-  { key: 'tracker', label: 'Student Tracker', sub: 'Mood check-ins & journals', picto: 'adminTracker' },
-  { key: 'diary', label: 'Study Diary', sub: 'Quizzes, tasks & deadlines', picto: 'adminDiary' },
-  { key: 'languages', label: 'Languages', sub: 'Lecture & translation languages', picto: 'adminLanguages' },
-  { key: 'admins', label: 'Admins', sub: 'Admin & super admin accounts', picto: 'adminAdmins' },
+type TabGroup = 'Overview' | 'Manage' | 'Community' | 'Insights' | 'System'
+
+const TAB_GROUPS: TabGroup[] = ['Overview', 'Manage', 'Community', 'Insights', 'System']
+
+const TABS: { key: TabKey; label: string; sub: string; picto: PictoName; group: TabGroup }[] = [
+  { key: 'overview', label: 'Overview', sub: 'Platform summary', picto: 'adminOverview', group: 'Overview' },
+  { key: 'users', label: 'Students', sub: 'Student accounts & activity', picto: 'adminUsers', group: 'Manage' },
+  { key: 'teachers', label: 'Teachers', sub: 'Teacher accounts & access', picto: 'adminTeachers', group: 'Manage' },
+  { key: 'lectures', label: 'Lectures', sub: 'All saved lectures', picto: 'adminLectures', group: 'Manage' },
+  { key: 'classes', label: 'Classrooms', sub: 'Live class sessions', picto: 'adminClasses', group: 'Manage' },
+  { key: 'classroom', label: 'Live Class', sub: 'Broadcast slides to students', picto: 'adminClassroom', group: 'Manage' },
+  { key: 'messages', label: 'Messages', sub: 'Contact form inbox', picto: 'adminMessages', group: 'Community' },
+  { key: 'chats', label: 'Chats', sub: 'Echo AI conversations', picto: 'adminChats', group: 'Community' },
+  { key: 'tracker', label: 'Student Tracker', sub: 'Mood check-ins & journals', picto: 'adminTracker', group: 'Insights' },
+  { key: 'diary', label: 'Study Diary', sub: 'Quizzes, tasks & deadlines', picto: 'adminDiary', group: 'Insights' },
+  { key: 'languages', label: 'Languages', sub: 'Lecture & translation languages', picto: 'adminLanguages', group: 'System' },
+  { key: 'admins', label: 'Admins', sub: 'Admin & super admin accounts', picto: 'adminAdmins', group: 'System' },
 ]
 
 const DUE_TONE_CHIP: Record<string, string> = {
@@ -157,7 +179,7 @@ function AdminSidebar({
   onSignOut: () => void
 }) {
   const isSuper = profile.role === 'super_admin'
-  const visibleTabs = TABS.filter((item) => item.key !== 'admins' || isSuper)
+  const visibleTabs = TABS
   return (
     <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
       <div
@@ -174,31 +196,39 @@ function AdminSidebar({
 
       <div className="mx-4 h-px shrink-0 bg-white/10" />
 
-      <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Monitor</p>
-        <div className="space-y-1">
-          {visibleTabs.map((item) => {
-            const active = tab === item.key
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => onSelect(item.key)}
-                className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
-                  active
-                    ? 'bg-brand-r text-white shadow-brand'
-                    : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
-                }`}
-              >
-                <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{item.label}</span>
-                  <span className={`block truncate text-[10.5px] ${active ? 'text-white/75' : 'sidebar-accent opacity-45'}`}>{item.sub}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
+      <nav className="relative mt-3 flex-1 space-y-2 overflow-y-auto px-3 pb-4">
+        {TAB_GROUPS.map((group) => {
+          const items = visibleTabs.filter((item) => item.group === group)
+          if (!items.length) return null
+          return (
+            <div key={group}>
+              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">{group}</p>
+              <div className="space-y-1">
+                {items.map((item) => {
+                  const active = tab === item.key
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => onSelect(item.key)}
+                      className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-all duration-200 ${
+                        active
+                          ? 'bg-brand-r text-white shadow-brand'
+                          : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
+                      }`}
+                    >
+                      <PictoIcon name={item.picto} size={25} className="transition-transform duration-200 group-hover:scale-110" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{item.label}</span>
+                        <span className={`block truncate text-[10.5px] ${active ? 'text-white/75' : 'sidebar-accent opacity-45'}`}>{item.sub}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
 
         <div className="mt-4">
           <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Workspaces</p>
@@ -221,8 +251,8 @@ function AdminSidebar({
           </p>
           <p className="mt-1 text-[11px] leading-5 sidebar-accent opacity-55">
             {isSuper
-              ? 'You have full rights: manage students, admin accounts and languages, monitor every study diary, and open the Teacher Panel from Workspaces.'
-              : 'Admins manage student accounts, monitor moods, journals and study diaries, and can open the Teacher Panel from Workspaces.'}
+              ? 'Full access: manage students, teachers, lectures, classrooms, admin accounts and languages, monitor every study diary, and open the Teacher Panel from Workspaces.'
+              : 'Full management access: manage students, teachers, lectures, classrooms, admin accounts and languages, monitor study diaries, and open the Teacher Panel from Workspaces.'}
           </p>
         </div>
       </nav>
@@ -271,7 +301,8 @@ export default function AdminPanel() {
   const [trackerView, setTrackerView] = useState<'moods' | 'journals'>('moods')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const profile = getAdminProfile() ?? { name: 'Administrator', email: 'admin@echocare.ai', role: 'admin' }
-  const canManageAdmins = profile.role === 'super_admin'
+  const isSuper = profile.role === 'super_admin'
+  const canManageAdmins = true
   useRevealOnScroll('main.admin-main', tab)
 
   useEffect(() => {
@@ -801,7 +832,8 @@ export default function AdminPanel() {
       else loadJournals()
     } else if (tab === 'diary') loadDiary()
     else if (tab === 'languages') loadLanguages()
-    else if (tab === 'classroom' || tab === 'messages') setSectionRefresh((value) => value + 1)
+    else if (tab === 'classroom' || tab === 'messages' || tab === 'teachers' || tab === 'lectures' || tab === 'classes')
+      setSectionRefresh((value) => value + 1)
     else loadAdmins()
   }
 
@@ -935,12 +967,12 @@ export default function AdminPanel() {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <span
               className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold sm:inline-flex ${
-                canManageAdmins
+                isSuper
                   ? 'border-amber-400/40 bg-amber-400/15 text-amber-600'
                   : 'border-soft bg-primary-soft text-primary-dark'
               }`}
             >
-              {canManageAdmins ? <Crown size={12} /> : <ShieldCheck size={12} />} {canManageAdmins ? 'Super admin' : 'Admin'}
+              {isSuper ? <Crown size={12} /> : <ShieldCheck size={12} />} {isSuper ? 'Super admin' : 'Admin'}
             </span>
             <Link to="/teacher" className="btn-soft hidden px-3.5 py-2 text-xs sm:inline-flex" title="Open the Teacher Panel with your admin session">
               <PictoIcon name="teacherPanel" size={20} /> Teacher Panel
@@ -962,7 +994,10 @@ export default function AdminPanel() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">
                     {tab === 'overview' && 'Admin Overview'}
-                    {tab === 'users' && 'All Users'}
+                    {tab === 'users' && 'All Students'}
+                    {tab === 'teachers' && 'Teachers'}
+                    {tab === 'lectures' && 'Lectures'}
+                    {tab === 'classes' && 'Classrooms'}
                     {tab === 'classroom' && 'Live Class'}
                     {tab === 'messages' && 'Contact Messages'}
                     {tab === 'chats' && 'All Chats'}
@@ -978,6 +1013,9 @@ export default function AdminPanel() {
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">
                   {tab === 'overview' && 'A live snapshot of EchoCare AI — users, conversations, mood check-ins, journals and study diary deadlines.'}
                   {tab === 'users' && 'Add, edit or remove student accounts and review their activity across the platform.'}
+                  {tab === 'teachers' && 'Create and manage teacher accounts, reset passwords, deactivate access or remove teachers.'}
+                  {tab === 'lectures' && 'Every live and recorded lecture saved by students — review transcripts and delete lectures when needed.'}
+                  {tab === 'classes' && 'Monitor every classroom started by admins and teachers, see who is live and end any running class.'}
                   {tab === 'classroom' &&
                     'Open a presentation from your desktop, start the class, and every student in Live Classroom receives the deck and follows your slides automatically.'}
                   {tab === 'messages' && 'Messages sent through the public Contact Us form — review, resolve and clean up the inbox.'}
@@ -988,7 +1026,7 @@ export default function AdminPanel() {
                     (canManageAdmins
                       ? 'Add or remove the languages students can use for live translation, recordings and AI notes.'
                       : 'Languages students can use for live translation, recordings and AI notes. Only super admins can add or remove languages.')}
-                  {tab === 'admins' && 'Super admins have full rights — manage admin accounts and languages. Regular admins manage students and view monitoring data.'}
+                  {tab === 'admins' && 'Every admin has full access to manage students, teachers, lectures, classrooms, languages and admin accounts.'}
                 </p>
               </div>
               <Link to="/" className="btn-soft hidden px-3.5 py-2 text-xs sm:inline-flex">
@@ -2337,11 +2375,11 @@ export default function AdminPanel() {
                       Only the admin accounts listed below can sign in at{' '}
                       <span className="font-semibold text-ink">/admin/login</span>. Any other email sees{' '}
                       <span className="font-semibold text-ink">“Access Denied. Only authorized admins allowed.”</span>{' '}
-                      <span className="font-semibold text-ink">Super admins</span> have all rights — they manage admin accounts and
-                      languages on top of student management. <span className="font-semibold text-ink">Admins</span> can manage
-                      students and view monitoring data, but cannot manage admins or change languages. Server-configured admins are
-                      super admins and stay locked. Additional admins you add below can sign in immediately and can be promoted,
-                      demoted or removed at any time.
+                      <span className="font-semibold text-ink">Every admin</span> has full access to manage students, teachers,
+                      lectures, classrooms, languages, monitor activity and manage admin accounts.{' '}
+                      <span className="font-semibold text-ink">Super admins</span> hold the same full rights and are the
+                      server-configured accounts that stay locked. Additional admins you add below can sign in immediately and can
+                      be promoted, demoted or removed at any time.
                     </p>
                   </div>
                   <button type="button" className="btn-primary shrink-0 px-3.5 py-2 text-xs" onClick={openAddAdmin}>
@@ -2484,6 +2522,15 @@ export default function AdminPanel() {
                 </div>
               </div>
             )}
+            {/* ============ TEACHERS ============ */}
+            {tab === 'teachers' && <AdminTeachers notify={notify} refreshKey={sectionRefresh} />}
+
+            {/* ============ LECTURES ============ */}
+            {tab === 'lectures' && <AdminLectures notify={notify} refreshKey={sectionRefresh} />}
+
+            {/* ============ CLASSROOMS ============ */}
+            {tab === 'classes' && <AdminClasses notify={notify} refreshKey={sectionRefresh} />}
+
             {/* ============ LIVE CLASS (teacher console) ============ */}
             {tab === 'classroom' && <AdminLiveClass notify={notify} refreshKey={sectionRefresh} />}
 

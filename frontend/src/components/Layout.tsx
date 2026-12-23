@@ -25,20 +25,33 @@ interface NavEntry {
 
 const SECTIONS: { title: string; items: NavEntry[] }[] = [
   {
-    title: 'Workspace',
+    title: 'Overview',
+    items: [{ to: '/', label: 'Dashboard', picto: 'dashboard', end: true }],
+  },
+  {
+    title: 'Classroom',
     items: [
-      { to: '/', label: 'Dashboard', picto: 'dashboard', end: true },
       { to: '/live', label: 'Live Classroom', picto: 'live' },
+      { to: '/library', label: 'Lecture Library', picto: 'library' },
       { to: '/tests', label: 'Class Tests', picto: 'tests' },
       { to: '/translate', label: 'Translate', picto: 'translate' },
-      { to: '/library', label: 'Lecture Library', picto: 'library' },
-      { to: '/notes', label: 'AI Notes', picto: 'notes' },
+    ],
+  },
+  {
+    title: 'Study & AI',
+    items: [
       { to: '/assistant', label: 'Echo AI Assistant', picto: 'assistant' },
+      { to: '/notes', label: 'AI Notes', picto: 'notes' },
       { to: '/tools', label: 'Study Tools', picto: 'tools' },
+      { to: '/search', label: 'Search & Bookmarks', picto: 'search' },
+    ],
+  },
+  {
+    title: 'Planning & Progress',
+    items: [
       { to: '/planner', label: 'Study Planner', picto: 'planner' },
       { to: '/diary', label: 'Study Diary', picto: 'diary' },
       { to: '/tracker', label: 'Student Tracker', picto: 'tracker' },
-      { to: '/search', label: 'Search & Bookmarks', picto: 'search' },
     ],
   },
   {
@@ -271,7 +284,7 @@ export function Layout() {
       )}
 
       <div className={`relative transition-[padding] duration-300 ease-out ${collapsed ? 'lg:pl-[78px]' : 'lg:pl-64'}`}>
-        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="header-live sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-soft bg-app/70 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}

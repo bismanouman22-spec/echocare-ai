@@ -29,13 +29,26 @@ export interface TeacherOutletContext {
   notify: TeacherNotify
 }
 
-const NAV: { to: string; label: string; sub: string; picto: PictoName; end?: boolean }[] = [
-  { to: '/teacher', label: 'Overview', sub: 'Today at a glance', picto: 'teacherOverview', end: true },
-  { to: '/teacher/live', label: 'Live Class', sub: 'Present & project slides', picto: 'teacherLive' },
-  { to: '/teacher/students', label: 'Students', sub: 'Gmail enrollment & invites', picto: 'teacherStudents' },
-  { to: '/teacher/subjects', label: 'Subjects', sub: 'Classes you teach', picto: 'teacherSubjects' },
-  { to: '/teacher/tests', label: 'Tests', sub: 'Create, publish & grade', picto: 'teacherTests' },
-  { to: '/teacher/security', label: 'Security', sub: 'Password & sessions', picto: 'teacherSecurity' },
+const NAV_GROUPS: { title: string; items: { to: string; label: string; sub: string; picto: PictoName; end?: boolean }[] }[] = [
+  {
+    title: 'Teaching',
+    items: [
+      { to: '/teacher', label: 'Overview', sub: 'Today at a glance', picto: 'teacherOverview', end: true },
+      { to: '/teacher/live', label: 'Live Class', sub: 'Present & project slides', picto: 'teacherLive' },
+      { to: '/teacher/subjects', label: 'Subjects', sub: 'Classes you teach', picto: 'teacherSubjects' },
+    ],
+  },
+  {
+    title: 'Students & Assessment',
+    items: [
+      { to: '/teacher/students', label: 'Students', sub: 'Gmail enrollment & invites', picto: 'teacherStudents' },
+      { to: '/teacher/tests', label: 'Tests', sub: 'Create, publish & grade', picto: 'teacherTests' },
+    ],
+  },
+  {
+    title: 'Account',
+    items: [{ to: '/teacher/security', label: 'Security', sub: 'Password & sessions', picto: 'teacherSecurity' }],
+  },
 ]
 
 const PAGE_TITLES: Record<string, string> = {
@@ -82,36 +95,42 @@ function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mx-4 h-px shrink-0 bg-white/10" />
 
       <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-teal-200/50">Workspace</p>
-        <div className="space-y-1">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.9)]'
-                    : 'text-teal-50/75 hover:bg-white/[0.07] hover:text-white'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{item.label}</span>
-                    <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'text-teal-100/45'}`}>
-                      {item.sub}
-                    </span>
-                  </span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </div>
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title}>
+            <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-teal-200/50">
+              {group.title}
+            </p>
+            <div className="space-y-1">
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
+                      isActive
+                        ? 'bg-gradient-to-r from-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_-8px_rgba(20,184,166,0.9)]'
+                        : 'text-teal-50/75 hover:bg-white/[0.07] hover:text-white'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{item.label}</span>
+                        <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'text-teal-100/45'}`}>
+                          {item.sub}
+                        </span>
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
 
         <div className={`mt-4 rounded-2xl border p-3.5 ${viaAdmin ? 'border-amber-300/25 bg-amber-300/[0.08]' : 'border-teal-300/15 bg-teal-300/[0.07]'}`}>
           <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${viaAdmin ? 'text-amber-100' : 'text-teal-100'}`}>
@@ -193,7 +212,8 @@ export function TeacherShell() {
     return () => window.clearTimeout(id)
   }, [toast])
 
-  const basePath = NAV.map((item) => item.to)
+  const basePath = NAV_GROUPS.flatMap((group) => group.items)
+    .map((item) => item.to)
     .filter((path) => (path === '/teacher' ? location.pathname === path : location.pathname.startsWith(path)))
     .sort((a, b) => b.length - a.length)[0]
   const pageTitle = PAGE_TITLES[basePath ?? '/teacher'] ?? 'Teacher Panel'

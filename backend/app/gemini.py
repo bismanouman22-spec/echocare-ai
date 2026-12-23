@@ -384,6 +384,32 @@ Respond ONLY with JSON in this shape: {{"segments": ["sentence 1", "sentence 2"]
     return pieces
 
 
+async def transcribe_voice(audio_base64: str, mime_type: str) -> str:
+    """Transcribe a short spoken chat message, keeping the speaker's own language."""
+    mime = AUDIO_MIME_MAP.get(mime_type.lower(), mime_type.lower() or "audio/webm")
+    prompt = """You are EchoCare AI's voice input transcriber.
+The attached audio is a student speaking a message to their study assistant.
+- Detect the language automatically and write the transcript in that language's own script.
+- Keep names, numbers and technical terms as spoken.
+- Do not answer the message, do not translate, add no commentary or quotes.
+- If there is no understandable speech, return exactly: NO_SPEECH
+Respond with plain text only."""
+    raw = await _request(
+        [
+            {"inline_data": {"mime_type": mime, "data": audio_base64}},
+            {"text": prompt},
+        ],
+        temperature=0.0,
+        max_output=2048,
+        timeout=90,
+        json_mode=False,
+    )
+    text = (raw or "").strip().strip('"').strip()
+    if text.upper() == "NO_SPEECH" or text.lower() == "no speech":
+        return ""
+    return " ".join(text.split())
+
+
 # ----------------------------------------------------------------- AI assistant
 
 async def chat_reply(messages: list[dict], lecture_title: str = "", lecture_transcript: str = "") -> str:

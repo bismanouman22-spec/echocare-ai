@@ -473,6 +473,69 @@ async def stop_classroom(_admin: dict = Depends(current_admin)):
     return {"ok": True, "active": False}
 
 
+# ------------------------------------------------------------------ admin classroom overview
+
+
+@router_api.get("/admin/classrooms")
+async def admin_list_classrooms(_admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM classroom_sessions ORDER BY created_at DESC, id DESC LIMIT 100").fetchall()
+        teachers = {
+            row["id"]: row for row in conn.execute("SELECT id, name, email FROM teacher_accounts").fetchall()
+        }
+        sessions = []
+        for row in rows:
+            teacher_id = row["teacher_id"] or 0
+            teacher = teachers.get(teacher_id) if teacher_id else None
+            snapshot = session_snapshot(row)
+            sessions.append(
+                {
+                    "id": row["id"],
+                    "title": row["title"],
+                    "teacher_id": teacher_id,
+                    "teacher_name": (teacher["name"] if teacher else (row["admin_name"] or "Administrator")),
+                    "teacher_email": (teacher["email"] if teacher else (row["admin_email"] or "")),
+                    "class_name": row["class_name"] or "",
+                    "status": row["status"],
+                    "total_slides": row["total_slides"] or 0,
+                    "slide_index": row["slide_index"] or 0,
+                    "deck_name": row["deck_name"],
+                    "created_at": row["created_at"],
+                    "ended_at": row["ended_at"],
+                    "viewers": _viewers_for_session(snapshot) if row["status"] == "active" else 0,
+                }
+            )
+    finally:
+        conn.close()
+    active = sum(1 for item in sessions if item["status"] == "active")
+    return {"sessions": sessions, "active": active, "total": len(sessions)}
+
+
+@router_api.post("/admin/classrooms/{session_id}/end")
+async def admin_end_classroom(session_id: int, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM classroom_sessions WHERE id = ?", (session_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Class session not found.")
+        if row["status"] == "active":
+            conn.execute(
+                "UPDATE classroom_sessions SET status = 'ended', ended_at = ? WHERE id = ?",
+                (now_iso(), session_id),
+            )
+            conn.commit()
+    finally:
+        conn.close()
+    if row["status"] == "active":
+        try:
+            speech_store.reset(session_id)
+        except Exception:
+            pass
+        await hub.broadcast({"type": "class_ended", "session_id": session_id, "teacher_id": row["teacher_id"] or 0})
+    return {"ok": True, "id": session_id, "active": False}
+
+
 # ------------------------------------------------------------------ teacher live class
 
 

@@ -865,3 +865,58 @@ export interface StudentTestResult {
   show_results: boolean
   review?: StudentTestReviewItem[]
 }
+
+export interface AdminTeacher {
+  id: number
+  name: string
+  email: string
+  school: string
+  phone: string
+  is_active: boolean
+  must_change_password: boolean
+  last_login_at: string | null
+  created_at: string
+  student_count: number
+  subject_count: number
+  test_count: number
+  created_by: string
+}
+
+export interface AdminLecture {
+  id: number
+  user_id: number
+  title: string
+  subject: string
+  source_lang: string
+  target_lang: string
+  kind: string
+  status: string
+  duration_seconds: number
+  created_at: string
+  segment_count: number
+  user_name: string
+  user_email: string
+  has_audio: boolean
+}
+
+export interface AdminClassSession {
+  id: number
+  title: string
+  teacher_id: number
+  teacher_name: string
+  teacher_email: string
+  class_name: string
+  status: string
+  total_slides: number
+  slide_index: number
+  deck_name: string
+  created_at: string
+  ended_at: string | null
+  viewers: number
+}
+
+export interface AdminClassroomsResponse {
+  sessions: AdminClassSession[]
+  active: number
+  total: number
+}

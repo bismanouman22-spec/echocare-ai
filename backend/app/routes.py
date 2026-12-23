@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hmac
 import json
 import logging
@@ -17,7 +18,6 @@ from .auth import (
     create_admin_token,
     create_token,
     current_admin,
-    current_super_admin,
     current_user,
     hash_password,
     verify_password,
@@ -636,6 +636,11 @@ async def delete_lecture(lecture_id: int, user: dict = Depends(current_user)):
     try:
         row = _owned_lecture(conn, lecture_id, user["id"])
         audio_path = _row_get(row, "audio_path", "")
+        conn.execute("DELETE FROM segments WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("DELETE FROM flashcards WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("DELETE FROM bookmarks WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("UPDATE conversations SET lecture_id = NULL WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("UPDATE diary_entries SET lecture_id = NULL WHERE lecture_id = ?", (lecture_id,))
         conn.execute("DELETE FROM lectures WHERE id = ?", (lecture_id,))
         conn.commit()
     finally:
@@ -1043,6 +1048,33 @@ def _format_page_context(context) -> str:
             lines.append("Recent live lecture transcript (original → translation):\n" + "\n".join(cleaned_lines))
 
     return "\n\n".join(lines)[:14_000]
+
+
+@router.post("/assistant/transcribe")
+async def transcribe_chat_voice(
+    file: UploadFile = File(...),
+    _user: dict = Depends(current_user),
+):
+    content_type = (file.content_type or "audio/webm").split(";")[0].strip().lower()
+    if content_type and not (content_type.startswith("audio/") or content_type in ("video/webm", "application/octet-stream")):
+        raise HTTPException(400, "Please send an audio recording.")
+    if content_type in ("video/webm", "application/octet-stream"):
+        content_type = "audio/webm"
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "The recording was empty. Please try again.")
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Voice messages must be shorter than 2 minutes.")
+    try:
+        text = await gemini.transcribe_voice(base64.b64encode(data).decode("ascii"), content_type)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Voice transcription failed: %s", exc)
+        raise HTTPException(502, "Could not understand the recording right now. Please try again.")
+    if not text:
+        raise HTTPException(422, "No speech was detected in that recording. Please speak a little closer to the microphone.")
+    return {"text": text}
 
 
 @router.post("/assistant/quick")
@@ -2485,6 +2517,69 @@ async def admin_reminder_list(_admin: dict = Depends(current_admin)):
     return {"reminders": reminders, "count": len(reminders)}
 
 
+# ---------------------------------------------------------------- admin lectures
+
+@router.get("/admin/lectures")
+async def admin_list_lectures(_admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """SELECT l.id, l.user_id, l.title, l.subject, l.source_lang, l.target_lang, l.kind, l.status,
+                      l.duration_seconds, l.created_at, l.audio_path,
+                      u.name AS user_name, u.email AS user_email,
+                      (SELECT COUNT(*) FROM segments s WHERE s.lecture_id = l.id) AS segment_count
+               FROM lectures l
+               LEFT JOIN users u ON u.id = l.user_id
+               ORDER BY l.created_at DESC, l.id DESC"""
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "id": row["id"],
+            "user_id": row["user_id"],
+            "title": row["title"],
+            "subject": row["subject"] or "",
+            "source_lang": row["source_lang"],
+            "target_lang": row["target_lang"],
+            "kind": row["kind"],
+            "status": row["status"],
+            "duration_seconds": row["duration_seconds"] or 0,
+            "created_at": row["created_at"],
+            "segment_count": row["segment_count"] or 0,
+            "user_name": row["user_name"] or "Deleted student",
+            "user_email": row["user_email"] or "",
+            "has_audio": bool(row["audio_path"]),
+        }
+        for row in rows
+    ]
+
+
+@router.delete("/admin/lectures/{lecture_id}")
+async def admin_delete_lecture(lecture_id: int, _admin: dict = Depends(current_admin)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM lectures WHERE id = ?", (lecture_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Lecture not found")
+        audio_path = _row_get(row, "audio_path", "")
+        conn.execute("DELETE FROM segments WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("DELETE FROM flashcards WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("DELETE FROM bookmarks WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("UPDATE conversations SET lecture_id = NULL WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("UPDATE diary_entries SET lecture_id = NULL WHERE lecture_id = ?", (lecture_id,))
+        conn.execute("DELETE FROM lectures WHERE id = ?", (lecture_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    if audio_path:
+        try:
+            (UPLOAD_DIR / audio_path).unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Could not remove audio file for deleted lecture %s", lecture_id)
+    return {"ok": True, "id": lecture_id}
+
+
 # ---------------------------------------------------------------- admin languages
 
 LANGUAGE_CODE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
@@ -2518,7 +2613,7 @@ async def admin_list_languages(_admin: dict = Depends(current_admin)):
 
 
 @router.post("/admin/languages")
-async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(current_super_admin)):
+async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(current_admin)):
     code = body.code.strip()
     name = body.name.strip()
     native = body.native.strip() or name
@@ -2556,7 +2651,7 @@ async def admin_add_language(body: AdminLanguageBody, _admin: dict = Depends(cur
 
 
 @router.delete("/admin/languages/{code}")
-async def admin_delete_language(code: str, _admin: dict = Depends(current_super_admin)):
+async def admin_delete_language(code: str, _admin: dict = Depends(current_admin)):
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM languages WHERE lower(code) = lower(?)", (code.strip(),)).fetchone()
@@ -2611,7 +2706,7 @@ def _admin_account_dict(row) -> dict:
 
 
 @router.get("/admin/admins")
-async def list_admins(_admin: dict = Depends(current_super_admin)):
+async def list_admins(_admin: dict = Depends(current_admin)):
     admins = [
         {
             "id": None,
@@ -2634,7 +2729,7 @@ async def list_admins(_admin: dict = Depends(current_super_admin)):
 
 
 @router.post("/admin/admins")
-async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_super_admin)):
+async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_admin)):
     name = body.name.strip()
     email = _clean_student_email(body.email)
     password = body.password
@@ -2667,7 +2762,7 @@ async def add_admin(body: AdminAccountCreateBody, admin: dict = Depends(current_
 
 
 @router.patch("/admin/admins/{admin_id}")
-async def update_admin_role(admin_id: int, body: AdminAccountRoleBody, admin: dict = Depends(current_super_admin)):
+async def update_admin_role(admin_id: int, body: AdminAccountRoleBody, admin: dict = Depends(current_admin)):
     role = _clean_admin_role(body.role)
     conn = get_conn()
     try:
@@ -2690,7 +2785,7 @@ async def update_admin_role(admin_id: int, body: AdminAccountRoleBody, admin: di
 
 
 @router.delete("/admin/admins/{admin_id}")
-async def delete_admin(admin_id: int, admin: dict = Depends(current_super_admin)):
+async def delete_admin(admin_id: int, admin: dict = Depends(current_admin)):
     conn = get_conn()
     try:
         row = conn.execute("SELECT * FROM admins WHERE id = ?", (admin_id,)).fetchone()

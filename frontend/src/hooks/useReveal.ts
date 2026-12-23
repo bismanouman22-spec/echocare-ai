@@ -27,33 +27,22 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const observed = new WeakSet<HTMLElement>()
-    const pending = new Set<HTMLElement>()
     const io =
       !reduce && 'IntersectionObserver' in window
         ? new IntersectionObserver(
             (entries) => {
-              entries.forEach((entry) => {
+              for (const entry of entries) {
                 if (entry.isIntersecting) reveal(entry.target as HTMLElement)
-              })
+              }
             },
-            { threshold: 0.06, rootMargin: '0px 0px -5% 0px' },
+            { threshold: 0.05, rootMargin: '0px 0px -4% 0px' },
           )
         : null
 
     function reveal(el: HTMLElement) {
-      pending.delete(el)
       io?.unobserve(el)
       if (el.classList.contains('is-visible')) return
       el.classList.add('is-visible')
-    }
-
-    function revealIfInView(el: HTMLElement) {
-      if (!el.isConnected) {
-        pending.delete(el)
-        return
-      }
-      const rect = el.getBoundingClientRect()
-      if (rect.top <= window.innerHeight + 40 && rect.bottom >= -40) reveal(el)
     }
 
     const observe = (el: HTMLElement) => {
@@ -63,58 +52,55 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
         reveal(el)
         return
       }
-      pending.add(el)
       io.observe(el)
-      revealIfInView(el)
     }
 
-    const scan = () => {
-      root.querySelectorAll<HTMLElement>('[data-reveal]').forEach(observe)
-      root.querySelectorAll<HTMLElement>(AUTO_SELECTOR).forEach((el) => {
-        if (observed.has(el) || skipAuto(el)) return
-        if (!el.classList.contains('auto-reveal')) {
-          el.classList.add('auto-reveal')
-          const parent = el.parentElement
-          if (parent) {
-            const siblings = Array.from(parent.children).filter((child) => child.classList.contains('auto-reveal'))
-            const index = Math.max(0, siblings.indexOf(el))
-            el.style.setProperty('--reveal-delay', `${Math.min(index, 5) * 70}ms`)
-          }
+    const handleAuto = (el: HTMLElement) => {
+      if (observed.has(el) || skipAuto(el)) return
+      if (!el.classList.contains('auto-reveal')) {
+        el.classList.add('auto-reveal')
+        const parent = el.parentElement
+        if (parent) {
+          const siblings = Array.from(parent.children).filter((child) => child.classList.contains('auto-reveal'))
+          const index = Math.max(0, siblings.indexOf(el))
+          el.style.setProperty('--reveal-delay', `${Math.min(index, 5) * 70}ms`)
         }
-        observe(el)
-      })
+      }
+      observe(el)
     }
 
-    let checkFrame = 0
-    const scheduleCheck = () => {
-      if (checkFrame) return
-      checkFrame = requestAnimationFrame(() => {
-        checkFrame = 0
-        pending.forEach(revealIfInView)
-      })
+    const process = (scope: Element) => {
+      if (scope.matches('[data-reveal]')) observe(scope as HTMLElement)
+      scope.querySelectorAll<HTMLElement>('[data-reveal]').forEach(observe)
+      if (scope.matches(AUTO_SELECTOR)) handleAuto(scope as HTMLElement)
+      scope.querySelectorAll<HTMLElement>(AUTO_SELECTOR).forEach(handleAuto)
     }
 
-    scan()
+    process(root)
 
     let scanFrame = 0
-    const scheduleScan = () => {
-      if (scanFrame) return
+    const added = new Set<Element>()
+    const mutationObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType === 1) added.add(node as Element)
+        }
+      }
+      if (!added.size || scanFrame) return
       scanFrame = requestAnimationFrame(() => {
         scanFrame = 0
-        scan()
+        const batch = Array.from(added)
+        added.clear()
+        for (const node of batch) {
+          if (node.isConnected) process(node)
+        }
       })
-    }
-    const mutationObserver = new MutationObserver(scheduleScan)
+    })
     mutationObserver.observe(root, { childList: true, subtree: true })
-    window.addEventListener('scroll', scheduleCheck, { passive: true })
-    window.addEventListener('resize', scheduleCheck)
 
     return () => {
-      if (checkFrame) cancelAnimationFrame(checkFrame)
       if (scanFrame) cancelAnimationFrame(scanFrame)
       mutationObserver.disconnect()
-      window.removeEventListener('scroll', scheduleCheck)
-      window.removeEventListener('resize', scheduleCheck)
       io?.disconnect()
     }
   }, [rootSelector, key])

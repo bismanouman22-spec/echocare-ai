@@ -7,10 +7,13 @@ import {
   Hand,
   Languages as LanguagesIcon,
   Maximize2,
+  Mic,
   Minus,
   RotateCcw,
   Send,
   Sparkles,
+  Square,
+  Volume2,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -20,6 +23,7 @@ import { useEffectiveAssistantContext } from '../context/AssistantContext'
 import type { AssistantPageContext } from '../context/AssistantContext'
 import { useLanguages } from '../context/LanguageContext'
 import { api } from '../lib/api'
+import { useVoiceChat } from '../hooks/useVoiceChat'
 import { Markdown } from './Markdown'
 import { Alert, Spinner } from './ui'
 
@@ -131,6 +135,7 @@ export function FloatingChatbot() {
   const [error, setError] = useState('')
   const [copiedId, setCopiedId] = useState<number | null>(null)
   const [hydratedKey, setHydratedKey] = useState<string | null>(null)
+  const [voiceIds, setVoiceIds] = useState<Set<number>>(() => new Set())
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
@@ -138,6 +143,8 @@ export function FloatingChatbot() {
   const fabRef = useRef<HTMLButtonElement | null>(null)
   const copyTimer = useRef<number | null>(null)
   const greetedRef = useRef(false)
+  const sendVoiceRef = useRef<(text: string) => void>(() => {})
+  const voice = useVoiceChat({ onTranscript: (text) => sendVoiceRef.current(text) })
 
   // Greet the visitor once per session, then fade away so it never blocks page content.
   useEffect(() => {
@@ -188,6 +195,8 @@ export function FloatingChatbot() {
     setError('')
     setSending(false)
     setView('closed')
+    setVoiceIds(new Set())
+    voice.stopSpeaking()
     if (!storageKey) {
       setHydratedKey(null)
       return
@@ -236,9 +245,11 @@ export function FloatingChatbot() {
   )
 
   const closeWidget = useCallback(() => {
+    if (voice.recording) voice.cancelRecording()
+    voice.stopSpeaking()
     setView('closed')
     window.setTimeout(() => fabRef.current?.focus(), 60)
-  }, [])
+  }, [voice])
 
   useEffect(() => {
     if (view === 'closed') return
@@ -254,7 +265,7 @@ export function FloatingChatbot() {
     return () => window.removeEventListener('keydown', handler)
   }, [view, closeWidget])
 
-  const sendMessage = async (rawText?: string) => {
+  const sendMessage = async (rawText?: string, options?: { voice?: boolean }) => {
     if (!user) return
     const content = (rawText ?? input).trim()
     if (!content || sending) return
@@ -290,6 +301,10 @@ export function FloatingChatbot() {
           { id: baseId + 1, role: 'assistant', content: reply },
         ]
       })
+      if (options?.voice) {
+        setVoiceIds((previous) => new Set(previous).add(baseId))
+        window.setTimeout(() => voice.toggleSpeak(reply, `float-${baseId + 1}`), 60)
+      }
     } catch (err: any) {
       setMessages((previous) => previous.filter((message) => message.id !== tempId))
       setInput(content)
@@ -311,8 +326,14 @@ export function FloatingChatbot() {
     }
   }
 
+  sendVoiceRef.current = (text: string) => {
+    void sendMessage(text, { voice: true })
+  }
+
   const clearChat = () => {
     if (sending) return
+    voice.stopSpeaking()
+    setVoiceIds(new Set())
     setMessages([])
     setError('')
     setInput('')
@@ -568,6 +589,11 @@ export function FloatingChatbot() {
                             </div>
                           )}
                         </div>
+                        {isUser && voiceIds.has(message.id) && (
+                          <div className="mt-1 flex items-center justify-end gap-1 text-[10px] font-semibold text-muted">
+                            <Mic size={10} /> Voice message
+                          </div>
+                        )}
                         {!isUser && message.id > 0 && (
                           <div className="mt-1 flex items-center gap-1.5">
                             <button
@@ -582,6 +608,24 @@ export function FloatingChatbot() {
                               ) : (
                                 <>
                                   <Copy size={10} /> Copy
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => voice.toggleSpeak(message.content, `float-${message.id}`)}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition hover:bg-lavender hover:text-primary ${
+                                voice.speakingId === `float-${message.id}` ? 'text-primary-dark' : 'text-muted'
+                              }`}
+                              aria-label={voice.speakingId === `float-${message.id}` ? 'Stop reading reply' : 'Listen to reply'}
+                            >
+                              {voice.speakingId === `float-${message.id}` ? (
+                                <>
+                                  <Square size={9} /> Stop
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 size={10} /> Listen
                                 </>
                               )}
                             </button>
@@ -617,12 +661,23 @@ export function FloatingChatbot() {
                 {error}
               </Alert>
             )}
+            {voice.voiceError && (
+              <Alert tone="bad" className="mb-2" onDismiss={voice.clearVoiceError}>
+                {voice.voiceError}
+              </Alert>
+            )}
             <div className="flex items-end gap-2">
               <textarea
                 ref={inputRef}
                 rows={1}
                 className="input max-h-28 min-h-[42px] flex-1 resize-none py-2.5 text-[13px]"
-                placeholder="Ask about this page or any study topic…"
+                placeholder={
+                  voice.recording
+                    ? 'Recording… tap the red button to send'
+                    : voice.transcribing
+                      ? 'Transcribing your voice message…'
+                      : 'Ask about this page or any study topic…'
+                }
                 aria-label="Message Echo AI"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
@@ -632,13 +687,39 @@ export function FloatingChatbot() {
                     void sendMessage()
                   }
                 }}
-                disabled={sending}
+                disabled={sending || voice.recording}
               />
+              <button
+                type="button"
+                className={`h-[42px] w-[42px] shrink-0 rounded-xl px-0 ${
+                  voice.recording
+                    ? 'inline-flex cursor-pointer items-center justify-center bg-bad text-white shadow-md transition hover:opacity-90'
+                    : 'btn-soft h-[42px] w-[42px] px-0'
+                }`}
+                onClick={voice.toggleRecording}
+                disabled={!user || sending || voice.transcribing || !voice.recordingSupported}
+                aria-label={voice.recording ? 'Stop recording and send voice message' : 'Record a voice message'}
+                title={
+                  voice.recordingSupported
+                    ? voice.recording
+                      ? 'Stop and send voice message'
+                      : 'Speak a voice message'
+                    : 'Voice recording is not supported in this browser'
+                }
+              >
+                {voice.transcribing ? (
+                  <Spinner size={15} />
+                ) : voice.recording ? (
+                  <Square size={13} />
+                ) : (
+                  <Mic size={15} />
+                )}
+              </button>
               <button
                 type="button"
                 className="btn-primary h-[42px] w-[42px] shrink-0 px-0"
                 onClick={() => void sendMessage()}
-                disabled={sending || !input.trim()}
+                disabled={sending || voice.recording || !input.trim()}
                 aria-label="Send message"
                 title="Send message"
               >
@@ -646,7 +727,13 @@ export function FloatingChatbot() {
               </button>
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-muted">
-              <span className="truncate">Enter to send · Shift+Enter for a new line</span>
+              <span className="truncate">
+                {voice.recording
+                  ? `Recording ${String(Math.floor(voice.seconds / 60)).padStart(2, '0')}:${String(voice.seconds % 60).padStart(2, '0')} — tap the red button to send`
+                  : voice.transcribing
+                    ? 'Transcribing your voice message…'
+                    : 'Enter to send · Tap the mic to speak'}
+              </span>
               <Link
                 to="/assistant"
                 onClick={() => setView('closed')}

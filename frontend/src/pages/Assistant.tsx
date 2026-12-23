@@ -10,13 +10,17 @@ import {
   Lightbulb,
   MessageSquarePlus,
   MessageSquareText,
+  Mic,
   Pencil,
   Plus,
   Search,
   Send,
   Sparkles,
+  Square,
   Trash2,
   UserRound,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,6 +32,7 @@ import { Alert, ConfirmDialog, Skeleton, Spinner } from '../components/ui'
 import { api } from '../lib/api'
 import { formatShortDate, initials } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
+import { useVoiceChat } from '../hooks/useVoiceChat'
 import type { ChatMessage, ChatResponse, ConversationDetail, ConversationSummary, LectureSummary } from '../lib/types'
 
 const GENERAL_SUGGESTIONS = [
@@ -45,6 +50,15 @@ const LECTURE_SUGGESTIONS = [
 ]
 
 const GENERAL_TITLE = 'New conversation'
+const AUTO_VOICE_KEY = 'echocare.assistant.voiceReplies'
+
+function readAutoVoice(): boolean {
+  try {
+    return localStorage.getItem(AUTO_VOICE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 export default function Assistant() {
   const { user } = useAuth()
@@ -69,10 +83,24 @@ export default function Assistant() {
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [renamingBusy, setRenamingBusy] = useState(false)
+  const [autoVoice, setAutoVoiceState] = useState(readAutoVoice)
+  const [voiceIds, setVoiceIds] = useState<Set<number>>(() => new Set())
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const copyTimer = useRef<number | null>(null)
+  const sendVoiceRef = useRef<(text: string) => void>(() => {})
+
+  const voice = useVoiceChat({ onTranscript: (text) => sendVoiceRef.current(text) })
+
+  const setAutoVoice = (next: boolean) => {
+    setAutoVoiceState(next)
+    try {
+      localStorage.setItem(AUTO_VOICE_KEY, next ? '1' : '0')
+    } catch {
+      /* storage unavailable */
+    }
+  }
 
   const loadConversations = useCallback(async (silent = false) => {
     if (!silent) setConvsLoading(true)
@@ -133,6 +161,8 @@ export default function Assistant() {
 
   const selectConversation = async (id: number) => {
     if (sending) return
+    voice.stopSpeaking()
+    setVoiceIds(new Set())
     setHistoryOpen(false)
     setError('')
     setCurrentId(id)
@@ -161,6 +191,8 @@ export default function Assistant() {
 
   const startNewChat = () => {
     if (sending) return
+    voice.stopSpeaking()
+    setVoiceIds(new Set())
     setHistoryOpen(false)
     setCurrentId(null)
     setConversation(null)
@@ -193,7 +225,7 @@ export default function Assistant() {
     }
   }
 
-  const sendMessage = async (rawText?: string) => {
+  const sendMessage = async (rawText?: string, options?: { voice?: boolean }) => {
     const content = (rawText ?? input).trim()
     if (!content || sending) return
     if (content.length > 4000) {
@@ -218,6 +250,7 @@ export default function Assistant() {
       created_at: new Date().toISOString(),
     }
     setMessages((previous) => [...previous, optimistic])
+    if (options?.voice) setVoiceIds((previous) => new Set(previous).add(tempId))
     setInput('')
     setSending(true)
 
@@ -248,6 +281,18 @@ export default function Assistant() {
         const withoutTemp = previous.filter((message) => message.id !== tempId)
         return [...withoutTemp, response.user_message, response.assistant_message]
       })
+      if (options?.voice) {
+        setVoiceIds((previous) => {
+          const next = new Set(previous)
+          next.delete(tempId)
+          next.add(response.user_message.id)
+          return next
+        })
+      }
+      if (options?.voice || autoVoice) {
+        const replyKey = `msg-${response.assistant_message.id}`
+        window.setTimeout(() => voice.toggleSpeak(response.assistant_message.content, replyKey), 60)
+      }
       setConversation((previous) =>
         previous ? { ...previous, ...response.conversation } : previous,
       )
@@ -261,6 +306,12 @@ export default function Assistant() {
       loadConversations(true)
     } catch (err: any) {
       setMessages((previous) => previous.filter((message) => message.id !== tempId))
+      setVoiceIds((previous) => {
+        if (!previous.has(tempId)) return previous
+        const next = new Set(previous)
+        next.delete(tempId)
+        return next
+      })
       setInput(content)
       setError(err?.message ?? 'Echo AI could not answer right now. Please try again.')
       if (conversationId && !currentId) loadConversations(true)
@@ -268,6 +319,10 @@ export default function Assistant() {
       setSending(false)
       inputRef.current?.focus()
     }
+  }
+
+  sendVoiceRef.current = (text: string) => {
+    void sendMessage(text, { voice: true })
   }
 
   const deleteConversation = async () => {
@@ -463,26 +518,46 @@ export default function Assistant() {
                 </div>
               </div>
 
-              <div className="inline-flex shrink-0 self-start rounded-xl bg-surface2 p-1 sm:self-auto">
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <div className="inline-flex shrink-0 rounded-xl bg-surface2 p-1">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('general')}
+                    disabled={sending}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      mode === 'general' ? 'bg-surface-solid text-ink shadow-sm' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    <Sparkles size={12} /> General tutor
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('lecture')}
+                    disabled={sending}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      mode === 'lecture' ? 'bg-surface-solid text-ink shadow-sm' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    <FileText size={12} /> Ask My Lecture
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => switchMode('general')}
-                  disabled={sending}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    mode === 'general' ? 'bg-surface-solid text-ink shadow-sm' : 'text-muted hover:text-ink'
+                  onClick={() => {
+                    const next = !autoVoice
+                    setAutoVoice(next)
+                    if (!next) voice.stopSpeaking()
+                  }}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold transition ${
+                    autoVoice
+                      ? 'border-primary/40 bg-primary-soft text-primary-dark'
+                      : 'border-soft bg-surface2 text-muted hover:text-ink'
                   }`}
+                  aria-pressed={autoVoice}
+                  title="Read assistant replies out loud automatically"
                 >
-                  <Sparkles size={12} /> General tutor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode('lecture')}
-                  disabled={sending}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    mode === 'lecture' ? 'bg-surface-solid text-ink shadow-sm' : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  <FileText size={12} /> Ask My Lecture
+                  {autoVoice ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                  {autoVoice ? 'Auto voice on' : 'Auto voice off'}
                 </button>
               </div>
             </div>
@@ -600,8 +675,13 @@ export default function Assistant() {
                             <Markdown content={message.content} />
                           )}
                         </div>
-                        <div className={`mt-1 flex items-center gap-2 text-[10px] text-muted ${isUser ? 'justify-end' : ''}`}>
+                        <div className={`mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted ${isUser ? 'justify-end' : ''}`}>
                           <span>{formatShortDate(message.created_at)}</span>
+                          {isUser && voiceIds.has(message.id) && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-1.5 py-0.5 text-[9.5px] font-bold text-primary-dark">
+                              <Mic size={9} /> Voice message
+                            </span>
+                          )}
                           {!isUser && message.id > 0 && (
                             <button
                               type="button"
@@ -615,6 +695,26 @@ export default function Assistant() {
                               ) : (
                                 <>
                                   <Copy size={11} /> Copy
+                                </>
+                              )}
+                            </button>
+                          )}
+                          {!isUser && message.id > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => voice.toggleSpeak(message.content, `msg-${message.id}`)}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold transition hover:bg-lavender hover:text-primary ${
+                                voice.speakingId === `msg-${message.id}` ? 'text-primary-dark' : ''
+                              }`}
+                              aria-label={voice.speakingId === `msg-${message.id}` ? 'Stop reading reply' : 'Listen to reply'}
+                            >
+                              {voice.speakingId === `msg-${message.id}` ? (
+                                <>
+                                  <Square size={10} /> Stop
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 size={11} /> Listen
                                 </>
                               )}
                             </button>
@@ -653,15 +753,24 @@ export default function Assistant() {
                 {error}
               </Alert>
             )}
+            {voice.voiceError && (
+              <Alert tone="bad" className="mb-3" onDismiss={voice.clearVoiceError}>
+                {voice.voiceError}
+              </Alert>
+            )}
             <div className="flex items-end gap-2">
               <textarea
                 ref={inputRef}
                 className="input max-h-40 min-h-[46px] flex-1 resize-none py-3"
                 rows={1}
                 placeholder={
-                  mode === 'lecture' && activeLecture
-                    ? `Ask a question about "${activeLecture.title}"…`
-                    : 'Ask Echo AI anything — concepts, translations, vocabulary, summaries…'
+                  voice.recording
+                    ? 'Recording your voice message… tap the red button to send'
+                    : voice.transcribing
+                      ? 'Transcribing your voice message…'
+                      : mode === 'lecture' && activeLecture
+                        ? `Ask a question about "${activeLecture.title}"…`
+                        : 'Ask Echo AI anything — concepts, translations, vocabulary, summaries…'
                 }
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
@@ -671,14 +780,40 @@ export default function Assistant() {
                     sendMessage()
                   }
                 }}
-                disabled={sending}
+                disabled={sending || voice.recording}
                 aria-label="Message Echo AI"
               />
               <button
                 type="button"
+                className={`h-[46px] w-[46px] shrink-0 rounded-xl px-0 ${
+                  voice.recording
+                    ? 'inline-flex cursor-pointer items-center justify-center bg-bad text-white shadow-md transition hover:opacity-90'
+                    : 'btn-soft h-[46px] w-[46px] px-0'
+                }`}
+                onClick={voice.toggleRecording}
+                disabled={sending || voice.transcribing || !voice.recordingSupported}
+                aria-label={voice.recording ? 'Stop recording and send voice message' : 'Record a voice message'}
+                title={
+                  voice.recordingSupported
+                    ? voice.recording
+                      ? 'Stop and send voice message'
+                      : 'Speak a voice message'
+                    : 'Voice recording is not supported in this browser'
+                }
+              >
+                {voice.transcribing ? (
+                  <Spinner size={16} />
+                ) : voice.recording ? (
+                  <Square size={14} />
+                ) : (
+                  <Mic size={16} />
+                )}
+              </button>
+              <button
+                type="button"
                 className="btn-primary h-[46px] w-[46px] shrink-0 px-0"
                 onClick={() => sendMessage()}
-                disabled={sending || !input.trim()}
+                disabled={sending || voice.recording || !input.trim()}
                 aria-label="Send message"
                 title="Send message"
               >
@@ -686,7 +821,13 @@ export default function Assistant() {
               </button>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-muted">
-              <span>Enter to send · Shift+Enter for a new line</span>
+              <span>
+                {voice.recording
+                  ? `Recording ${String(Math.floor(voice.seconds / 60)).padStart(2, '0')}:${String(voice.seconds % 60).padStart(2, '0')} — tap the red button to send`
+                  : voice.transcribing
+                    ? 'Transcribing your voice message…'
+                    : 'Enter to send · Shift+Enter for a new line · Tap the mic to speak'}
+              </span>
               {messages.length > 0 && (
                 <Link to="/notes" className="inline-flex items-center gap-1 font-semibold text-primary hover:text-primary-dark">
                   <BookOpenCheck size={11} /> Turn lectures into notes
