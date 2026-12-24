@@ -1747,7 +1747,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
   function speakReply(text: string, options?: { silent?: boolean }): void {
     const clean = cleanForSpeech(text).slice(0, 700)
-    if (!clean || options?.silent || !voiceSynthesisSupported()) {
+    if (!clean || options?.silent || !enabledRef.current || !voiceSynthesisSupported()) {
       speakingRef.current = false
       resumeListeningIfPossible()
       return
@@ -2043,6 +2043,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     if (target.kind === 'navigate') {
       return performNavigate(target.path, target.label, target.auth, ctx)
     }
+    if (target.kind === 'features-menu') return openFeaturesMenu()
     const clicked = await performClickByTarget(target.target)
     if (clicked.ok) return { reply: `Clicked ${clicked.label}.`, tone: 'ok' }
     return { reply: `I couldn't find ${target.target} on this page.`, tone: 'bad' }
@@ -2244,6 +2245,32 @@ export function useVoiceAssistant(): VoiceAssistantState {
     return { reply: `I couldn't find ${target} on this page.`, tone: 'bad' }
   }
 
+  async function openFeaturesMenu(): Promise<ExecutionResult> {
+    const toggle = Array.from(document.querySelectorAll<HTMLElement>('[data-site-features-toggle]')).find(isVisible)
+    if (toggle) {
+      if (toggle.getAttribute('aria-expanded') !== 'true') {
+        toggle.click()
+        await sleep(180)
+      }
+      if (!document.getElementById('site-features-menu')) {
+        return { reply: "I couldn't open the Features menu.", tone: 'bad' }
+      }
+      return { reply: 'Opened the Features menu.', tone: 'ok' }
+    }
+    const menuToggle = Array.from(document.querySelectorAll<HTMLElement>('.menu-toggle')).find(isVisible)
+    if (menuToggle) {
+      const drawer = document.getElementById('site-menu-drawer')
+      if (!drawer?.classList.contains('is-open')) {
+        menuToggle.click()
+        await sleep(420)
+      }
+      if (document.getElementById('site-menu-drawer')?.classList.contains('is-open')) {
+        return { reply: 'Opened the menu with all features.', tone: 'ok' }
+      }
+    }
+    return { reply: "I couldn't find the Features menu on this page.", tone: 'bad' }
+  }
+
   async function executeSingle(rawCommand: string): Promise<ExecutionResult> {
     const rt = runtimeRef.current
     const ctx = currentContext()
@@ -2262,6 +2289,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
         return { reply: HELP_MESSAGE, tone: 'ok', holdMs: 7500 }
       case 'navigate':
         return performNavigate(command.path, command.label, command.auth, ctx)
+      case 'open-features':
+        return openFeaturesMenu()
       case 'open-section': {
         const nav = performNavigate(command.path, command.label, command.auth, ctx)
         if (nav.tone !== 'ok') return nav
@@ -2538,8 +2567,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
       case 'disable': {
         disableVoice()
         return {
-          reply: 'Voice assistant muted. Click the microphone button to turn it back on.',
+          reply: 'Voice assistant turned off. Say Hey Echo or use the voice button to turn it back on.',
           tone: 'ok',
+          speak: false,
         }
       }
       case 'enable': {

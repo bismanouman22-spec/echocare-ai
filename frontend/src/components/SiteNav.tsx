@@ -110,6 +110,7 @@ export function SiteNav({
         aria-haspopup="true"
         aria-controls="site-features-menu"
         aria-label="Features"
+        data-site-features-toggle
         className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition sm:px-3.5 ${
           open ? 'site-nav-active' : 'text-muted hover:bg-lavender hover:text-ink'
         }`}

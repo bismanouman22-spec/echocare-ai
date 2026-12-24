@@ -15,6 +15,7 @@ export type NavigationAuth = 'public' | 'student' | 'teacher' | 'admin'
 export type ResolvedTarget =
   | { kind: 'navigate'; path: string; label: string; auth: NavigationAuth }
   | { kind: 'click'; target: string; label: string }
+  | { kind: 'features-menu'; label: string }
 
 export type ClassAction = 'start' | 'end' | 'pause' | 'resume' | 'join'
 
@@ -24,6 +25,7 @@ export type VoiceCommand =
   | { kind: 'navigate'; path: string; label: string; auth: NavigationAuth }
   | { kind: 'open-section'; path: string; label: string; auth: NavigationAuth; section: string }
   | { kind: 'click'; target: string }
+  | { kind: 'open-features' }
   | { kind: 'open-fallback'; target: string }
   | { kind: 'fill'; text: string; field?: string }
   | { kind: 'clear-input'; field?: string }
@@ -188,7 +190,20 @@ function click(target: string, label = target): ResolvedTarget {
   return { kind: 'click', target, label }
 }
 
-const ABOUT_ALIASES = ['about', 'about us', 'about page', 'about echocare', 'about echocare ai', 'features', 'home features']
+const ABOUT_ALIASES = ['about', 'about us', 'about page', 'about echocare', 'about echocare ai']
+const FEATURES_ALIASES = [
+  'features',
+  'feature',
+  'features menu',
+  'feature menu',
+  'features tab',
+  'feature tab',
+  'site features',
+  'home features',
+  'all features',
+  'explore features',
+  'features list',
+]
 const CONTACT_ALIASES = ['contact', 'contact us', 'contact page', 'contact support', 'support page', 'support']
 const PRIVACY_ALIASES = ['privacy', 'privacy policy', 'privacy page']
 const TERMS_ALIASES = ['terms', 'terms and conditions', 'terms conditions', 'terms of service', 'terms page']
@@ -456,6 +471,7 @@ export function resolveTarget(rawTarget: string, ctx: VoiceCommandContext): Reso
   if (TEACHER_PANEL_ALIASES.includes(t)) return navigate('/teacher', 'Teacher Panel', 'teacher')
   if (LOGIN_ALIASES.includes(t)) return navigate('/login', 'Login', 'public')
   if (REGISTER_ALIASES.includes(t)) return navigate('/login?mode=register', 'Create Account', 'public')
+  if (FEATURES_ALIASES.includes(t)) return { kind: 'features-menu', label: 'Features' }
   if (ABOUT_ALIASES.includes(t)) return navigate('/about', 'About', 'public')
   if (CONTACT_ALIASES.includes(t)) return navigate('/contact', 'Contact Us', 'public')
   if (PRIVACY_ALIASES.includes(t)) return navigate('/privacy', 'Privacy Policy', 'public')
@@ -494,6 +510,7 @@ function targetToCommand(target: ResolvedTarget): VoiceCommand {
   if (target.kind === 'navigate') {
     return { kind: 'navigate', path: target.path, label: target.label, auth: target.auth }
   }
+  if (target.kind === 'features-menu') return { kind: 'open-features' }
   return { kind: 'click', target: target.target }
 }
 
@@ -565,7 +582,9 @@ export function parseVoiceCommand(raw: string, ctx: VoiceCommandContext): VoiceC
   const text = normalizePhrase(input)
 
   if (
-    /^(?:stop listening|stop voice|stop the voice assistant|turn off (?:the )?voice(?: assistant)?|voice off|mute|mute the voice|mute voice|mute assistant|mute yourself|go to sleep|sleep|stop assistant)$/.test(text)
+    /^(?:stop listening|stop voice(?: assistant)?|stop (?:the )?(?:voice )?assistant|stop yourself|(?:turn|switch|shut|power) yourself (?:off|down)|turn (?:yourself|your self|you|it|this) off|(?:turn|switch|shut|power) (?:the )?(?:voice(?: assistant)?|assistant) off|shut (?:yourself )?off|(?:turn|switch|shut|power) off(?: (?:the )?(?:voice(?: assistant)?|assistant))?|disable(?: (?:the )?(?:voice(?: assistant)?|assistant)| yourself)?|deactivate(?: yourself| (?:the )?(?:voice )?assistant)?|voice off|mute(?: (?:the )?(?:voice(?: assistant)?|assistant|yourself))?|go to sleep|sleep|shutdown|power down)$/.test(
+      text,
+    )
   ) {
     return { kind: 'disable' }
   }
