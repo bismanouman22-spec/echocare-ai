@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { LegalDoc, type LegalSection } from '../components/LegalDoc'
+import { PrivacyHighlights } from '../components/PrivacyHighlights'
 
 const SECTIONS: LegalSection[] = [
   {
@@ -61,10 +62,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Live classes are hosted by a teacher through the <strong>Admin Panel</strong>. When a teacher starts a class,
-          the presentation they selected (PDF or PowerPoint) is uploaded to our server and shared with students who
-          are signed in to the Live Classroom while the class is running. Every slide change the teacher makes is
-          broadcast in real time so your screen follows the teacher's.
+          Live classes are hosted by a teacher through the separate <strong>Teacher Panel</strong>. When a teacher
+          starts a class, the presentation they selected (PDF or PowerPoint) is uploaded to our server and shared with
+          students who are signed in to the Live Classroom while the class is running. Every slide change the teacher
+          makes is broadcast in real time so your screen follows the teacher's.
         </p>
         <ul>
           <li>The shared deck is visible only to signed-in students during an active class session.</li>
@@ -86,8 +87,8 @@ const SECTIONS: LegalSection[] = [
             needed to operate, secure and troubleshoot the service.
           </li>
           <li>
-            <strong>Local browser storage</strong> — your sign-in token, admin token (if you sign in to the Admin
-            Panel), theme and language preferences, and slide decks you import into your browser's local slide library
+            <strong>Local browser storage</strong> — your student, teacher or admin sign-in token, theme and language
+            preferences, test draft answers, and slide decks you import into your browser's local slide library
             (stored in IndexedDB on your device).
           </li>
           <li>
@@ -129,17 +130,28 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Google Gemini</strong> — content you send for AI processing (lecture text, prompts, text to
-            translate, notes) is sent to Google's Gemini API to generate the response. Do not submit sensitive personal
+            <strong>Google Gemini</strong> — content you send for AI processing (lecture text, transcripts, prompts,
+            uploaded lecture audio, voice assistant and voice chat clips, and text to translate or summarize) is sent
+            to Google's Gemini API to generate the response or transcript. Do not submit sensitive personal
             information you do not want processed by an AI provider.
           </li>
           <li>
-            <strong>Hosting & infrastructure</strong> — the web frontend and backend API are hosted on cloud platforms
-            (Vercel and Railway), which process request data on our behalf.
+            <strong>Text-to-speech providers</strong> — Google Translate TTS, Microsoft Edge TTS and Gemini TTS receive
+            text (not your microphone audio) to generate spoken replies.
           </li>
           <li>
-            <strong>Browser speech services</strong> — live captions and Read Aloud may use your browser's built-in
-            Web Speech API, which can involve your device manufacturer or browser provider.
+            <strong>Hosting &amp; infrastructure</strong> — the web frontend runs on Vercel and the backend, SQLite
+            database and uploaded files run on Railway in Amsterdam. Both platforms process request data and logs on
+            our behalf.
+          </li>
+          <li>
+            <strong>Browser speech services</strong> — live captions, teacher speech and dictation use your browser's
+            built-in Web Speech API, which can involve your device manufacturer or browser provider (for example
+            Google in Chrome or Microsoft in Edge).
+          </li>
+          <li>
+            <strong>Gmail SMTP (optional)</strong> — if configured, sends teacher enrolment invitation emails. When it
+            is not configured, EchoCare opens a prefilled Gmail compose window instead.
           </li>
         </ul>
         <p>These providers process data only to deliver the service and under their own security and privacy commitments.</p>
@@ -148,18 +160,19 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: 'admin-panel',
-    title: 'Admin Panel & who can see your data',
+    title: 'Admin Panel, Teacher Panel & who can see your data',
     body: (
       <>
         <p>
-          EchoCare AI has a password-protected <strong>Admin Panel</strong> used by teachers and administrators. There
-          are two administrator roles:
+          EchoCare AI has a password-protected <strong>Admin Panel</strong> for administrators and a separate{' '}
+          <strong>Teacher Panel</strong> for teachers. They use separate credentials and sign-in tokens.
         </p>
+        <p>There are two administrator roles:</p>
         <ul>
           <li>
-            <strong>Administrators</strong> — teachers and staff who can manage student accounts (view, suspend or
-            delete), review study content and chats for support and moderation, manage supported languages and
-            translations, replace AI API keys, and host Live Classroom sessions with presentations.
+            <strong>Administrators</strong> — staff who can manage student accounts (view, suspend or delete), review
+            study content and chats for support and moderation, manage supported languages and translations, replace AI
+            API keys, and manage the platform.
           </li>
           <li>
             <strong>Super administrators</strong> — can do everything an administrator can, and can additionally
@@ -168,14 +181,27 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>Through the Admin Panel, administrators can access:</p>
         <ul>
-          <li>your account profile (name, email, sign-up date) and account status — never your password;</li>
-          <li>your study data (lectures, transcripts, notes, chats, diary entries, planner items and tracker check-ins) where necessary for support, safety or moderation;</li>
+          <li>your account profile (name, email, sign-up date) and account status — never your plain password;</li>
+          <li>your AI chats and messages, moods, journals, diary entries and reminders;</li>
+          <li>your lecture list and metadata, with the ability to delete lectures where necessary;</li>
           <li>contact messages submitted through the Contact form, so they can reply and resolve them;</li>
-          <li>the presentations they themselves upload to host a live class.</li>
+          <li>supported languages and administrator accounts.</li>
+        </ul>
+        <p>Through the Teacher Panel, teachers can access only:</p>
+        <ul>
+          <li>their own profile, subjects and classes;</li>
+          <li>students enrolled in their classes — name, email, roll number, class, enrolment status and invite link;</li>
+          <li>their own tests, questions, attempts and scores;</li>
+          <li>the live class audience for their enrolled students.</li>
         </ul>
         <p>
-          Administrator access is protected by separate credentials and tokens. If you believe an administrator has
-          accessed your data improperly, please report it through the <Link to="/contact">Contact form</Link>.
+          Teacher endpoints do not expose student journals, moods, chat history or lecture transcripts. Teacher login
+          events (email, teacher ID, IP address, browser/user-agent, time and result) are stored for security, and the
+          Teacher Panel shows the most recent events.
+        </p>
+        <p>
+          If you believe an administrator or teacher has accessed your data improperly, please report it through the{' '}
+          <Link to="/contact">Contact form</Link>.
         </p>
       </>
     ),
@@ -186,10 +212,24 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Your data is stored in our application database and file storage on our hosting provider. We use
-          industry-standard measures including hashed passwords, signed access tokens, per-account ownership checks,
-          and server-side secrets for third-party API keys. However, no method of transmission or storage is completely
-          secure, so we cannot guarantee absolute security.
+          The website is hosted on Vercel. The backend API, database and uploaded files are hosted on Railway in
+          Amsterdam. Student data is stored in a <strong>SQLite database file</strong> at{' '}
+          <code>/app/data/echocare.db</code> and uploaded files are stored at <code>/app/data/uploads</code>, both on
+          Railway's persistent disk volume mounted at <code>/app/data</code>. EchoCare does not use a managed cloud
+          database service such as PostgreSQL, Firebase, Supabase, MongoDB or AWS S3. When EchoCare is self-hosted, the
+          same SQLite file and uploads folder are kept on that machine's disk.
+        </p>
+        <p>
+          Passwords are hashed with PBKDF2-HMAC-SHA256 using a random salt and 120,000 iterations. Sign-in sessions use
+          signed tokens, with separate student, teacher and admin sessions; student sessions last 30 days and teacher
+          and admin sessions last 12 hours. Uploads have random filenames and a 20 MB audio limit, API keys stay
+          server-side, and production traffic uses HTTPS.
+        </p>
+        <p>
+          <strong>Important limits:</strong> EchoCare does not provide end-to-end or zero-knowledge encryption.
+          Administrators have privileged access as described above, sign-in tokens are kept in browser localStorage, AI
+          content is processed by Google Gemini, and disk or backup security at rest depends on Railway. No method of
+          transmission or storage is completely secure, so we cannot guarantee absolute security.
         </p>
         <p>
           You are responsible for keeping your sign-in credentials confidential and for signing out on shared devices.
@@ -203,12 +243,14 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <ul>
-          <li>Your account and study data are kept while your account is active.</li>
+          <li>Your account and study data are kept while your account is active. There is no fixed automatic deletion schedule for all account data.</li>
           <li>You can delete individual items (lectures, notes, tasks, diary entries, chats, decks) at any time from within the app.</li>
+          <li>Deleting a lecture also removes its stored audio file from disk.</li>
           <li>You may request deletion of your account and associated data by contacting us; an administrator can remove the account from the Admin Panel.</li>
           <li>Live Classroom presentation files are replaced when a new class starts and are not kept indefinitely.</li>
           <li>Contact messages remain in the Admin Panel inbox until they are deleted by an administrator.</li>
-          <li>We may retain limited technical logs as required for security and legal compliance.</li>
+          <li>We may retain limited technical logs and teacher login security events (IP address, browser/user-agent and time) as required for security, troubleshooting and legal compliance.</li>
+          <li>We do not sell your personal information or use your notes, journals or recordings for advertising.</li>
         </ul>
       </>
     ),
@@ -307,8 +349,9 @@ export function Privacy() {
     <LegalDoc
       eyebrow="Legal"
       title="Privacy Policy"
-      updated="December 22, 2026"
-      intro="Your lectures, slides, notes and journals are personal. This policy explains what EchoCare AI collects, how AI and live classroom features handle your content, and how the Admin Panel manages and protects student accounts."
+      updated="December 24, 2026"
+      intro="Your lectures, slides, notes and journals are personal. This policy explains what EchoCare AI collects, how AI and live classroom features handle your content, and how the Admin Panel and Teacher Panel manage and protect accounts."
+      notice={<PrivacyHighlights />}
       sections={SECTIONS}
     />
   )

@@ -14,12 +14,14 @@ export function LegalDoc({
   intro,
   updated,
   sections,
+  notice,
 }: {
   eyebrow: string
   title: string
   intro: ReactNode
   updated: string
   sections: LegalSection[]
+  notice?: ReactNode
 }) {
   return (
     <article>
@@ -33,6 +35,8 @@ export function LegalDoc({
           </span>
         }
       />
+
+      {notice}
 
       <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="card p-4 lg:sticky lg:top-24">
@@ -63,7 +67,7 @@ export function LegalDoc({
                 </span>
                 {section.title}
               </h2>
-              <div className="mt-3 space-y-3 text-[13.5px] leading-7 text-muted [&_a]:font-semibold [&_a]:text-primary hover:[&_a]:underline [&_li]:marker:text-primary [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">
+              <div className="mt-3 space-y-3 text-[13.5px] leading-7 text-muted [&_a]:font-semibold [&_a]:text-primary hover:[&_a]:underline [&_code]:rounded [&_code]:bg-lavender [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[12px] [&_code]:font-semibold [&_code]:text-ink [&_li]:marker:text-primary [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">
                 {section.body}
               </div>
             </section>
