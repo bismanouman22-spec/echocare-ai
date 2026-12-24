@@ -168,16 +168,18 @@ from the student session, so a teacher can stay signed in alongside a student ac
 browser.
 
 ### Login & security
-- **First-run setup**: on a fresh database the panel shows a one-time *Create teacher account* form
-  (`POST /api/teacher/auth/setup`); once a teacher exists, setup is permanently locked.
+- **Self-registration**: teachers can create their own account directly from `/teacher/login`
+  via **Create account** (`POST /api/teacher/auth/register`) — no admin approval is required.
+  On a fresh database, the same form is shown automatically as first-time setup
+  (`POST /api/teacher/auth/setup`), which locks itself once the first account exists.
 - Password policy: at least 8 characters with a letter and a number; passwords are stored as PBKDF2
   hashes. Five failed attempts within 15 minutes lock that email temporarily with a clear retry timer.
 - **Security page**: change password (rotates the token version and invalidates every other
   session), "sign out everywhere", current session window, and the last 30 login events with IP,
   device, success/failure and reason (invalid credentials, wrong password, disabled account,
   password changed, etc.).
-- Teacher accounts are separate from both student accounts and the admin console; additional
-  teachers can be created through the platform admin API (`/api/admin/teachers`).
+- Teacher accounts are separate from both student accounts and the admin console; admins can
+  still list, create, disable or update teachers from the Admin Console (`/api/admin/teachers`).
 
 ### Gmail student enrollment
 - Enroll students one at a time or paste a whole class list (up to 200 at once). Only Gmail
@@ -305,7 +307,7 @@ class/section.
 | Mood Tracker | `GET/POST /moods`, `DELETE /moods/{id}` |
 | Journal | `GET/POST /journals` (`?q=`), `GET/PATCH/DELETE /journals/{id}` |
 | Admin | `POST /admin/login` (no JWT), `GET /admin/stats`, `GET /admin/users` (`?q=`), `POST /admin/users`, `PATCH /admin/users/{id}`, `DELETE /admin/users/{id}`, `GET /admin/chats` (`?q=`), `GET /admin/chats/{id}`, `GET /admin/moods`, `GET /admin/journals` (`?q=`), `GET/POST /admin/admins`, `DELETE /admin/admins/{id}`, `GET/POST /admin/languages`, `DELETE /admin/languages/{code}`, `GET/POST /admin/teachers`, `PATCH/DELETE /admin/teachers/{id}` — admin JWT required (server-configured or console-added admin) |
-| Teacher auth & security | `GET /teacher/auth/status` (public), `POST /teacher/auth/setup` (first run only), `POST /teacher/auth/login`, `GET/PATCH /teacher/me`, `POST /teacher/me/password`, `POST /teacher/me/logout-all`, `GET /teacher/security`, `GET /teacher/overview` — teacher JWT required |
+| Teacher auth & security | `GET /teacher/auth/status` (public), `POST /teacher/auth/register` (self-registration), `POST /teacher/auth/setup` (first run only), `POST /teacher/auth/login`, `GET/PATCH /teacher/me`, `POST /teacher/me/password`, `POST /teacher/me/logout-all`, `GET /teacher/security`, `GET /teacher/overview` — teacher JWT required |
 | Teacher classes | `GET/POST /teacher/subjects`, `PATCH/DELETE /teacher/subjects/{id}`, `GET/POST /teacher/students`, `POST /teacher/students/bulk`, `PATCH/DELETE /teacher/students/{id}`, `POST /teacher/students/{id}/invite/regenerate`, `POST /teacher/students/{id}/invite/email` — teacher JWT required |
 | Teacher enrollment (public) | `GET /teacher/enrollment/invite/{code}`, `POST /teacher/enrollment/accept` — no JWT (student invite redemption) |
 | Teacher live class | `GET /teacher/classroom`, `POST /teacher/classroom/start` (document upload), `POST /teacher/classroom/slide`, `POST /teacher/classroom/stop` — teacher JWT required; `GET /classroom/deck?session_id=` works for admin, owning teacher or enrolled student; `WS /ws/classroom?token=…` pushes `class_state`, `class_started`, `class_slide`, `class_ended` |
@@ -354,9 +356,9 @@ fallback) and no speech API key is needed.
 8. **Planner**: add subject + task, complete it, reload to confirm persistence.
 9. **Search**: search `water cycle`, confirm highlighted results, filter by subject, delete bookmark.
 10. **Settings**: change name, preferences, notifications, password; sign out and log back in.
-11. **Teacher panel** (`/teacher/login` or the *Teacher panel* card on the welcome page): complete
-    first-run setup, add a subject, enroll a Gmail student, copy the invite link, and open it in a
-    private window to create the student account.
+11. **Teacher panel** (`/teacher/login` or the *Teacher panel* card on the welcome page): register
+    a new teacher account (or sign in), add a subject, enroll a Gmail student, copy the invite link,
+    and open it in a private window to create the student account.
 12. **Teacher live class**: upload a `.pptx` or `.pdf`, press **Start class**, confirm the enrolled
     student sees the deck and follows page changes, then press `F` (or double-click) to verify the
     projector fullscreen view and `Esc` to exit.
