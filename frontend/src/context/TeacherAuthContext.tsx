@@ -16,6 +16,7 @@ interface TeacherAuthContextValue {
   loading: boolean
   login: (email: string, password: string) => Promise<TeacherProfile>
   setup: (payload: { name: string; email: string; password: string; school: string }) => Promise<TeacherProfile>
+  register: (payload: { name: string; email: string; password: string; school: string }) => Promise<TeacherProfile>
   logout: () => void
   refresh: () => Promise<TeacherProfile | null>
   updateTeacher: (profile: TeacherProfile | null) => void
@@ -125,14 +126,25 @@ export function TeacherAuthProvider({ children }: { children: ReactNode }) {
     [finishAuth],
   )
 
+  const register = useCallback(
+    async (payload: { name: string; email: string; password: string; school: string }) => {
+      const result = await teacherApi<TeacherAuthResponse>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+      return finishAuth(result)
+    },
+    [finishAuth],
+  )
+
   const logout = useCallback(() => {
     setTeacherToken(null)
     updateTeacher(null)
   }, [updateTeacher])
 
   const value = useMemo(
-    () => ({ teacher, loading, login, setup, logout, refresh, updateTeacher }),
-    [teacher, loading, login, setup, logout, refresh, updateTeacher],
+    () => ({ teacher, loading, login, setup, register, logout, refresh, updateTeacher }),
+    [teacher, loading, login, setup, register, logout, refresh, updateTeacher],
   )
 
   return <TeacherAuthContext.Provider value={value}>{children}</TeacherAuthContext.Provider>

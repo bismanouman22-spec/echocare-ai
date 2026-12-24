@@ -579,6 +579,7 @@ export interface TeacherAuthResponse {
 
 export interface TeacherAuthStatus {
   setup_required: boolean
+  registration_enabled?: boolean
   smtp_configured: boolean
 }
 

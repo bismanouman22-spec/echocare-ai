@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -37,7 +38,46 @@ async def live_classroom(ws: WebSocket):
         return
 
     await ws.accept()
-    await send(ws, {"type": "ready", "gemini_configured": bool(GEMINI_API_KEY)})
+    send_lock = asyncio.Lock()
+
+    async def emit(payload: dict) -> None:
+        async with send_lock:
+            await send(ws, payload)
+
+    audio_queue: asyncio.Queue = asyncio.Queue()
+    max_queued_audio = 3
+
+    def enqueue_audio(job: dict) -> None:
+        # Stay close to real time: drop stale queued clips if synthesis falls behind.
+        while audio_queue.qsize() >= max_queued_audio:
+            try:
+                audio_queue.get_nowait()
+                audio_queue.task_done()
+            except asyncio.QueueEmpty:
+                break
+        audio_queue.put_nowait(job)
+
+    async def audio_worker() -> None:
+        while True:
+            job = await audio_queue.get()
+            try:
+                payload = dict(job)
+                text = payload.pop("_text", "")
+                lang = payload.pop("_lang", "")
+                if text:
+                    await tts.attach_audio(payload, text, lang)
+                if "audio" not in payload:
+                    payload["audio_unavailable"] = True
+                await emit(payload)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Lecture audio delivery failed")
+            finally:
+                audio_queue.task_done()
+
+    audio_task = asyncio.create_task(audio_worker())
+    await emit({"type": "ready", "gemini_configured": bool(GEMINI_API_KEY)})
 
     lecture_id: int | None = None
     source_lang = "ur-PK"
@@ -53,18 +93,18 @@ async def live_classroom(ws: WebSocket):
             try:
                 message = json.loads(raw)
             except json.JSONDecodeError:
-                await send(ws, {"type": "error", "message": "Invalid message format"})
+                await emit({"type": "error", "message": "Invalid message format"})
                 continue
 
             kind = message.get("type")
 
             if kind == "ping":
-                await send(ws, {"type": "pong"})
+                await emit({"type": "pong"})
                 continue
 
             if kind == "start":
                 if lecture_id is not None:
-                    await send(ws, {"type": "error", "message": "This session is already started"})
+                    await emit({"type": "error", "message": "This session is already started"})
                     continue
                 source_lang = str(message.get("source_lang") or "ur-PK")
                 target_lang = str(message.get("target_lang") or "en")
@@ -83,12 +123,12 @@ async def live_classroom(ws: WebSocket):
                     lecture_id = cursor.lastrowid
                 finally:
                     conn.close()
-                await send(ws, {"type": "started", "lecture_id": lecture_id, "title": title})
+                await emit({"type": "started", "lecture_id": lecture_id, "title": title})
                 continue
 
             if kind == "segment":
                 if lecture_id is None:
-                    await send(ws, {"type": "error", "message": "Send a start message first"})
+                    await emit({"type": "error", "message": "Send a start message first"})
                     continue
                 text = str(message.get("text") or "").strip()
                 if not text:
@@ -121,8 +161,7 @@ async def live_classroom(ws: WebSocket):
                         conn.commit()
                     finally:
                         conn.close()
-                    await send(
-                        ws,
+                    await emit(
                         {
                             "type": "segment_error",
                             "id": client_id,
@@ -144,21 +183,36 @@ async def live_classroom(ws: WebSocket):
                 finally:
                     conn.close()
 
-                payload = {
-                    "type": "segment_result",
-                    "id": client_id,
-                    "seq": seq,
-                    "original": text,
-                    "translation": translation,
-                    "explanation": explanation,
-                }
-                await tts.attach_audio(payload, translation, target_lang)
-                await send(ws, payload)
+                await emit(
+                    {
+                        "type": "segment_result",
+                        "id": client_id,
+                        "seq": seq,
+                        "original": text,
+                        "translation": translation,
+                        "explanation": explanation,
+                        "pending_audio": bool(translation),
+                    }
+                )
+                if translation:
+                    enqueue_audio(
+                        {
+                            "type": "segment_audio",
+                            "id": client_id,
+                            "seq": seq,
+                            "original": text,
+                            "translation": translation,
+                            "explanation": explanation,
+                            "target_lang": target_lang,
+                            "_text": translation,
+                            "_lang": target_lang,
+                        }
+                    )
                 continue
 
             if kind == "stop":
                 if lecture_id is None:
-                    await send(ws, {"type": "error", "message": "No active lecture to stop"})
+                    await emit({"type": "error", "message": "No active lecture to stop"})
                     continue
                 stop_requested = True
                 conn = get_conn()
@@ -213,18 +267,28 @@ async def live_classroom(ws: WebSocket):
                     summary_payload["diary"] = []
 
                 summary_payload["segment_count"] = len(segment_rows)
-                await send(ws, summary_payload)
-                await send(ws, {"type": "done", "lecture_id": lecture_id})
+                if not audio_queue.empty():
+                    try:
+                        await asyncio.wait_for(audio_queue.join(), timeout=6)
+                    except asyncio.TimeoutError:
+                        pass
+                await emit(summary_payload)
+                await emit({"type": "done", "lecture_id": lecture_id})
                 continue
 
-            await send(ws, {"type": "error", "message": f"Unknown message type: {kind}"})
+            await emit({"type": "error", "message": f"Unknown message type: {kind}"})
 
     except WebSocketDisconnect:
         pass
     except Exception as error:  # keep the server alive on unexpected errors
         logger.exception("Live session failed: %s", error)
-        await send(ws, {"type": "error", "message": f"Server error: {error}"})
+        await emit({"type": "error", "message": f"Server error: {error}"})
     finally:
+        audio_task.cancel()
+        try:
+            await audio_task
+        except (asyncio.CancelledError, Exception):
+            pass
         if lecture_id is not None and not stop_requested:
             conn = get_conn()
             try:

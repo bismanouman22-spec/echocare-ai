@@ -6,6 +6,7 @@ import {
   VOICE_STORAGE_KEYS,
   getBrowserVoices,
   pickBestVoice,
+  sameLanguage,
   voiceSynthesisSupported,
 } from '../lib/translationVoice'
 
@@ -173,6 +174,8 @@ export function useTranslationVoice(): TranslationVoiceController {
       const speaker = browser()
       if (!speaker) return
       const voice = pickBestVoice(language, getBrowserVoices())
+      // Never let the browser read a language with a default/English voice.
+      if (!voice) return
       speaker.speak(text, { lang: language, voice, rate: rateRef.current, interrupt })
     },
     [browser],
@@ -185,7 +188,8 @@ export function useTranslationVoice(): TranslationVoiceController {
       if (!clean) return
       const language = lang || 'en-US'
       const speaker = neural()
-      if (clip?.audio && speaker) {
+      const clipMatches = Boolean(clip?.audio) && (!clip?.audio_lang || sameLanguage(clip.audio_lang, language))
+      if (clip?.audio && speaker && clipMatches) {
         speaker.unlock()
         speaker.speak(
           { audio: clip.audio, mime: clip.audio_mime, provider: clip.audio_provider, lang: clip.audio_lang },

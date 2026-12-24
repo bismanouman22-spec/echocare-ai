@@ -6,6 +6,7 @@ import random
 import re
 import secrets
 import smtplib
+import sqlite3
 import zipfile
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -169,6 +170,10 @@ class TeacherSetupBody(BaseModel):
     school: str = ""
 
 
+class TeacherRegisterBody(TeacherSetupBody):
+    phone: str = ""
+
+
 class TeacherLoginBody(BaseModel):
     email: str
     password: str
@@ -194,6 +199,7 @@ async def teacher_auth_status():
         conn.close()
     return {
         "setup_required": total == 0,
+        "registration_enabled": True,
         "smtp_configured": bool(GMAIL_SMTP_USER and GMAIL_SMTP_APP_PASSWORD),
     }
 
@@ -224,6 +230,48 @@ async def teacher_setup(body: TeacherSetupBody, request: Request):
         conn.commit()
         row = conn.execute("SELECT * FROM teacher_accounts WHERE id = ?", (cursor.lastrowid,)).fetchone()
         return login_bundle(conn, row, request, "setup")
+    finally:
+        conn.close()
+
+
+@router.post("/teacher/auth/register")
+async def teacher_register(body: TeacherRegisterBody, request: Request):
+    name = clean_text(body.name, 80)
+    email = normalize_email(body.email)
+    if len(name) < 2:
+        raise HTTPException(400, "Please enter your full name.")
+    if not valid_email(email):
+        raise HTTPException(400, "Enter a valid email address.")
+    problem = password_problem(body.password)
+    if problem:
+        raise HTTPException(400, problem)
+    conn = get_conn()
+    try:
+        existing = conn.execute("SELECT id FROM teacher_accounts WHERE email = ?", (email,)).fetchone()
+        if existing:
+            raise HTTPException(409, "A teacher account with this email already exists. Please sign in instead.")
+        timestamp = now_iso()
+        try:
+            cursor = conn.execute(
+                """INSERT INTO teacher_accounts
+                   (name, email, password_hash, school, phone, is_active, token_version, must_change_password, created_by, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, 1, 1, 0, 'self-registration', ?, ?)""",
+                (
+                    name,
+                    email,
+                    hash_password(body.password),
+                    clean_text(body.school, 120),
+                    clean_text(body.phone, 30),
+                    timestamp,
+                    timestamp,
+                ),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            raise HTTPException(409, "A teacher account with this email already exists. Please sign in instead.")
+        row = conn.execute("SELECT * FROM teacher_accounts WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        return login_bundle(conn, row, request, "register")
     finally:
         conn.close()
 

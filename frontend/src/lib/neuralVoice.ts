@@ -1,4 +1,6 @@
 import { API_BASE, getToken } from './api'
+import { getTeacherRequestToken } from './teacherApi'
+import { sameLanguage } from './translationVoice'
 
 export interface NeuralClip {
   audio: string
@@ -42,7 +44,7 @@ function decodeBase64(base64: string): Uint8Array {
 
 export async function requestSpeech(text: string, lang: string): Promise<NeuralClip> {
   const headers = new Headers({ 'Content-Type': 'application/json' })
-  const token = getToken()
+  const token = getToken() || getTeacherRequestToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`${API_BASE}/api/tts`, {
     method: 'POST',
@@ -61,6 +63,9 @@ export async function requestSpeech(text: string, lang: string): Promise<NeuralC
   }
   const clip = (await response.json()) as NeuralClip
   if (!clip?.audio) throw new Error('Speech response contained no audio')
+  if (clip.lang && lang && !sameLanguage(clip.lang, lang)) {
+    throw new Error('Speech response was in a different language')
+  }
   return clip
 }
 

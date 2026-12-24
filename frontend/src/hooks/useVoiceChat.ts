@@ -6,6 +6,7 @@ import {
   cleanForSpeech,
   getBrowserVoices,
   pickBestVoice,
+  sameLanguage,
   voiceSynthesisSupported,
 } from '../lib/translationVoice'
 
@@ -151,6 +152,11 @@ export function useVoiceChat({ onTranscript }: VoiceChatOptions) {
         return
       }
       const voice = pickBestVoice(lang, getBrowserVoices())
+      if (!voice) {
+        activeRef.current = null
+        setSpeakingId(null)
+        return
+      }
       speaker.speak(clean, { lang, voice, rate: 1, interrupt: true })
     },
     [ensureBrowserSpeaker],
@@ -182,6 +188,12 @@ export function useVoiceChat({ onTranscript }: VoiceChatOptions) {
       requestSpeech(clean, lang)
         .then((clip) => {
           if (seq !== speechSeqRef.current || !mountedRef.current) return
+          if (clip.lang && !sameLanguage(clip.lang, lang)) {
+            activeRef.current = null
+            setSpeakingId(null)
+            speakWithBrowser(clean, lang)
+            return
+          }
           speaker.speak(clip, {
             interrupt: false,
             fallback: () => {

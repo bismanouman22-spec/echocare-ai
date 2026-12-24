@@ -46,7 +46,7 @@ const FEATURES = [
 ]
 
 export default function TeacherLogin() {
-  const { teacher, loading: authLoading, login, setup } = useTeacherAuth()
+  const { teacher, loading: authLoading, login, setup, register } = useTeacherAuth()
   const navigate = useNavigate()
   const [status, setStatus] = useState<TeacherAuthStatus | null>(null)
   const [statusError, setStatusError] = useState('')
@@ -55,6 +55,7 @@ export default function TeacherLogin() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [mode, setMode] = useState<'login' | 'register'>('login')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -77,11 +78,18 @@ export default function TeacherLogin() {
   }
 
   const setupMode = Boolean(status?.setup_required)
+  const registerMode = setupMode || mode === 'register'
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next)
+    setError('')
+    setPassword('')
+    setConfirm('')
+  }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     setError('')
-    if (setupMode) {
+    if (registerMode) {
       if (name.trim().length < 2) {
         setError('Please enter your full name.')
         return
@@ -113,7 +121,9 @@ export default function TeacherLogin() {
     try {
       const profile = setupMode
         ? await setup({ name: name.trim(), email: email.trim(), password, school: school.trim() })
-        : await login(email, password)
+        : registerMode
+          ? await register({ name: name.trim(), email: email.trim(), password, school: school.trim() })
+          : await login(email, password)
       navigate(profile.must_change_password ? '/teacher/security' : '/teacher', { replace: true })
     } catch (err: any) {
       setError(err?.message ?? 'Could not sign in. Please try again.')
@@ -145,7 +155,7 @@ export default function TeacherLogin() {
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-200/80">Teacher Panel</p>
           </div>
           <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-primary-100">
-            <ShieldCheck size={12} /> Separate teacher login
+            <ShieldCheck size={12} /> Separate teacher panel
           </span>
         </div>
 
@@ -208,15 +218,17 @@ export default function TeacherLogin() {
 
           <div className="mb-7">
             <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
-              <School size={12} /> {setupMode ? 'First-time setup' : 'Teacher access'}
+              <School size={12} /> {setupMode ? 'First-time setup' : registerMode ? 'Create teacher account' : 'Teacher access'}
             </p>
             <h2 className="text-[26px] font-extrabold tracking-tight text-ink sm:text-3xl">
-              {setupMode ? 'Set up the teacher panel' : 'Teacher sign in'}
+              {setupMode ? 'Set up the teacher panel' : registerMode ? 'Register as a teacher' : 'Teacher sign in'}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               {setupMode
                 ? 'Create the first teacher account for this EchoCare server. After signing in you can manage classes, students, subjects, tests and live sessions.'
-                : 'Sign in with your teacher account to manage classes, present live and run tests.'}
+                : registerMode
+                  ? 'Create your own teacher account in seconds and start managing classes, students, tests and live sessions — no admin approval needed.'
+                  : 'Sign in with your teacher account to manage classes, present live and run tests.'}
             </p>
           </div>
 
@@ -235,7 +247,31 @@ export default function TeacherLogin() {
               </div>
             ) : (
               <form onSubmit={submit} className="space-y-4">
-                {setupMode && (
+                {!setupMode && (
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-soft bg-surface-solid/60 p-1">
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                        !registerMode ? 'bg-brand-r text-white shadow-sm' : 'text-muted hover:text-ink'
+                      }`}
+                      disabled={busy}
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMode('register')}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                        registerMode ? 'bg-brand-r text-white shadow-sm' : 'text-muted hover:text-ink'
+                      }`}
+                      disabled={busy}
+                    >
+                      Create account
+                    </button>
+                  </div>
+                )}
+                {registerMode && (
                   <>
                     <div>
                       <label className="label" htmlFor="teacher-name">
@@ -303,13 +339,13 @@ export default function TeacherLogin() {
                       className="input pl-10"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      placeholder={setupMode ? 'At least 8 characters with a number' : 'Your teacher password'}
-                      autoComplete={setupMode ? 'new-password' : 'current-password'}
+                      placeholder={registerMode ? 'At least 8 characters with a number' : 'Your teacher password'}
+                      autoComplete={registerMode ? 'new-password' : 'current-password'}
                       disabled={busy}
                     />
                   </div>
                 </div>
-                {setupMode && (
+                {registerMode && (
                   <div>
                     <label className="label" htmlFor="teacher-confirm">
                       Confirm password
@@ -340,7 +376,7 @@ export default function TeacherLogin() {
                   disabled={busy}
                 >
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <PictoIcon name="next" size={22} />}
-                  {setupMode ? 'Create teacher account & continue' : 'Sign in to Teacher Panel'}
+                  {setupMode ? 'Create teacher account & continue' : registerMode ? 'Create account & open Teacher Panel' : 'Sign in to Teacher Panel'}
                 </button>
               </form>
             )}
@@ -366,8 +402,10 @@ export default function TeacherLogin() {
 
           <p className="mt-5 text-center text-xs text-muted">
             {setupMode
-              ? 'Setup is only available once. After that, sign in with the teacher email and password you create.'
-              : 'Teacher accounts are created by the first teacher or an EchoCare administrator. Admins can also open the Teacher Panel straight from the Admin Console.'}
+              ? 'Setup is only available once. After that, teachers can register their own accounts or sign in.'
+              : registerMode
+                ? 'Already have a teacher account? Switch to Sign in above.'
+                : 'New teacher? Choose Create account to register yourself instantly. Admins can also open the Teacher Panel from the Admin Console.'}
           </p>
         </div>
       </section>

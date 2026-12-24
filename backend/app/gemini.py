@@ -1,5 +1,7 @@
 import json
 import re
+import time
+from collections import OrderedDict
 from typing import Optional
 
 import httpx
@@ -11,6 +13,8 @@ API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:gener
 # Tried in order when the configured model is overloaded or unavailable.
 FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 REQUEST_TIMEOUT = 20
+TRANSLATION_TIMEOUT = 12
+TRANSLATION_CACHE_LIMIT = 256
 
 LANG_NAMES = {
     "ur": "Urdu", "ur-pk": "Urdu", "hi": "Hindi", "hi-in": "Hindi",
@@ -20,7 +24,12 @@ LANG_NAMES = {
     "id": "Indonesian", "id-id": "Indonesian", "fr": "French", "fr-fr": "French",
     "es": "Spanish", "es-es": "Spanish", "zh": "Chinese", "zh-cn": "Chinese",
     "pa": "Punjabi", "pa-in": "Punjabi", "sd": "Sindhi", "sd-pk": "Sindhi",
-    "ps": "Pashto", "ps-af": "Pashto",
+    "ps": "Pashto", "ps-af": "Pashto", "ne": "Nepali", "ne-np": "Nepali",
+    "ta": "Tamil", "ta-in": "Tamil", "sw": "Swahili", "sw-ke": "Swahili",
+    "de": "German", "de-de": "German", "ja": "Japanese", "ja-jp": "Japanese",
+    "pt": "Portuguese", "pt-br": "Portuguese", "ru": "Russian", "ru-ru": "Russian",
+    "skr": "Saraiki", "skr-pk": "Saraiki", "bal": "Balochi", "bal-pk": "Balochi",
+    "ks": "Kashmiri", "ks-in": "Kashmiri", "ckb": "Kurdish (Sorani)", "ckb-iq": "Kurdish (Sorani)",
 }
 
 
@@ -86,14 +95,19 @@ async def _request(
 
     models = [GEMINI_MODEL] + [m for m in FALLBACK_MODELS if m != GEMINI_MODEL]
     last_problem = ""
+    deadline = time.monotonic() + timeout
     for model in models:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.5:
+            last_problem = last_problem or "request timed out"
+            break
         config = dict(payload["generationConfig"])
         if model.startswith("gemini-2.5"):
             config["thinkingConfig"] = {"thinkingBudget": 0}
         body = {**payload, "generationConfig": config}
 
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
+            async with httpx.AsyncClient(timeout=remaining) as client:
                 response = await client.post(
                     API_URL.format(model=model),
                     params={"key": GEMINI_API_KEY},
@@ -163,6 +177,77 @@ def _plain_fallback(raw: str, limit: int = 1200) -> str:
     return text[:limit]
 
 
+_NON_LATIN_TARGETS = {
+    "ur", "ps", "sd", "fa", "ar", "hi", "bn", "pa", "zh", "ja", "ru", "ta", "ne", "ks", "ckb", "skr", "bal",
+}
+_TARGET_LETTER_RE = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u0900-\u0d7f\u4e00-\u9fff\u3040-\u30ff\u0400-\u04ff]")
+_LATIN_LETTER_RE = re.compile(r"[A-Za-z]")
+_translation_cache: "OrderedDict[tuple, dict]" = OrderedDict()
+
+
+def _translation_rules(src: str, tgt: str, source_lang: str, target_lang: str) -> str:
+    return f"""You are EchoCare AI, a professional real-time interpreter.
+Translate directly from {src} into {tgt}. Source language: {src}. Target language: {tgt}.
+
+HARD RULES:
+1. Translate straight from {src} to {tgt}. Never route through English or any other third language.
+2. Output only {tgt}. Never include an English or other-language version before, after or beside the translation.
+3. Write in {tgt}'s native script ({target_lang}). Never romanize and never answer in English. Wrong script for {tgt} is not allowed.
+4. Be faithful and natural. Keep names, numbers, formulas and technical terms accurate; write borrowed technical terms in {tgt} script unless they are proper names, symbols or formulas.
+5. Do not add labels, quotes, notes, explanations, transliteration or the original text."""
+
+
+def _clean_translation(raw: str, target_lang: str) -> str:
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
+    if text.startswith("{"):
+        data = _parse_json(text)
+        if data.get("translation"):
+            text = str(data["translation"])
+    text = re.sub(r"^(?:translation|translated text|target(?: text)?|output)\s*[:：\-]\s*", "", text, flags=re.IGNORECASE)
+    text = text.strip().strip('"').strip("'").strip()
+    base = str(target_lang or "").strip().lower().split("-")[0]
+    if base in _NON_LATIN_TARGETS:
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        while len(lines) > 1:
+            first = lines[0]
+            latin_count = len(_LATIN_LETTER_RE.findall(first))
+            target_count = len(_TARGET_LETTER_RE.findall(first))
+            rest_has_target = any(_TARGET_LETTER_RE.search(line) for line in lines[1:])
+            if rest_has_target and latin_count >= 4 and latin_count > target_count * 2:
+                lines.pop(0)
+            else:
+                break
+        joined = "\n".join(lines)
+        if len(lines) == 1:
+            # Drop a leading English sentence/prefix when the real target-script translation follows it.
+            match = re.match(r"^([A-Za-z][A-Za-z0-9\s'\",.!?;:()\-]{6,}[.:]\s*)(.+)$", joined, flags=re.DOTALL)
+            if match and len(_TARGET_LETTER_RE.findall(match.group(2))) >= 3:
+                joined = match.group(2).strip()
+        text = joined
+    return text.strip()
+
+
+def _cached_translation(source_lang: str, target_lang: str, text: str) -> Optional[dict]:
+    key = ("translate", str(source_lang).lower(), str(target_lang).lower(), re.sub(r"\s+", " ", text.strip()))
+    hit = _translation_cache.get(key)
+    if hit is None:
+        return None
+    _translation_cache.move_to_end(key)
+    return dict(hit)
+
+
+def _store_translation(source_lang: str, target_lang: str, text: str, result: dict) -> dict:
+    key = ("translate", str(source_lang).lower(), str(target_lang).lower(), re.sub(r"\s+", " ", text.strip()))
+    _translation_cache[key] = dict(result)
+    _translation_cache.move_to_end(key)
+    while len(_translation_cache) > TRANSLATION_CACHE_LIMIT:
+        _translation_cache.popitem(last=False)
+    return result
+
+
 # ---------------------------------------------------------------- live pipeline
 
 async def translate_and_explain(
@@ -173,15 +258,18 @@ async def translate_and_explain(
 ) -> dict:
     src = lang_name(source_lang)
     tgt = lang_name(target_lang)
+    cached = _cached_translation(source_lang, target_lang, text)
+    if cached is not None:
+        return cached
     context_text = "\n".join(context[-4:]) if context else "(none yet)"
 
-    prompt = f"""You are EchoCare AI, an educational assistant for students attending lectures in a language they struggle with.
+    prompt = f"""{_translation_rules(src, tgt, source_lang, target_lang)}
 
-A student is listening to a lecture in {src}. For each segment you receive:
-1. "translation": a faithful, natural {tgt} translation. Keep names, numbers and technical terms accurate (the original term may appear in parentheses). Do not add content.
-2. "explanation": one or two short, simple sentences in {tgt} that explain what the speaker means so a beginner student understands. If the segment is only a filler sound or greeting, return an empty string.
+A student is listening to a lecture. For the new segment return JSON with exactly two keys:
+- "translation": ONLY the direct {tgt} translation described in the rules above — native {tgt} script, no English or third-language text.
+- "explanation": one or two short, simple sentences written ONLY in {tgt} (native {tgt} script) that explain what the speaker means so a beginner student understands. Never write the explanation in English or another language. Return an empty string for filler sounds or greetings.
 
-Recent context (already translated, most recent last):
+Recent context (most recent last):
 {context_text}
 
 New segment in {src}:
@@ -189,14 +277,14 @@ New segment in {src}:
 
 Respond ONLY with JSON in this exact shape: {{"translation": "...", "explanation": "..."}}"""
 
-    raw = await _generate(prompt, json_mode=True, temperature=0.2, max_output=800)
+    raw = await _generate(prompt, json_mode=True, temperature=0.0, max_output=700, timeout=TRANSLATION_TIMEOUT)
     data = _parse_json(raw)
-    translation = str(data.get("translation") or "").strip()
-    explanation = str(data.get("explanation") or "").strip()
+    translation = _clean_translation(str(data.get("translation") or ""), target_lang)
+    explanation = _clean_translation(str(data.get("explanation") or ""), target_lang)
     if not translation:
-        fallback = re.sub(r"```\w*", "", raw).strip()
+        fallback = _clean_translation(re.sub(r"```\w*", "", raw).strip(), target_lang)
         translation = fallback if fallback and len(fallback) < 2000 else "(translation unavailable)"
-    return {"translation": translation, "explanation": explanation}
+    return _store_translation(source_lang, target_lang, text, {"translation": translation, "explanation": explanation})
 
 
 async def translate_batch(texts: list[str], source_lang: str, target_lang: str) -> list[dict]:
@@ -206,16 +294,17 @@ async def translate_batch(texts: list[str], source_lang: str, target_lang: str) 
     src = lang_name(source_lang)
     tgt = lang_name(target_lang)
     numbered = "\n".join(f"{i + 1}. {text}" for i, text in enumerate(texts))
-    prompt = f"""You are EchoCare AI. Below are {len(texts)} consecutive sentences from a lecture spoken in {src}.
-For EACH sentence, in order, provide:
-- "translation": a faithful, natural {tgt} translation (keep names, numbers and technical terms accurate).
-- "explanation": one or two short, simple {tgt} sentences that explain the meaning for a beginner student (empty string for filler sounds or greetings).
+    prompt = f"""{_translation_rules(src, tgt, source_lang, target_lang)}
+
+Translate EACH of the {len(texts)} consecutive lecture sentences below, in order, with no third-language pivot and no English in the translation output. Return JSON:
+- "translation": ONLY the direct {tgt} translation in native {tgt} script.
+- "explanation": one or two short, simple sentences written ONLY in {tgt} (native {tgt} script) explaining the meaning for a beginner student (empty string for filler sounds or greetings).
 
 Sentences:
 {numbered}
 
 Respond ONLY with JSON: {{"items": [{{"translation": "...", "explanation": "..."}}]}} with exactly {len(texts)} items in the same order."""
-    raw = await _generate(prompt, json_mode=True, temperature=0.2, max_output=min(4000, 400 * len(texts)), timeout=60)
+    raw = await _generate(prompt, json_mode=True, temperature=0.0, max_output=min(4000, 400 * len(texts)), timeout=45)
     data = _parse_json(raw)
     items = data.get("items")
     results: list[dict] = []
@@ -223,8 +312,8 @@ Respond ONLY with JSON: {{"items": [{{"translation": "...", "explanation": "..."
         for item in items:
             if isinstance(item, dict):
                 results.append({
-                    "translation": str(item.get("translation") or "").strip(),
-                    "explanation": str(item.get("explanation") or "").strip(),
+                    "translation": _clean_translation(str(item.get("translation") or ""), target_lang),
+                    "explanation": _clean_translation(str(item.get("explanation") or ""), target_lang),
                 })
             else:
                 results.append({"translation": "", "explanation": ""})

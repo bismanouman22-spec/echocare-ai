@@ -43,6 +43,12 @@ function region(lang: string): string {
   return normalizeLang(lang).split('-')[1] || ''
 }
 
+export function sameLanguage(a: string, b: string): boolean {
+  const first = baseLang(a)
+  const second = baseLang(b)
+  return Boolean(first && second) && first === second
+}
+
 export function voiceQualityScore(voice: SpeechSynthesisVoice, lang: string): number {
   const want = normalizeLang(lang)
   const have = normalizeLang(voice.lang)

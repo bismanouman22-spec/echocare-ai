@@ -441,7 +441,12 @@ export default function LiveClassroom() {
               : segment,
           ),
         )
-        if (message.translation) voice.speak(message.translation, targetLang, message)
+        if (message.translation && !message.pending_audio) voice.speak(message.translation, targetLang, message)
+        break
+      case 'segment_audio':
+        if (message.translation) {
+          voice.speak(message.translation, message.target_lang || targetLang, message)
+        }
         break
       case 'segment_error':
         setSegments((previous) =>
@@ -862,7 +867,17 @@ export default function LiveClassroom() {
       setClassSegments((previous) =>
         previous.some((entry) => entry.seq === segment.seq) ? previous : [...previous, segment].slice(-60),
       )
-      if (segment.translation) voice.speak(segment.translation, segment.target_lang, message)
+      if (segment.translation && !message.pending_audio) voice.speak(segment.translation, segment.target_lang, message)
+      return
+    }
+    if (message.type === 'class_translation_audio') {
+      const current = classSessionRef.current
+      if (!current) return
+      if (message.session_id != null && Number(message.session_id) !== current.id) return
+      const translation = String(message.translation ?? '')
+      if (translation) {
+        voice.speak(translation, String(message.target_lang ?? targetLang), message)
+      }
       return
     }
     if (message.type === 'class_slide') {

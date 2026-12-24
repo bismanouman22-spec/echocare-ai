@@ -2,6 +2,7 @@ import asyncio
 import base64
 import logging
 import re
+import time
 from collections import OrderedDict
 from typing import Optional
 
@@ -43,6 +44,14 @@ EDGE_VOICES = {
     "ja-JP": "ja-JP-NanamiNeural",
     "pt-BR": "pt-BR-FranciscaNeural",
     "ru-RU": "ru-RU-SvetlanaNeural",
+    "zh-CN": "zh-CN-XiaoxiaoNeural",
+}
+
+# Extra native neural voices tried when the primary voice for a language is unavailable.
+EXTRA_VOICES = {
+    "ps-AF": ["ps-AF-LatifaNeural"],
+    "fa-IR": ["fa-IR-FaridNeural"],
+    "ur-PK": ["ur-PK-AsadNeural"],
 }
 
 GOOGLE_LANGS = {
@@ -122,31 +131,14 @@ LANGUAGE_NAMES = {
     "ru": "Russian",
 }
 
-# Languages without a dedicated neural voice fall back to a close script relative.
-RELATED_VOICE = {
-    "sd-PK": "ur-PK-UzmaNeural",
-    "skr-PK": "ur-PK-AsadNeural",
-    "bal-PK": "ur-PK-AsadNeural",
-    "ks-IN": "ur-PK-UzmaNeural",
-    "ckb-IQ": "fa-IR-DilaraNeural",
-    "ps-AF": "ur-PK-AsadNeural",
-}
-
-RELATED_GOOGLE = {
-    "sd-PK": "ur",
-    "skr-PK": "ur",
-    "bal-PK": "ur",
-    "ks-IN": "ur",
-    "ps-AF": "ur",
-}
-
 GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
-GEMINI_TTS_TIMEOUT = 15.0
-GOOGLE_TIMEOUT = 5.0
-EDGE_TIMEOUT = 9.0
-CACHE_LIMIT = 200
+GEMINI_TTS_TIMEOUT = 8.0
+GOOGLE_TIMEOUT = 4.0
+EDGE_TIMEOUT = 12.0
+CACHE_LIMIT = 512
 
 _cache: "OrderedDict[tuple, dict]" = OrderedDict()
+_gemini_tts_down_until = 0.0
 
 
 def canonical_lang(lang: str) -> str:
@@ -264,6 +256,7 @@ async def _edge_tts(text: str, voice: str) -> tuple[bytes, str, str]:
 
 
 async def _gemini_tts(text: str, lang: str) -> tuple[bytes, str, str]:
+    global _gemini_tts_down_until
     if not GEMINI_API_KEY:
         raise TtsError("GEMINI_API_KEY is not configured")
     base = _base(lang)
@@ -284,10 +277,13 @@ async def _gemini_tts(text: str, lang: str) -> tuple[bytes, str, str]:
         async with httpx.AsyncClient(timeout=GEMINI_TTS_TIMEOUT) as client:
             response = await client.post(url, params={"key": GEMINI_API_KEY}, json=payload)
     except Exception as error:
+        _gemini_tts_down_until = time.monotonic() + 20
         raise TtsError(f"Gemini TTS failed: {type(error).__name__}") from error
     if response.status_code == 429:
+        _gemini_tts_down_until = time.monotonic() + 180
         raise TtsError("Gemini TTS quota reached")
     if response.status_code != 200:
+        _gemini_tts_down_until = time.monotonic() + (1800 if response.status_code in (400, 404) else 60)
         raise TtsError(f"Gemini TTS returned {response.status_code}")
     try:
         data = response.json()
@@ -307,43 +303,96 @@ async def _gemini_tts(text: str, lang: str) -> tuple[bytes, str, str]:
     raise TtsError("Gemini TTS returned no audio")
 
 
-def _plan(lang: str) -> list[tuple[str, str]]:
+def _plans(lang: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Return (native providers, fallback providers) for a language."""
     canonical = canonical_lang(lang)
     base = canonical.split("-")[0].lower()
-    steps: list[tuple[str, str]] = []
-    google_supported = base in GOOGLE_LANGS
+    native: list[tuple[str, str]] = []
+    fallback: list[tuple[str, str]] = []
+    google_code = GOOGLE_LANGS.get(base)
     edge_voice = EDGE_VOICES.get(canonical) or EDGE_VOICES.get(CANONICAL.get(base, ""))
-    related = RELATED_VOICE.get(canonical) or RELATED_VOICE.get(CANONICAL.get(base, ""))
+    gemini_ok = bool(GEMINI_API_KEY) and time.monotonic() >= _gemini_tts_down_until
 
-    if google_supported:
-        steps.append(("google", GOOGLE_LANGS[base]))
+    if canonical == "ps-AF":
+        # Pashto has native neural voices — never replace them with Urdu or another language.
         if edge_voice:
-            steps.append(("edge", edge_voice))
-        steps.append(("gemini", "kore"))
-    elif canonical == "ps-AF":
-        steps.append(("gemini", "kore"))
+            native.append(("edge", edge_voice))
+        if gemini_ok:
+            native.append(("gemini", "kore"))
+        for extra in EXTRA_VOICES.get("ps-AF", []):
+            native.append(("edge", extra))
+        return native, fallback
+
+    if google_code:
+        native.append(("google", google_code))
         if edge_voice:
-            steps.append(("edge", edge_voice))
-        if canonical in RELATED_GOOGLE:
-            steps.append(("google", RELATED_GOOGLE[canonical]))
-        if related:
-            steps.append(("edge", related))
-    elif canonical == "fa-IR":
-        if edge_voice:
-            steps.append(("edge", edge_voice))
-        steps.append(("gemini", "kore"))
-        if related:
-            steps.append(("edge", related))
-    else:
-        # Rare locales without Edge/Google voices (Sindhi, Saraiki, Balochi, Kashmiri, Sorani).
-        steps.append(("gemini", "kore"))
-        if canonical in RELATED_GOOGLE:
-            steps.append(("google", RELATED_GOOGLE[canonical]))
-        if related:
-            steps.append(("edge", related))
-        if edge_voice:
-            steps.append(("edge", edge_voice))
-    return steps
+            native.append(("edge", edge_voice))
+        if gemini_ok:
+            native.append(("gemini", "kore"))
+        for extra in EXTRA_VOICES.get(canonical, []):
+            if ("edge", extra) not in native:
+                native.append(("edge", extra))
+        return native, fallback
+
+    if edge_voice:
+        native.append(("edge", edge_voice))
+    if gemini_ok:
+        native.append(("gemini", "kore"))
+    if edge_voice:
+        for extra in EXTRA_VOICES.get(canonical, []):
+            if ("edge", extra) not in native:
+                native.append(("edge", extra))
+
+    # Never substitute another language's voice: if a language has no available
+    # native provider, return no audio instead of speaking a different language.
+    return native, fallback
+
+
+def _plan(lang: str) -> list[tuple[str, str]]:
+    native, fallback = _plans(lang)
+    return native + fallback
+
+
+async def _run_provider(provider: str, voice: str, text: str, canonical: str) -> tuple[bytes, str, str]:
+    if provider == "google":
+        return await _google_tts(text, voice)
+    if provider == "edge":
+        return await _edge_tts(text, voice)
+    if provider == "gemini":
+        return await _gemini_tts(text, canonical)
+    raise TtsError(f"Unknown TTS provider: {provider}")
+
+
+async def _race_providers(
+    steps: list[tuple[str, str]], text: str, canonical: str
+) -> tuple[Optional[tuple[bytes, str, str]], list[str]]:
+    """Run a small set of native providers in parallel and use the first one that succeeds."""
+    if not steps:
+        return None, []
+    task_info: dict[asyncio.Task, str] = {
+        asyncio.create_task(_run_provider(provider, voice, text, canonical)): provider
+        for provider, voice in steps[:2]
+    }
+    errors: list[str] = []
+    tasks = list(task_info)
+    try:
+        while tasks:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                provider = task_info[task]
+                try:
+                    return task.result(), errors
+                except Exception as error:
+                    errors.append(f"{provider}: {error}")
+                    logger.info("TTS provider %s failed for %s: %s", provider, canonical, error)
+            tasks = [task for task in tasks if not task.done()]
+        return None, errors
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def synthesize(text: str, lang: str) -> dict:
@@ -357,32 +406,58 @@ async def synthesize(text: str, lang: str) -> dict:
         _cache.move_to_end(key)
         return dict(cached)
 
+    native, fallback = _plans(canonical)
     errors: list[str] = []
     result: Optional[dict] = None
-    for provider, voice in _plan(canonical):
-        try:
-            if provider == "google":
-                audio, mime, used_voice = await _google_tts(cleaned, voice)
-            elif provider == "edge":
-                audio, mime, used_voice = await _edge_tts(cleaned, voice)
-            elif provider == "gemini":
-                audio, mime, used_voice = await _gemini_tts(cleaned, canonical)
+
+    def store(audio: tuple[bytes, str, str], provider: str) -> dict:
+        raw_audio, mime, used_voice = audio
+        return {
+            "audio": base64.b64encode(raw_audio).decode("ascii"),
+            "mime": mime,
+            "provider": provider,
+            "voice": used_voice,
+            "lang": canonical,
+        }
+
+    remaining_native = list(native)
+    # Race the first two native providers when they are different engines. This hides a
+    # cold/slow neural connection and avoids waiting on a provider that may be failing.
+    if len(remaining_native) >= 2 and remaining_native[0][0] != remaining_native[1][0]:
+        raced, race_errors = await _race_providers(remaining_native[:2], cleaned, canonical)
+        errors.extend(race_errors)
+        if raced is not None:
+            won_provider = remaining_native[0][0]
+            # Determine which provider actually produced the audio.
+            used = raced[2]
+            if used.startswith("gemini:"):
+                won_provider = "gemini"
+            elif used.startswith("google:"):
+                won_provider = "google"
             else:
-                continue
-            result = {
-                "audio": base64.b64encode(audio).decode("ascii"),
-                "mime": mime,
-                "provider": provider,
-                "voice": used_voice,
-                "lang": canonical,
-            }
-            break
-        except TtsError as error:
-            errors.append(f"{provider}: {error}")
-            logger.info("TTS provider %s failed for %s: %s", provider, canonical, error)
-        except Exception as error:  # a provider failure must never crash the pipeline
-            errors.append(f"{provider}: {type(error).__name__}")
-            logger.exception("Unexpected TTS failure (%s, %s)", provider, canonical)
+                won_provider = "edge"
+            result = store(raced, won_provider)
+        remaining_native = remaining_native[2:]
+
+    if result is None:
+        for provider, voice in remaining_native:
+            try:
+                audio = await _run_provider(provider, voice, cleaned, canonical)
+                result = store(audio, provider)
+                break
+            except Exception as error:  # a provider failure must never crash the pipeline
+                errors.append(f"{provider}: {error}")
+                logger.info("TTS provider %s failed for %s: %s", provider, canonical, error)
+
+    if result is None:
+        for provider, voice in fallback:
+            try:
+                audio = await _run_provider(provider, voice, cleaned, canonical)
+                result = store(audio, provider)
+                break
+            except Exception as error:
+                errors.append(f"{provider}: {error}")
+                logger.info("TTS fallback %s failed for %s: %s", provider, canonical, error)
 
     if result is None:
         raise TtsError("No voice could speak this sentence right now" + (f" ({'; '.join(errors)})" if errors else ""))
@@ -391,6 +466,14 @@ async def synthesize(text: str, lang: str) -> dict:
     while len(_cache) > CACHE_LIMIT:
         _cache.popitem(last=False)
     return dict(result)
+
+
+async def warmup() -> None:
+    """Pre-open the neural TTS connection so the first live sentence is fast."""
+    try:
+        await _edge_tts("سلام", "ps-AF-GulNawazNeural")
+    except Exception as error:
+        logger.info("TTS warmup skipped: %s", error)
 
 
 async def attach_audio(payload: dict, text: str, lang: str) -> dict:

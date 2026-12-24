@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -172,6 +173,71 @@ class SpeechStore:
 
 
 speech_store = SpeechStore()
+
+
+class AudioDelivery:
+    """Synthesizes class translation audio in order without delaying the transcript."""
+
+    MAX_QUEUED = 3
+
+    def __init__(self) -> None:
+        self._queues: dict[int, asyncio.Queue] = {}
+        self._workers: dict[int, asyncio.Task] = {}
+
+    def _ensure_worker(self, session_id: int) -> asyncio.Queue:
+        queue = self._queues.get(session_id)
+        if queue is not None and session_id in self._workers and not self._workers[session_id].done():
+            return queue
+        queue = asyncio.Queue()
+        self._queues[session_id] = queue
+        self._workers[session_id] = asyncio.create_task(self._worker(session_id, queue))
+        return queue
+
+    async def _worker(self, session_id: int, queue: asyncio.Queue) -> None:
+        while True:
+            job = await queue.get()
+            try:
+                if job is None:
+                    return
+                payload = dict(job["payload"])
+                text = job["text"]
+                lang = job["lang"]
+                if text:
+                    await tts.attach_audio(payload, text, lang)
+                if "audio" not in payload:
+                    payload["audio_unavailable"] = True
+                await hub.broadcast(payload, job["audience"])
+            except Exception:
+                logger.exception("Class audio delivery failed for session %s", session_id)
+            finally:
+                queue.task_done()
+
+    def enqueue(self, session_id: int, audience: set[int], payload: dict, text: str, lang: str) -> None:
+        queue = self._ensure_worker(session_id)
+        # Keep live audio close to real time if synthesis falls behind.
+        while queue.qsize() >= self.MAX_QUEUED:
+            try:
+                queue.get_nowait()
+                queue.task_done()
+            except Exception:
+                break
+        queue.put_nowait({"payload": payload, "audience": audience, "text": text, "lang": lang})
+
+    def reset(self, session_id: int) -> None:
+        queue = self._queues.pop(session_id, None)
+        task = self._workers.pop(session_id, None)
+        if queue is not None:
+            while not queue.empty():
+                try:
+                    queue.get_nowait()
+                    queue.task_done()
+                except Exception:
+                    break
+        if task is not None and not task.done():
+            task.cancel()
+
+
+audio_delivery = AudioDelivery()
 
 
 def session_snapshot(row) -> dict:
@@ -426,6 +492,7 @@ async def start_classroom(
     _remove_old_paths(old_rows)
     session = session_snapshot(row)
     speech_store.reset(session["id"])
+    audio_delivery.reset(session["id"])
     await hub.broadcast({"type": "class_started", "session": session})
     return {"active": True, "session": session, "viewers": hub.viewers}
 
@@ -530,6 +597,7 @@ async def admin_end_classroom(session_id: int, _admin: dict = Depends(current_ad
     if row["status"] == "active":
         try:
             speech_store.reset(session_id)
+            audio_delivery.reset(session_id)
         except Exception:
             pass
         await hub.broadcast({"type": "class_ended", "session_id": session_id, "teacher_id": row["teacher_id"] or 0})
@@ -607,6 +675,7 @@ async def start_teacher_classroom(
     _remove_old_paths(old_rows)
     session = session_snapshot(row)
     speech_store.reset(session["id"])
+    audio_delivery.reset(session["id"])
     audience = audience_for_teacher(teacher["id"], clean_class)
     await hub.broadcast({"type": "class_started", "session": session}, audience)
     viewers = _viewers_for_session(session)
@@ -692,10 +761,27 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
     state["items"] = state["items"][-speech_store.MAX_ITEMS :]
 
     audience = audience_for_teacher(teacher["id"], session.get("class_name") or "")
-    broadcast = {"type": "class_translation", **item}
-    if translation:
-        await tts.attach_audio(broadcast, translation, target_lang)
+    broadcast = {"type": "class_translation", **item, "pending_audio": bool(translation)}
     await hub.broadcast(broadcast, audience)
+    if translation:
+        audio_delivery.enqueue(
+            session["id"],
+            audience,
+            {
+                "type": "class_translation_audio",
+                "session_id": session["id"],
+                "teacher_id": teacher["id"],
+                "seq": item["seq"],
+                "original": text,
+                "translation": translation,
+                "explanation": explanation,
+                "source_lang": source_lang,
+                "target_lang": target_lang,
+                "created_at": item["created_at"],
+            },
+            translation,
+            target_lang,
+        )
     return {"skipped": False, **item}
 
 
@@ -718,6 +804,7 @@ async def stop_teacher_classroom(teacher: dict = Depends(current_teacher)):
         conn.close()
     session = session_snapshot(row)
     audience = audience_for_teacher(teacher["id"], session["class_name"])
+    audio_delivery.reset(session["id"])
     await hub.broadcast(
         {"type": "class_ended", "session_id": session["id"], "teacher_id": teacher["id"]}, audience
     )
