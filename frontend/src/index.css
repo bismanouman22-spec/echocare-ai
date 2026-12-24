@@ -3380,6 +3380,23 @@ button:hover > .picto-tile,
   opacity: 0.4;
   filter: blur(30px);
 }
+.footer-credit-brand {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--grad-b) 38%, var(--c-soft));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--grad-a) 18%, transparent), color-mix(in srgb, var(--grad-b) 18%, transparent));
+  color: var(--c-ink);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+}
+.footer-credit-name {
+  color: var(--c-ink);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
 
 /* Sidebar dot mesh for student / teacher / admin panels. */
 .sidebar-mesh,

@@ -141,6 +141,18 @@ export function SiteFooter() {
           </span>
         </div>
       </div>
+
+      <div className="relative border-t border-soft/60">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-1.5 px-4 py-3.5 text-center text-[11px] text-muted sm:flex-row sm:gap-3 sm:px-6">
+          <span className="inline-flex items-center gap-1.5">
+            Made by <span className="footer-credit-brand">HIGH FIVES</span>
+          </span>
+          <span className="hidden h-3 w-px bg-soft sm:block" aria-hidden="true" />
+          <span>
+            Developer <strong className="footer-credit-name">UMER MALIK</strong>
+          </span>
+        </div>
+      </div>
     </footer>
   )
 }
@@ -208,6 +220,15 @@ export function ShellFooter({ variant = 'student' }: { variant?: 'student' | 'te
           </span>
           <span>© {new Date().getFullYear()} EchoCare AI</span>
         </div>
+      </div>
+      <div className="mx-auto mt-3.5 flex w-full max-w-[1440px] flex-col items-center justify-center gap-1.5 border-t border-soft/50 pt-3 text-center text-[10.5px] text-muted sm:flex-row sm:gap-3">
+        <span className="inline-flex items-center gap-1.5">
+          Made by <span className="footer-credit-brand">HIGH FIVES</span>
+        </span>
+        <span className="hidden h-3 w-px bg-soft sm:block" aria-hidden="true" />
+        <span>
+          Developer <strong className="footer-credit-name">UMER MALIK</strong>
+        </span>
       </div>
     </footer>
   )
