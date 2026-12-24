@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { LanguagePair } from '../components/LanguagePair'
 import { PageHeader } from '../components/PageHeader'
@@ -47,8 +47,10 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 export default function SearchPage() {
-  const [query, setQuery] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [searchParams] = useSearchParams()
+  const qParam = searchParams.get('q') ?? ''
+  const [query, setQuery] = useState(qParam)
+  const [debounced, setDebounced] = useState(qParam.trim())
   const [subject, setSubject] = useState('')
   const [subjects, setSubjects] = useState<string[]>([])
   const [results, setResults] = useState<LectureSummary[] | null>(null)
@@ -68,6 +70,10 @@ export default function SearchPage() {
     const timer = window.setTimeout(() => setToast(null), 3400)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    setQuery(qParam)
+  }, [qParam])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 350)

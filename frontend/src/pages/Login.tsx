@@ -24,6 +24,7 @@ import { Ambient } from '../components/Ambient'
 import { Logo } from '../components/Logo'
 import { PictoIcon } from '../components/PictoIcon'
 import type { PictoName } from '../components/PictoIcon'
+import { AuthMenuButton } from '../components/AuthMenuButton'
 import { ScrollProgress } from '../components/ScrollProgress'
 import { ThemePicker } from '../components/ThemePicker'
 import { useAuth } from '../context/AuthContext'
@@ -637,8 +638,9 @@ export default function Login() {
 
       {/* Auth panel */}
       <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
-        <div className="absolute right-5 top-5 z-20 sm:right-8 sm:top-6">
+        <div className="absolute right-5 top-5 z-20 flex items-center gap-2 sm:right-8 sm:top-6">
           <ThemePicker />
+          <AuthMenuButton />
         </div>
 
         <div className="w-full max-w-md animate-fade-up">

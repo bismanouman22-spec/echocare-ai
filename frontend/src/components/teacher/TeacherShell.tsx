@@ -1,22 +1,12 @@
-import {
-  ArrowRight,
-  Crown,
-  ExternalLink,
-  GraduationCap,
-  KeyRound,
-  LogOut,
-  Menu,
-  ShieldCheck,
-  X,
-} from 'lucide-react'
+import { ArrowRight, Crown, KeyRound, Menu, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTeacherAuth } from '../../context/TeacherAuthContext'
-import { initials } from '../../lib/format'
 import { isAdminTeacherSession } from '../../lib/teacherApi'
 import { getAdminProfile } from '../../lib/adminApi'
 import { Ambient } from '../Ambient'
-import { Logo } from '../Logo'
+import { BrandLockup } from '../Logo'
+import { MenuDrawer } from '../MenuDrawer'
 import { PictoIcon } from '../PictoIcon'
 import type { PictoName } from '../PictoIcon'
 import { ScrollProgress } from '../ScrollProgress'
@@ -61,139 +51,13 @@ const PAGE_TITLES: Record<string, string> = {
   '/teacher/security': 'Security',
 }
 
-function TeacherSidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { teacher, logout } = useTeacherAuth()
-  const navigate = useNavigate()
-  const viaAdmin = isAdminTeacherSession()
-  const adminRole = getAdminProfile()?.role === 'super_admin' ? 'Super admin' : 'Admin'
-
-  const signOut = () => {
-    if (viaAdmin) {
-      navigate('/admin')
-      return
-    }
-    logout()
-    navigate('/teacher/login', { replace: true })
-  }
-
-  return (
-    <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
-      <div className="sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div
-        className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
-        style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
-      />
-      <div className="relative flex items-center gap-3 px-5 pb-5 pt-5">
-        <Logo size={38} />
-        <span className="min-w-0">
-          <span className="block text-[15px] font-bold leading-tight tracking-tight">EchoCare AI</span>
-          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] sidebar-accent opacity-70">Teacher Panel</span>
-        </span>
-      </div>
-
-      <div className="mx-4 h-px shrink-0 bg-white/10" />
-
-      <nav className="relative mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.title}>
-            <p className="px-3 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">
-              {group.title}
-            </p>
-            <div className="space-y-1">
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={onNavigate}
-                  className={({ isActive }) =>
-                    `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
-                      isActive
-                        ? 'bg-brand-r text-white shadow-brand'
-                        : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <PictoIcon name={item.picto} size={27} className="transition-transform duration-200 group-hover:scale-110" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{item.label}</span>
-                        <span className={`block truncate text-[10.5px] ${isActive ? 'text-white/80' : 'sidebar-accent opacity-45'}`}>
-                          {item.sub}
-                        </span>
-                      </span>
-                    </>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-          </div>
-        ))}
-
-        <div className={`mt-4 rounded-2xl border p-3.5 ${viaAdmin ? 'border-amber-300/25 bg-amber-300/[0.08]' : 'border-white/10 bg-white/[0.05]'}`}>
-          <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${viaAdmin ? 'text-amber-100' : 'sidebar-accent'}`}>
-            {viaAdmin ? <Crown size={13} /> : <ShieldCheck size={13} />} {viaAdmin ? `${adminRole} access` : 'Teacher workspace'}
-          </p>
-          <p className={`mt-1 text-[11px] leading-5 ${viaAdmin ? 'text-amber-100/65' : 'sidebar-accent opacity-55'}`}>
-            {viaAdmin
-              ? 'You opened the Teacher Panel with your admin session. Everything you create here lives in your own teacher workspace.'
-              : 'Students only see live classes and tests for classes you enroll them in. Invitations are sent to Gmail addresses.'}
-          </p>
-        </div>
-      </nav>
-
-      <div className="relative space-y-2 border-t border-white/10 p-3">
-        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
-            {teacher ? initials(teacher.name) : '?'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold leading-tight">{teacher?.name ?? 'Teacher'}</p>
-            <p className="truncate text-[11px] sidebar-accent opacity-60">{teacher?.email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={signOut}
-            title={viaAdmin ? 'Back to Admin Console' : 'Sign out'}
-            aria-label={viaAdmin ? 'Back to Admin Console' : 'Sign out of teacher panel'}
-            className="cursor-pointer rounded-lg p-1.5 sidebar-accent opacity-60 transition hover:bg-white/10 hover:text-white"
-          >
-            {viaAdmin ? <ArrowRight size={16} /> : <LogOut size={16} />}
-          </button>
-        </div>
-        {viaAdmin ? (
-          <Link
-            to="/admin"
-            className="flex items-center justify-between rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-[11px] font-semibold text-amber-100/80 transition hover:bg-amber-300/[0.12] hover:text-white"
-          >
-            <span className="flex items-center gap-1.5">
-              <Crown size={13} /> Back to Admin Console
-            </span>
-            <ExternalLink size={12} />
-          </Link>
-        ) : (
-          <Link
-            to="/"
-            className="flex items-center justify-between rounded-xl px-3 py-2 text-[11px] font-semibold sidebar-accent opacity-65 transition hover:bg-white/[0.06] hover:text-white"
-          >
-            <span className="flex items-center gap-1.5">
-              <GraduationCap size={13} /> Student portal
-            </span>
-            <ExternalLink size={12} />
-          </Link>
-        )}
-      </div>
-    </div>
-  )
-}
-
 export function TeacherShell() {
   const location = useLocation()
-  const { teacher } = useTeacherAuth()
+  const navigate = useNavigate()
+  const { teacher, logout } = useTeacherAuth()
   const viaAdmin = isAdminTeacherSession()
   const adminRole = getAdminProfile()?.role === 'super_admin' ? 'Super admin' : 'Admin'
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' | 'warn' } | null>(null)
 
   const notify = useCallback<TeacherNotify>((message, tone = 'ok') => {
@@ -201,7 +65,6 @@ export function TeacherShell() {
   }, [])
 
   useEffect(() => {
-    setDrawerOpen(false)
     window.scrollTo({ top: 0 })
   }, [location.pathname])
 
@@ -218,6 +81,15 @@ export function TeacherShell() {
   const pageTitle = PAGE_TITLES[basePath ?? '/teacher'] ?? 'Teacher Panel'
   const pagePicto = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.to === (basePath ?? '/teacher'))?.picto
 
+  const signOut = () => {
+    if (viaAdmin) {
+      navigate('/admin')
+      return
+    }
+    logout()
+    navigate('/teacher/login', { replace: true })
+  }
+
   return (
     <div className="relative min-h-screen bg-app text-ink">
       <a
@@ -229,55 +101,65 @@ export function TeacherShell() {
       <Ambient />
       <ScrollProgress />
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <TeacherSidebar />
-      </aside>
+      <MenuDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        variant="teacher"
+        identity={{
+          name: teacher?.name ?? (viaAdmin ? `${adminRole}` : 'Teacher'),
+          email: teacher?.email ?? '',
+          badge: viaAdmin ? `${adminRole} access` : 'Teacher',
+          onSignOut: signOut,
+        }}
+        workspaceLinks={
+          viaAdmin
+            ? [
+                { to: '/admin', label: 'Admin Console', sub: 'Back to admin workspace', picto: 'adminOverview' },
+                { to: '/', label: 'Student App', sub: 'Open the student experience', picto: 'dashboard' },
+              ]
+            : [{ to: '/', label: 'Student App', sub: 'Open the student experience', picto: 'dashboard' }]
+        }
+      />
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 animate-fade-in bg-[#070310]/65 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[290px] animate-page-in shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
-              aria-label="Close menu"
-            >
-              <X size={18} />
-            </button>
-            <TeacherSidebar onNavigate={() => setDrawerOpen(false)} />
-          </div>
-        </div>
-      )}
-
-      <div className="relative flex min-h-screen flex-col lg:pl-64">
+      <div className="relative flex min-h-screen flex-col">
         <header className="app-header">
           <div className="app-header-bar">
-          <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
-            <Menu size={18} />
-          </button>
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <Logo size={28} />
-            <span className="text-sm font-extrabold tracking-tight">Teacher Panel</span>
-          </div>
-          <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
-            {pagePicto && <PictoIcon name={pagePicto} size={30} />}
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Teacher Panel</p>
-              <p className="truncate text-sm font-bold text-ink">{pageTitle}</p>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((value) => !value)}
+              className={`menu-toggle shrink-0 ${menuOpen ? 'is-active' : ''}`}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="site-menu-drawer"
+              title="Menu"
+            >
+              <Menu size={19} />
+            </button>
+            <Link to="/teacher" className="group flex shrink-0 items-center" aria-label="Teacher Panel home">
+              <BrandLockup
+                size={34}
+                sub="Teacher Panel"
+                subClassName="hidden text-[8px] tracking-[0.16em] text-muted sm:block"
+              />
+            </Link>
+            <div className="hidden min-w-0 items-center gap-2.5 lg:flex lg:ml-2">
+              {pagePicto && <PictoIcon name={pagePicto} size={30} />}
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">Teacher Panel</p>
+                <p className="truncate text-sm font-bold text-ink">{pageTitle}</p>
+              </div>
             </div>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            {viaAdmin && (
-              <span className="hidden items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-semibold text-amber-700 sm:inline-flex dark:text-amber-300">
-                {adminRole === 'Super admin' ? <Crown size={12} /> : <ShieldCheck size={12} />} {adminRole}
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              {viaAdmin && (
+                <span className="hidden items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-semibold text-amber-700 sm:inline-flex dark:text-amber-300">
+                  {adminRole === 'Super admin' ? <Crown size={12} /> : <ShieldCheck size={12} />} {adminRole}
+                </span>
+              )}
+              <span className="hidden items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1.5 text-[11px] font-semibold text-primary-dark xl:inline-flex dark:text-primary">
+                {teacher?.school || 'Teacher account'}
               </span>
-            )}
-            <span className="hidden items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-3 py-1.5 text-[11px] font-semibold text-primary-dark sm:inline-flex dark:text-primary">
-              {teacher?.school || 'Teacher account'}
-            </span>
-            <ThemePicker />
-          </div>
+              <ThemePicker />
+            </div>
           </div>
         </header>
 

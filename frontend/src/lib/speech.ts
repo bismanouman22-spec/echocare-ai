@@ -37,6 +37,17 @@ function recognitionCtor(): (new () => SpeechRecognitionLike) | null {
 
 export const speechSupported = (): boolean => recognitionCtor() !== null
 
+let activeLiveTranscribers = 0
+
+export function liveMicBusy(): boolean {
+  return activeLiveTranscribers > 0
+}
+
+function emitLiveMicBusy(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('echocare:live-mic', { detail: { busy: liveMicBusy() } }))
+}
+
 /**
  * Electron-based shells (the IDE's in-app browser) expose SpeechRecognition but
  * cannot reach a speech backend, so recognition fails with "not-allowed".
@@ -55,11 +66,19 @@ export class LiveTranscriber {
   private recognition: SpeechRecognitionLike | null = null
   private running = false
   private restartTimer: number | null = null
+  private holdingMic = false
 
   constructor(
     private lang: string,
     private callbacks: TranscriberCallbacks,
   ) {}
+
+  private holdMic(next: boolean): void {
+    if (this.holdingMic === next) return
+    this.holdingMic = next
+    activeLiveTranscribers = Math.max(0, activeLiveTranscribers + (next ? 1 : -1))
+    emitLiveMicBusy()
+  }
 
   start(): void {
     const Ctor = recognitionCtor()
@@ -91,12 +110,14 @@ export class LiveTranscriber {
       if (code === 'no-speech' || code === 'aborted') return
       if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
         this.running = false
+        this.holdMic(false)
       }
       this.callbacks.onError(code, ERROR_MESSAGES[code] ?? `Speech recognition error: ${code}`)
     }
 
     recognition.onend = () => {
       if (!this.running) {
+        this.holdMic(false)
         this.callbacks.onListeningChange?.(false)
         return
       }
@@ -106,6 +127,8 @@ export class LiveTranscriber {
         try {
           recognition.start()
         } catch {
+          this.running = false
+          this.holdMic(false)
           this.callbacks.onListeningChange?.(false)
         }
       }, 250)
@@ -115,11 +138,13 @@ export class LiveTranscriber {
 
     this.recognition = recognition
     this.running = true
+    this.holdMic(true)
     try {
       recognition.start()
     } catch {
       this.callbacks.onError('unsupported', 'Could not start microphone recognition. Close other tabs using the microphone and retry.')
       this.running = false
+      this.holdMic(false)
     }
   }
 
@@ -141,6 +166,7 @@ export class LiveTranscriber {
 
   stop(): void {
     this.running = false
+    this.holdMic(false)
     if (this.restartTimer) window.clearTimeout(this.restartTimer)
     try {
       this.recognition?.abort()

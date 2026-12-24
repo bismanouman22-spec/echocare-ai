@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
+import VoiceAssistant from './components/VoiceAssistant'
 import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
 import { useTeacherAuth } from './context/TeacherAuthContext'
@@ -130,13 +131,23 @@ function AdminTeacherGate() {
 
 function TeacherProtected() {
   const { teacher, loading } = useTeacherAuth()
-  if (loading) return <Splash />
-  if (!teacher) {
-    // Super admins keep their Admin Console session and get a teacher workspace on demand.
-    if (getAdminTeacherToken()) return <AdminTeacherGate />
-    return <Navigate to="/teacher/login" replace />
-  }
-  return <TeacherShell />
+  const { user, loading: authLoading } = useAuth()
+  if (loading || authLoading) return <Splash />
+  if (teacher) return <TeacherShell />
+  // Super admins keep their Admin Console session and get a teacher workspace on demand.
+  if (getAdminTeacherToken()) return <AdminTeacherGate />
+  // Student accounts never get access to the Teacher Panel.
+  if (user) return <Navigate to="/" replace />
+  return <Navigate to="/teacher/login" replace />
+}
+
+function TeacherGuestOnly() {
+  const { teacher, loading: teacherLoading } = useTeacherAuth()
+  const { user, loading: authLoading } = useAuth()
+  if (teacherLoading || authLoading) return <Splash />
+  if (teacher) return <Navigate to={teacher.must_change_password ? '/teacher/security' : '/teacher'} replace />
+  if (user) return <Navigate to="/" replace />
+  return <TeacherLogin />
 }
 
 export default function App() {
@@ -154,7 +165,7 @@ export default function App() {
         />
         <Route path="/admin/login" element={<AdminGuestOnly />} />
         <Route path="/admin" element={<AdminProtected />} />
-        <Route path="/teacher/login" element={<TeacherLogin />} />
+        <Route path="/teacher/login" element={<TeacherGuestOnly />} />
         <Route path="/teacher" element={<TeacherProtected />}>
           <Route index element={<TeacherOverview />} />
           <Route path="live" element={<TeacherLiveClass />} />
@@ -189,6 +200,7 @@ export default function App() {
         </Route>
         </Routes>
       </Suspense>
+      <VoiceAssistant />
     </AssistantProvider>
   )
 }

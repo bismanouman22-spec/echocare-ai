@@ -325,6 +325,19 @@ export default function Assistant() {
     void sendMessage(text, { voice: true })
   }
 
+  const autoQRef = useRef('')
+  useEffect(() => {
+    const q = searchParams.get('q')?.trim()
+    if (!q || autoQRef.current === q) return
+    const timer = window.setTimeout(() => {
+      if (autoQRef.current === q) return
+      autoQRef.current = q
+      void sendMessage(q)
+    }, 180)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+
   const deleteConversation = async () => {
     if (!deleteTarget) return
     setDeleting(true)

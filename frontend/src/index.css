@@ -4054,3 +4054,65 @@ html[data-mode="light"] .ambient-star {
 .scroll-progress-bar {
   box-shadow: none !important;
 }
+
+/* Hey Echo whole-site voice assistant */
+.voice-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #34d399;
+  animation: voice-pulse 2s ease-in-out infinite;
+}
+.voice-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 14px;
+  height: 14px;
+}
+.voice-wave span {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: voice-wave 0.9s ease-in-out infinite;
+}
+.voice-wave span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.voice-wave span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes voice-pulse {
+  0%,
+  100% {
+    transform: scale(0.82);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes voice-wave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-live-dot,
+  .voice-wave span {
+    animation: none;
+  }
+  .voice-wave span {
+    transform: scaleY(0.8);
+  }
+}

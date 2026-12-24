@@ -12,7 +12,6 @@ import {
   Languages as LanguagesIcon,
   LayoutDashboard,
   Lock,
-  LogOut,
   Mail,
   Menu,
   MessageSquareText,
@@ -29,7 +28,6 @@ import {
   Trash2,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -41,8 +39,10 @@ import { AdminMessages } from '../components/AdminMessages'
 import { Ambient } from '../components/Ambient'
 import { EmptyState } from '../components/EmptyState'
 import { LanguagePair } from '../components/LanguagePair'
-import { Logo } from '../components/Logo'
+import { BrandLockup } from '../components/Logo'
 import { Markdown } from '../components/Markdown'
+import { MenuDrawer } from '../components/MenuDrawer'
+import type { MenuDrawerSection } from '../components/MenuDrawer'
 import { MoodIcon } from '../components/MoodIcon'
 import { PageHeader } from '../components/PageHeader'
 import { PictoIcon } from '../components/PictoIcon'
@@ -54,7 +54,6 @@ import { ThemePicker } from '../components/ThemePicker'
 import { Alert, ConfirmDialog, Modal, Skeleton, Spinner, Toast, Toggle } from '../components/ui'
 import { useLanguages } from '../context/LanguageContext'
 import { adminApi, getAdminProfile, setAdminProfile, setAdminToken } from '../lib/adminApi'
-import type { AdminProfile } from '../lib/adminApi'
 import { dueMeta, formatDueDate, kindMeta } from '../lib/diary'
 import { formatDate, formatDateOnly, formatShortDate, initials } from '../lib/format'
 import { MOODS, moodOf } from '../lib/moods'
@@ -168,140 +167,12 @@ function CountPill({ label, value }: { label: string; value: number }) {
   )
 }
 
-function AdminSidebar({
-  tab,
-  onSelect,
-  profile,
-  onSignOut,
-}: {
-  tab: TabKey
-  onSelect: (tab: TabKey) => void
-  profile: AdminProfile
-  onSignOut: () => void
-}) {
-  const isSuper = profile.role === 'super_admin'
-  const visibleTabs = TABS
-  return (
-    <div className="relative flex h-full flex-col sidebar-panel overflow-hidden text-white">
-      <div className="sidebar-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div
-        className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full opacity-40 blur-3xl"
-        style={{ background: 'radial-gradient(circle, var(--sidebar-orb) 0%, transparent 70%)' }}
-      />
-      <div className="relative flex items-center gap-3 px-5 pb-5 pt-5">
-        <Logo size={38} />
-        <span className="min-w-0">
-          <span className="block text-[15px] font-bold leading-tight tracking-tight">EchoCare AI</span>
-          <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] sidebar-accent opacity-70">Admin Console</span>
-        </span>
-      </div>
-
-      <div className="mx-4 h-px shrink-0 bg-white/10" />
-
-      <nav className="relative mt-3 flex-1 space-y-2 overflow-y-auto px-3 pb-4">
-        {TAB_GROUPS.map((group) => {
-          const items = visibleTabs.filter((item) => item.group === group)
-          if (!items.length) return null
-          return (
-            <div key={group}>
-              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">{group}</p>
-              <div className="space-y-1">
-                {items.map((item) => {
-                  const active = tab === item.key
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => onSelect(item.key)}
-                      className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-all duration-200 ${
-                        active
-                          ? 'bg-brand-r text-white shadow-brand'
-                          : 'sidebar-accent opacity-75 hover:bg-white/[0.07] hover:text-white'
-                      }`}
-                    >
-                      <PictoIcon name={item.picto} size={25} className="transition-transform duration-200 group-hover:scale-110" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{item.label}</span>
-                        <span className={`block truncate text-[10.5px] ${active ? 'text-white/75' : 'sidebar-accent opacity-45'}`}>{item.sub}</span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })}
-
-        <div className="mt-4">
-          <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] sidebar-accent opacity-45">Workspaces</p>
-          <Link
-            to="/teacher"
-            className="group flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.07] px-3 py-2.5 text-sm font-semibold text-white transition hover:border-white/30 hover:bg-white/[0.13]"
-          >
-            <PictoIcon name="teacherPanel" size={32} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">Teacher Panel</span>
-              <span className="block truncate text-[10.5px] font-medium text-white/65">Classes, live slides &amp; tests</span>
-            </span>
-            <ChevronRight size={15} className="shrink-0 opacity-70 transition group-hover:translate-x-0.5" />
-          </Link>
-        </div>
-
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold sidebar-accent">
-            {isSuper ? <Crown size={13} /> : <ShieldCheck size={13} />} {isSuper ? 'Super admin access' : 'Admin access'}
-          </p>
-          <p className="mt-1 text-[11px] leading-5 sidebar-accent opacity-55">
-            {isSuper
-              ? 'Full access: manage students, teachers, lectures, classrooms, admin accounts and languages, monitor every study diary, and open the Teacher Panel from Workspaces.'
-              : 'Full management access: manage students, teachers, lectures, classrooms, admin accounts and languages, monitor study diaries, and open the Teacher Panel from Workspaces.'}
-          </p>
-        </div>
-      </nav>
-
-      <div className="relative space-y-2 border-t border-white/10 p-3">
-        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
-            {initials(profile.name)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold leading-tight">{profile.name}</p>
-            <p className="truncate text-[11px] sidebar-accent opacity-60">{profile.email}</p>
-            <span
-              className={`mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${
-                isSuper ? 'bg-amber-400/20 text-amber-200' : 'bg-white/10 sidebar-accent opacity-80'
-              }`}
-            >
-              {isSuper ? <Crown size={10} /> : <ShieldCheck size={10} />} {isSuper ? 'Super admin' : 'Admin'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onSignOut}
-            title="Sign out"
-            aria-label="Sign out of admin console"
-            className="cursor-pointer rounded-lg p-1.5 sidebar-accent opacity-60 transition hover:bg-white/10 hover:text-white"
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
-        <Link
-          to="/"
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-[11.5px] font-semibold sidebar-accent opacity-70 transition hover:bg-white/[0.07] hover:text-white"
-        >
-          <ExternalLink size={13} /> Open student app
-        </Link>
-      </div>
-    </div>
-  )
-}
-
 export default function AdminPanel() {
   const navigate = useNavigate()
   const { refresh: refreshGlobalLanguages } = useLanguages()
   const [tab, setTab] = useState<TabKey>('overview')
   const [trackerView, setTrackerView] = useState<'moods' | 'journals'>('moods')
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const profile = getAdminProfile() ?? { name: 'Administrator', email: 'admin@echocare.ai', role: 'admin' }
   const isSuper = profile.role === 'super_admin'
   const canManageAdmins = true
@@ -807,7 +678,7 @@ export default function AdminPanel() {
     if (next === 'tracker' && nextTrackerView) setTrackerView(nextTrackerView)
     if (next === 'admins' && !canManageAdmins) return
     setTab(next)
-    setDrawerOpen(false)
+    setMenuOpen(false)
     window.scrollTo({ top: 0 })
   }
 
@@ -925,49 +796,80 @@ export default function AdminPanel() {
   }, [moodSummary])
   const topMood = topMoodKey ? moodOf(topMoodKey) : null
 
+  const adminSections: MenuDrawerSection[] = [
+    ...TAB_GROUPS.map((group) => ({
+      title: group,
+      items: TABS.filter((item) => item.group === group).map((item) => ({
+        key: item.key,
+        label: item.label,
+        sub: item.sub,
+        picto: item.picto as PictoName,
+        active: tab === item.key,
+        onClick: () => selectTab(item.key),
+      })),
+    })).filter((section) => section.items.length > 0),
+    {
+      title: 'EchoCare',
+      items: [
+        { to: '/', label: 'Home', sub: 'EchoCare AI public site', picto: 'dashboard' },
+        { to: '/about', label: 'About', sub: 'What EchoCare AI does', picto: 'about' },
+        { to: '/contact', label: 'Contact Us', sub: 'Questions, feedback & support', picto: 'contact' },
+        { to: '/privacy', label: 'Privacy Policy', sub: 'How your data is handled', picto: 'privacy' },
+        { to: '/terms', label: 'Terms & Conditions', sub: 'Rules for using EchoCare AI', picto: 'terms' },
+      ],
+    },
+  ]
+
   return (
     <div className="relative min-h-screen bg-app text-ink">
       <Ambient />
       <ScrollProgress />
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <AdminSidebar tab={tab} onSelect={selectTab} profile={profile} onSignOut={signOut} />
-      </aside>
+      <MenuDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        variant="admin"
+        sections={adminSections}
+        identity={{
+          name: profile.name,
+          email: profile.email,
+          badge: isSuper ? 'Super admin' : 'Admin',
+          onSignOut: signOut,
+        }}
+        workspaceLinks={[
+          { to: '/teacher', label: 'Teacher Panel', sub: 'Classes, live slides & tests', picto: 'teacherPanel' },
+          { to: '/', label: 'Student App', sub: 'Open the student experience', picto: 'dashboard' },
+        ]}
+      />
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[290px] animate-page-in shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg sidebar-accent opacity-70 hover:bg-white/10 hover:text-white"
-              aria-label="Close menu"
-            >
-              <X size={18} />
-            </button>
-            <AdminSidebar tab={tab} onSelect={selectTab} profile={profile} onSignOut={signOut} />
-          </div>
-        </div>
-      )}
-
-      <div className="relative flex min-h-screen flex-col lg:pl-64">
+      <div className="relative flex min-h-screen flex-col">
         <header className="app-header">
           <div className="app-header-bar">
-          <button type="button" onClick={() => setDrawerOpen(true)} className="btn-icon lg:hidden" aria-label="Open menu">
-            <Menu size={18} />
-          </button>
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <Logo size={28} />
-            <span className="text-sm font-extrabold tracking-tight">Admin Console</span>
-          </div>
-          <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
-            <PictoIcon name={currentTab.picto} size={30} />
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">EchoCare Admin Console</p>
-              <p className="truncate text-sm font-bold text-ink">{currentTab.label}</p>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((value) => !value)}
+              className={`menu-toggle shrink-0 ${menuOpen ? 'is-active' : ''}`}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="site-menu-drawer"
+              title="Menu"
+            >
+              <Menu size={19} />
+            </button>
+            <Link to="/admin" className="group flex shrink-0 items-center" aria-label="Admin Console home">
+              <BrandLockup
+                size={34}
+                sub="Admin Console"
+                subClassName="hidden text-[8px] tracking-[0.16em] text-muted sm:block"
+              />
+            </Link>
+            <div className="hidden min-w-0 items-center gap-2.5 lg:flex lg:ml-2">
+              <PictoIcon name={currentTab.picto} size={30} />
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">EchoCare Admin Console</p>
+                <p className="truncate text-sm font-bold text-ink">{currentTab.label}</p>
+              </div>
             </div>
-          </div>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <span
