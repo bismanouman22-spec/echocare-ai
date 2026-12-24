@@ -159,7 +159,7 @@ export function MenuDrawer({
     (variant === 'student' || variant === 'public'
       ? [
           { to: adminHref, label: 'Admin Panel', picto: 'adminOverview' },
-          ...(!user || teacherToken || adminToken
+          ...(variant === 'student' || teacherToken || adminToken
             ? [
                 {
                   to: teacherToken || adminToken ? '/teacher' : '/teacher/login',

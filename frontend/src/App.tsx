@@ -131,22 +131,18 @@ function AdminTeacherGate() {
 
 function TeacherProtected() {
   const { teacher, loading } = useTeacherAuth()
-  const { user, loading: authLoading } = useAuth()
-  if (loading || authLoading) return <Splash />
+  if (loading) return <Splash />
   if (teacher) return <TeacherShell />
   // Super admins keep their Admin Console session and get a teacher workspace on demand.
   if (getAdminTeacherToken()) return <AdminTeacherGate />
-  // Student accounts never get access to the Teacher Panel.
-  if (user) return <Navigate to="/" replace />
+  // Teacher auth is separate from student auth, so a student session must never hide the teacher login.
   return <Navigate to="/teacher/login" replace />
 }
 
 function TeacherGuestOnly() {
-  const { teacher, loading: teacherLoading } = useTeacherAuth()
-  const { user, loading: authLoading } = useAuth()
-  if (teacherLoading || authLoading) return <Splash />
+  const { teacher, loading } = useTeacherAuth()
+  if (loading) return <Splash />
   if (teacher) return <Navigate to={teacher.must_change_password ? '/teacher/security' : '/teacher'} replace />
-  if (user) return <Navigate to="/" replace />
   return <TeacherLogin />
 }
 

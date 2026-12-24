@@ -2016,12 +2016,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
         rt.navigate(path)
         return { reply: `Opening ${label}.`, tone: 'ok' }
       }
-      if (ctx.studentAuthed) {
-        return {
-          reply: 'The Teacher Panel is only for teacher accounts. Student accounts cannot open it.',
-          tone: 'bad',
-        }
-      }
       rt.navigate('/teacher/login')
       return { reply: 'Please sign in to the teacher panel first. Opening Teacher Login.', tone: 'info' }
     }
