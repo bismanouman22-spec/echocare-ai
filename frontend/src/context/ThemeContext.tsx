@@ -199,6 +199,42 @@ export const THEMES: ThemeOption[] = [
     accent: ['#65a30d', '#a3e635'],
     themeColor: '#070b04',
   },
+  {
+    id: 'indigo',
+    label: 'Royal Indigo',
+    mode: 'dark',
+    hint: 'Deep royal indigo nights with soft periwinkle light and a warm gold shimmer.',
+    swatch: ['#070a1e', '#11183a', '#a5b4fc'],
+    accent: ['#4338ca', '#f59e0b'],
+    themeColor: '#070a1e',
+  },
+  {
+    id: 'velvet',
+    label: 'Velvet Plum',
+    mode: 'dark',
+    hint: 'Rich plum and orchid glow with a soft rose shimmer for late-night study.',
+    swatch: ['#120817', '#241128', '#f0abfc'],
+    accent: ['#a21caf', '#f472b6'],
+    themeColor: '#120817',
+  },
+  {
+    id: 'mint',
+    label: 'Fresh Mint',
+    mode: 'light',
+    hint: 'Airy mint-white daylight with cool teal and emerald highlights.',
+    swatch: ['#eefaf5', '#ffffff', '#0d9488'],
+    accent: ['#0d9488', '#34d399'],
+    themeColor: '#eefaf5',
+  },
+  {
+    id: 'sand',
+    label: 'Sunlit Sand',
+    mode: 'light',
+    hint: 'Warm sandstone and terracotta tones, like studying in golden afternoon light.',
+    swatch: ['#faf4e8', '#fffdf8', '#b45309'],
+    accent: ['#b45309', '#f59e0b'],
+    themeColor: '#faf4e8',
+  },
 ]
 
 export type Theme = (typeof THEMES)[number]['id']

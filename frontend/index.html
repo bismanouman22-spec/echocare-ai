@@ -2,7 +2,9 @@
 <html lang="en" data-theme="dark" data-mode="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b0517" />
     <meta name="description" content="EchoCare AI — AI-powered lecture translator, note taker and study assistant. Understand Every Lecture." />
@@ -10,8 +12,8 @@
     <script>
       try {
         var storedTheme = localStorage.getItem('echocare.theme')
-        var themeIds = { dark: 1, light: 1, midnight: 1, emerald: 1, calm: 1, sunset: 1, cyber: 1, rose: 1, ocean: 1, amber: 1, aurora: 1, crimson: 1, graphite: 1, matcha: 1, sky: 1, coral: 1, mocha: 1, blossom: 1, nordic: 1, lime: 1 }
-        var lightThemes = { light: 1, rose: 1, ocean: 1, amber: 1, matcha: 1, sky: 1, coral: 1, blossom: 1, nordic: 1 }
+        var themeIds = { dark: 1, light: 1, midnight: 1, emerald: 1, calm: 1, sunset: 1, cyber: 1, rose: 1, ocean: 1, amber: 1, aurora: 1, crimson: 1, graphite: 1, matcha: 1, sky: 1, coral: 1, mocha: 1, blossom: 1, nordic: 1, lime: 1, indigo: 1, velvet: 1, mint: 1, sand: 1 }
+        var lightThemes = { light: 1, rose: 1, ocean: 1, amber: 1, matcha: 1, sky: 1, coral: 1, blossom: 1, nordic: 1, mint: 1, sand: 1 }
         var queryTheme = new URLSearchParams(location.search).get('theme')
         if (queryTheme && themeIds[queryTheme]) storedTheme = queryTheme
         if (storedTheme && themeIds[storedTheme]) {

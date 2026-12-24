@@ -11,7 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Ambient } from '../../components/Ambient'
-import { Logo } from '../../components/Logo'
+import { BrandLockup, LogoBanner } from '../../components/Logo'
 import { PictoIcon } from '../../components/PictoIcon'
 import { AuthMenuButton } from '../../components/AuthMenuButton'
 import { ScrollProgress } from '../../components/ScrollProgress'
@@ -144,32 +144,31 @@ export default function TeacherLogin() {
       >
         <div className="hero-mesh" aria-hidden="true" />
         <div className="landing-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
-        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.9) 0%, transparent 70%)' }} />
-        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, rgba(34,211,238,0.75) 0%, transparent 70%)', animationDelay: '-5s' }} />
+        <div className="orb -right-24 -top-24 h-96 w-96 opacity-50" style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }} />
+        <div className="orb -bottom-32 -left-20 h-96 w-96 opacity-40" style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }} />
+        <div className="orb left-1/2 top-1/3 h-72 w-72 opacity-35" style={{ background: 'radial-gradient(circle, var(--c-primary) 0%, transparent 70%)', animationDelay: '-8s' }} />
         <div className="animate-spin-slow pointer-events-none absolute -bottom-48 -right-40 h-[460px] w-[460px] rounded-full border border-dashed border-white/15" aria-hidden="true" />
 
         <div className="relative flex items-center gap-3">
-          <Logo size={46} />
-          <div>
-            <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-200/80">Teacher Panel</p>
-          </div>
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-primary-100">
+          <Link to="/" aria-label="Back to EchoCare AI home">
+            <LogoBanner width={250} />
+          </Link>
+          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/90">
             <ShieldCheck size={12} /> Separate teacher panel
           </span>
         </div>
 
         <div className="relative max-w-xl">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-primary-100 backdrop-blur">
-            <span className="live-dot h-1.5 w-1.5 rounded-full bg-primary-300" />
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-white/90 backdrop-blur">
+            <span className="live-dot h-1.5 w-1.5 rounded-full bg-mint" />
             Built for classrooms & projectors
           </p>
           <h1 className="text-[42px] font-extrabold leading-[1.1] tracking-tight">
             Run your class,
             <br />
-            <span className="bg-gradient-to-r from-primary-200 via-cyan-200 to-white bg-clip-text text-transparent">not just your slides.</span>
+            <span className="text-gradient">not just your slides.</span>
           </h1>
-          <p className="mt-5 max-w-lg text-[15px] leading-7 text-primary-50/80">
+          <p className="mt-5 max-w-lg text-[15px] leading-7 text-white/80">
             Enroll students with their Gmail addresses, present any document in fullscreen on the projector, and run
             timed tests — all from one secure teacher workspace.
           </p>
@@ -178,17 +177,17 @@ export default function TeacherLogin() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-primary-300/40 hover:bg-white/[0.09]"
+                className="group rounded-2xl border border-white/10 bg-white/[0.055] p-4 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.09]"
               >
                 <PictoIcon name={feature.picto} size={36} />
                 <p className="mt-3 text-sm font-bold">{feature.title}</p>
-                <p className="mt-1 text-[12px] leading-5 text-primary-50/70">{feature.text}</p>
+                <p className="mt-1 text-[12px] leading-5 text-white/70">{feature.text}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative flex items-center gap-2 text-[11px] text-primary-100/60">
+        <div className="relative flex items-center gap-2 text-[11px] text-white/60">
           <ShieldCheck size={13} />
           Teacher sessions are separate from student and admin accounts and expire automatically.
         </div>
@@ -209,11 +208,7 @@ export default function TeacherLogin() {
             <ArrowLeft size={13} /> Back to student sign in
           </Link>
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={40} />
-            <div>
-              <p className="text-base font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Teacher Panel</p>
-            </div>
+            <BrandLockup size={40} sub="Teacher Panel" subClassName="text-muted" />
           </div>
 
           <div className="mb-7">

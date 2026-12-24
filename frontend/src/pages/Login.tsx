@@ -21,7 +21,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Ambient } from '../components/Ambient'
-import { Logo } from '../components/Logo'
+import { BrandLockup, LogoBanner } from '../components/Logo'
 import { PictoIcon } from '../components/PictoIcon'
 import type { PictoName } from '../components/PictoIcon'
 import { AuthMenuButton } from '../components/AuthMenuButton'
@@ -583,12 +583,8 @@ export default function Login() {
         />
 
         <Link to="/" className="relative flex w-fit items-center gap-3" aria-label="Back to EchoCare AI home">
-          <Logo size={46} />
-          <div>
-            <p className="text-lg font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-            <p className="hero-accent text-[10px] font-semibold uppercase tracking-[0.22em] opacity-65">Understand Every Lecture</p>
-          </div>
-          <span className="hero-accent ml-4 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold">
+          <LogoBanner width={256} />
+          <span className="hero-accent ml-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold">
             Version 2.0
           </span>
         </Link>
@@ -651,11 +647,7 @@ export default function Login() {
             <ArrowLeft size={13} /> Back to home
           </Link>
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={40} />
-            <div>
-              <p className="text-base font-extrabold leading-tight tracking-tight">EchoCare AI</p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Understand Every Lecture</p>
-            </div>
+            <BrandLockup size={40} sub="Understand Every Lecture" subClassName="text-muted" />
           </div>
 
           <div className="mb-7">

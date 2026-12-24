@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { getAdminToken } from '../lib/adminApi'
 import { getTeacherToken } from '../lib/teacherApi'
 import { initials } from '../lib/format'
-import { Logo } from './Logo'
+import { BrandLockup } from './Logo'
 import { STUDENT_SECTIONS } from './navData'
 import { PictoIcon } from './PictoIcon'
 import type { PictoName } from './PictoIcon'
@@ -278,13 +278,7 @@ export function MenuDrawer({
               <X size={18} />
             </button>
             <Link to="/" onClick={onClose} className="flex min-w-0 items-center gap-2.5">
-              <Logo size={34} />
-              <span className="min-w-0">
-                <span className="block text-[14.5px] font-bold leading-tight tracking-tight">EchoCare AI</span>
-                <span className="sidebar-accent block text-[9px] font-semibold uppercase tracking-[0.16em] opacity-65">
-                  {subtitle}
-                </span>
-              </span>
+              <BrandLockup size={34} sub={subtitle} subClassName="sidebar-accent" />
             </Link>
           </div>
 
