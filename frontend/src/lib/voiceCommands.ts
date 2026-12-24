@@ -44,10 +44,24 @@ export type VoiceCommand =
   | { kind: 'search'; query: string }
   | { kind: 'ask'; query: string }
 
-const WAKE_RE = /\b(?:(?:hey|hi|hello|ok|okay)[\s,]+(?:echo\s*care|echocare|echo|eco)(?:\s+ai)?|echo\s*care)\b/i
+const WAKE_RE =
+  /\b(?:(?:hey)[\s,]*|(?:hi|hello|ok|okay)[\s,]+)(?:echo\s*care|echocare|echo|eco|ecko|ekko)(?:\s*ai)?\b|\becho\s*care\b/i
+const STANDALONE_ECHO_RE = /^\s*(?:echo|eco|ecko|ekko)(?:\s+care)?(?:\s*ai)?\b/i
+const COMMAND_STARTER_RE =
+  /^(?:please|kindly|can you|could you|would you|will you|help me|open|go|show|take|start|click|tap|press|scroll|switch|change|search|ask|play|pause|help|stop|turn|read|what|where|who|when|why|how|log|sign|launch|navigate|visit|refresh|reload|close|join|enter|type|write|fill|clear|toggle|mute|repeat|next|previous|back|forward|enable|disable|delete|create|add|upload|download|record|send|view|watch|answer|check|submit|mark|finish|complete|full ?screen)\b/i
 
 export function splitWakeWord(raw: string): { hasWake: boolean; remainder: string } {
-  const match = WAKE_RE.exec(raw)
+  let match = WAKE_RE.exec(raw)
+  if (!match) {
+    const standalone = STANDALONE_ECHO_RE.exec(raw)
+    if (standalone) {
+      const rest = raw
+        .slice(standalone.index + standalone[0].length)
+        .replace(/^[\s,.:;!?–—-]+/, '')
+        .trim()
+      if (rest && COMMAND_STARTER_RE.test(rest)) match = standalone
+    }
+  }
   if (!match) return { hasWake: false, remainder: raw.trim() }
   const remainder = raw
     .slice(match.index + match[0].length)
@@ -77,23 +91,34 @@ function cleanRaw(raw: string): string {
 
 function stripPoliteness(raw: string): string {
   let current = raw.trim()
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 6; i += 1) {
     const next = current.replace(
-      /^(?:please|kindly|can you|could you|would you|will you|for me|now|go ahead and)\b[\s,]*/i,
+      /^(?:please|kindly|can you|could you|would you|will you|can u|could u|for me|now|go ahead and|i want to|i wanna|i need to|i would like to|id like to|let me|lets|let us|help me|just|simply|quickly|um+|uh+|erm+)\b[\s,]*/i,
       '',
     )
     if (next === current) break
     current = next
   }
-  return current.replace(/[\s,]+please$/i, '').trim()
+  for (let i = 0; i < 3; i += 1) {
+    const next = current.replace(/[\s,]+(?:please|for me|now|right now|thanks|thank you|okay|ok)$/i, '').trim()
+    if (next === current) break
+    current = next
+  }
+  return current
 }
 
 function cleanTarget(raw: string): string {
   let target = normalizePhrase(raw)
+  target = target.replace(/^on\s+/, '')
   target = target.replace(/^(?:the|my|a|an)\s+/, '')
   target = target.replace(/^(?:page|screen|section)\s+/, '')
-  target = target.replace(/\s+(?:page|screen|section|tab|window|view)$/, '')
-  target = target.replace(/\s+please$/, '')
+  for (let i = 0; i < 3; i += 1) {
+    const next = target
+      .replace(/\s+(?:page|screen|section|tab|window|view|for me|please|now|right now)$/, '')
+      .trim()
+    if (next === target) break
+    target = next
+  }
   return target.trim()
 }
 
@@ -119,13 +144,14 @@ const ADMIN_TABS: [string, string[]][] = [
 ]
 
 function matchAlias(target: string, aliases: string[]): boolean {
+  if (aliases.some((alias) => target === alias || target === `${alias} tab`)) return true
   return aliases.some(
-    (alias) =>
-      target === alias ||
-      target === `${alias} tab` ||
-      target.startsWith(`${alias} `) ||
-      target.endsWith(` ${alias}`),
+    (alias) => target.startsWith(`${alias} `) || target.endsWith(` ${alias}`),
   )
+}
+
+function matchExactAlias(target: string, aliases: string[]): boolean {
+  return aliases.some((alias) => target === alias || target === `${alias} tab`)
 }
 
 function navigate(path: string, label: string, auth: NavigationAuth): ResolvedTarget {
@@ -192,19 +218,19 @@ function resolveStudentTarget(t: string): ResolvedTarget | null {
     return navigate('/', 'Dashboard', 'student')
   }
   if (
-    ['live', 'live class', 'live classes', 'live classroom', 'live lecture', 'live lectures', 'join class', 'join live class', 'join lecture', 'join a class', 'join a live class', 'start live lecture', 'start live class', 'start a live class', 'start a live lecture', 'start class', 'go live', 'classroom'].includes(t)
+    ['live', 'live class', 'live classes', 'live classroom', 'online class', 'online classes', 'live lecture', 'live lectures', 'join class', 'join a class', 'join live class', 'join lecture', 'join a lecture', 'join a live class', 'join live lecture', 'join a live lecture', 'start live lecture', 'start live class', 'start a live class', 'start a live lecture', 'start class', 'go live', 'classroom'].includes(t)
   ) {
     return navigate('/live', 'Live Classroom', 'student')
   }
   if (
-    ['library', 'lecture library', 'my library', 'lectures', 'my lectures', 'saved lectures', 'recordings', 'my recordings', 'uploaded lectures', 'audio library', 'recorded lectures', 'history', 'lecture history'].includes(t)
+    ['library', 'lecture library', 'my library', 'lectures', 'my lectures', 'saved lectures', 'saved recordings', 'recordings', 'recording', 'lecture recording', 'lecture recordings', 'my recordings', 'uploaded lectures', 'audio library', 'recorded lectures', 'history', 'lecture history'].includes(t)
   ) {
     return navigate('/library', 'Lecture Library', 'student')
   }
-  if (['upload recording', 'upload a recording', 'upload lecture', 'upload a lecture', 'add lecture', 'upload audio', 'new recording', 'upload file'].includes(t)) {
+  if (['upload', 'upload recording', 'upload a recording', 'upload lecture', 'upload a lecture', 'new lecture', 'new recording', 'add lecture', 'upload audio', 'upload file'].includes(t)) {
     return navigate('/library?upload=1', 'Upload Recording', 'student')
   }
-  if (['tests', 'test', 'class tests', 'class test', 'quizzes', 'quiz', 'my tests', 'my quizzes', 'practice tests'].includes(t)) {
+  if (['tests', 'test', 'class tests', 'class test', 'quizzes', 'quiz', 'my tests', 'my quizzes', 'practice tests', 'exam', 'exams', 'online test', 'online tests'].includes(t)) {
     return navigate('/tests', 'Class Tests', 'student')
   }
   if (['translate', 'translator', 'translation', 'translation page', 'live translation', 'translate page'].includes(t)) {
@@ -213,7 +239,7 @@ function resolveStudentTarget(t: string): ResolvedTarget | null {
   if (ASSISTANT_ALIASES.includes(t)) {
     return navigate('/assistant', 'Echo AI Assistant', 'student')
   }
-  if (['notes', 'ai notes', 'my notes', 'lecture notes', 'smart notes', 'summary', 'summaries'].includes(t)) {
+  if (['notes', 'ai notes', 'my notes', 'lecture notes', 'study notes', 'smart notes', 'summary', 'summaries', 'lecture summary', 'lecture summaries'].includes(t)) {
     return navigate('/notes', 'AI Notes', 'student')
   }
   if (['tools', 'study tools', 'study toolkit', 'toolkit', 'study kit', 'flashcards', 'mcqs', 'study helper', 'tool box', 'toolbox'].includes(t)) {
@@ -228,7 +254,7 @@ function resolveStudentTarget(t: string): ResolvedTarget | null {
   if (['diary', 'study diary', 'my diary', 'assignments', 'deadlines', 'reminders', 'my diary page'].includes(t)) {
     return navigate('/diary', 'Study Diary', 'student')
   }
-  if (['tracker', 'student tracker', 'mood', 'mood tracker', 'journal', 'my journal', 'wellbeing', 'well being', 'mood check in'].includes(t)) {
+  if (['tracker', 'student tracker', 'study tracker', 'progress tracker', 'mood', 'mood tracker', 'journal', 'my journal', 'wellbeing', 'well being', 'wellness', 'wellness tracker', 'mood check in'].includes(t)) {
     return navigate('/tracker', 'Student Tracker', 'student')
   }
   if (['languages', 'language', 'language settings', 'language list', 'language page'].includes(t)) {
@@ -259,6 +285,12 @@ export function resolveTarget(rawTarget: string, ctx: VoiceCommandContext): Reso
   }
 
   if (ctx.area === 'admin') {
+    for (const [tab, aliases] of ADMIN_TABS) {
+      if (matchExactAlias(t, aliases)) {
+        if (ctx.adminAuthed) return click(tab, tab)
+        return navigate('/admin', 'Admin Panel', 'admin')
+      }
+    }
     for (const [tab, aliases] of ADMIN_TABS) {
       if (matchAlias(t, aliases)) {
         if (ctx.adminAuthed) return click(tab, tab)
@@ -400,7 +432,7 @@ export function parseVoiceCommand(raw: string, ctx: VoiceCommandContext): VoiceC
 
   // Navigation / opening
   const navMatch = input.match(
-    /^(?:open(?:\s+up)?|go\s+to|goto|go|show(?:\s+me)?|take\s+me\s+to|navigate(?:\s+to)?|launch|visit|bring\s+up|switch(?:\s+to)?|jump(?:\s+to)?|start)\s+(.+)$/i,
+    /^(?:open(?:\s+up)?|go\s+to|goto|go|show(?:\s+me)?|take\s+me\s+to|bring\s+me\s+to|navigate(?:\s+to)?|launch|visit|bring\s+up|switch(?:\s+to)?|jump(?:\s+to)?|start|join|enter)\s+(.+)$/i,
   )
   if (navMatch) {
     const resolved = resolveTarget(navMatch[1], ctx)
@@ -419,7 +451,9 @@ export function parseVoiceCommand(raw: string, ctx: VoiceCommandContext): VoiceC
 
 export function splitCompoundCommand(raw: string): string[] {
   return raw
-    .split(/\s+(?:and then|then|after that)\s+/i)
+    .split(
+      /\s+(?:and then|then|after that)\s+|\s+and\s+(?=(?:open|go|show|click|tap|press|scroll|switch|change|search|ask|play|turn|start|join|close|enable|disable|log|sign|type|read|refresh|reload|stop|mute)\b)/i,
+    )
     .map((part) => part.trim())
     .filter(Boolean)
 }

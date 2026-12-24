@@ -82,7 +82,7 @@ function recognitionCtor(): RecognitionCtor | null {
 }
 
 const ENABLED_KEY = 'echocare.heyecho.enabled'
-const COMMAND_WINDOW_MS = 8500
+const COMMAND_WINDOW_MS = 12000
 const EXAMPLES = ['Open library', 'Go to settings', 'Start live class', 'Click sign in', 'Switch to light mode', 'Help']
 const HELP_MESSAGE =
   'I can open any page, click buttons, type, scroll, change themes, search, and ask Echo AI. Try saying: open library, start live class, go to settings, click sign in, or scroll down.'
@@ -147,9 +147,10 @@ function matchLabel(element: HTMLElement): string {
 
 function normalizeClickTarget(raw: string): string {
   let target = normalizePhrase(raw)
-  target = target.replace(/^(?:on\s+)?(?:the|a|an|my)\s+/, '')
-  target = target.replace(/\s+(?:button|link|tab|option|menu item|item|icon|page)$/, '')
-  target = target.replace(/\s+please$/, '')
+  target = target.replace(/^on\s+/, '')
+  target = target.replace(/^(?:the|a|an|my)\s+/, '')
+  target = target.replace(/^(?:button|link|tab|option|menu item|item|icon)\s+/, '')
+  target = target.replace(/\s+(?:button|link|tab|option|menu item|item|icon|for me|please|now)$/, '')
   return target.trim()
 }
 
@@ -484,10 +485,18 @@ export function useVoiceAssistant(): VoiceAssistantState {
     rec.interimResults = true
     rec.maxAlternatives = 1
     let cursor = 0
+    let startWatchdog = 0
+    const clearStartWatchdog = () => {
+      if (startWatchdog) {
+        window.clearTimeout(startWatchdog)
+        startWatchdog = 0
+      }
+    }
     activeRecRef.current = rec
 
     rec.onstart = () => {
       if (activeRecRef.current !== rec) return
+      clearStartWatchdog()
       if (blockedRef.current || !enabledRef.current || speakingRef.current || liveBusyRef.current) return
       setErrorState('')
       setStatusBoth(modeRef.current === 'command' ? 'awake' : 'listening')
@@ -514,6 +523,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
     rec.onerror = (event) => {
       if (activeRecRef.current !== rec) return
+      clearStartWatchdog()
       const code = String(event?.error ?? 'unknown')
       if (code === 'aborted' || code === 'no-speech') return
       if (code === 'not-allowed' || code === 'service-not-allowed') {
@@ -554,6 +564,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     }
 
     rec.onend = () => {
+      clearStartWatchdog()
       if (activeRecRef.current === rec) activeRecRef.current = null
       if (
         !enabledRef.current ||
@@ -569,6 +580,18 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
     try {
       rec.start()
+      startWatchdog = window.setTimeout(() => {
+        startWatchdog = 0
+        if (activeRecRef.current !== rec) return
+        if (permissionStateRef.current === 'prompt') return
+        activeRecRef.current = null
+        try {
+          rec.abort()
+        } catch {
+          /* ignore */
+        }
+        scheduleRestart(600)
+      }, 7000)
     } catch {
       if (activeRecRef.current === rec) activeRecRef.current = null
       scheduleRestart(1200)
@@ -611,6 +634,16 @@ export function useVoiceAssistant(): VoiceAssistantState {
     armCommandTimer()
   }
 
+  function armFollowUpWindow(): void {
+    if (!enabledRef.current || liveBusyRef.current || blockedRef.current) return
+    clearCollapseTimer()
+    modeRef.current = 'command'
+    setModeState('command')
+    openPanel()
+    if (!speakingRef.current) setStatusBoth('awake')
+    armCommandTimer()
+  }
+
   function wakeWithCommand(command: string): void {
     if (modeRef.current !== 'command') {
       clearCollapseTimer()
@@ -630,7 +663,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     if (enabledRef.current && !speakingRef.current && !liveBusyRef.current && !blockedRef.current) {
       setStatusBoth('awake')
     }
-    void runCommandText(command)
+    void runCommandText(command, { followUp: true })
   }
 
   function processFinal(rawText: string): void {
@@ -651,7 +684,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
       setHeardState(command)
       setReplyState('')
       setErrorState('')
-      void runCommandText(command)
+      void runCommandText(command, { followUp: true })
       return
     }
     const wake = splitWakeWord(text)
@@ -682,12 +715,39 @@ export function useVoiceAssistant(): VoiceAssistantState {
     setStatusBoth('speaking')
     const gen = ++speakGenerationRef.current
     let finished = false
+    let hardTimer = 0
+    let pollTimer = 0
     const finish = () => {
       if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
       finished = true
+      if (hardTimer) window.clearTimeout(hardTimer)
+      if (pollTimer) window.clearInterval(pollTimer)
       speakingRef.current = false
       resumeListeningIfPossible()
     }
+    // Chrome can leave speechSynthesis.speaking stuck true and never fire onend;
+    // always release the listener once the utterance is done or the time is up.
+    hardTimer = window.setTimeout(() => {
+      if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
+      try {
+        synth.cancel()
+      } catch {
+        /* ignore */
+      }
+      finish()
+    }, Math.max(3500, Math.min(12000, 1800 + clean.length * 75)))
+    pollTimer = window.setInterval(() => {
+      if (finished || !mountedRef.current || speakGenerationRef.current !== gen) {
+        window.clearInterval(pollTimer)
+        pollTimer = 0
+        return
+      }
+      if (!synth.speaking && !synth.pending) {
+        window.clearInterval(pollTimer)
+        pollTimer = 0
+        window.setTimeout(finish, 350)
+      }
+    }, 400)
     try {
       const utterance = new SpeechSynthesisUtterance(clean)
       utterance.lang = 'en-US'
@@ -697,10 +757,12 @@ export function useVoiceAssistant(): VoiceAssistantState {
       if (voice) utterance.voice = voice
       utterance.onend = finish
       utterance.onerror = finish
-      window.setTimeout(() => {
-        if (!finished && speakGenerationRef.current === gen && !synth.speaking) finish()
-      }, Math.min(16000, 2200 + clean.length * 90))
       synth.speak(utterance)
+      try {
+        if (synth.paused) synth.resume()
+      } catch {
+        /* ignore */
+      }
     } catch {
       finish()
     }
@@ -1180,7 +1242,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     }
   }
 
-  async function runCommandText(rawCommand: string): Promise<void> {
+  async function runCommandText(rawCommand: string, options?: { followUp?: boolean }): Promise<void> {
     const command = rawCommand.trim()
     if (!command || processingRef.current) return
     processingRef.current = true
@@ -1211,10 +1273,11 @@ export function useVoiceAssistant(): VoiceAssistantState {
       setInterimState('')
       setErrorState('')
       const holdMs = Math.max(4800, ...results.map((result) => result.holdMs ?? 0))
-      if (modeRef.current === 'idle') scheduleCollapse(holdMs)
       const shouldSpeak = results.some((result) => result.speak !== false)
       if (shouldSpeak && combined) speakReply(combined)
       else resumeListeningIfPossible()
+      if (options?.followUp) armFollowUpWindow()
+      else if (modeRef.current === 'idle') scheduleCollapse(holdMs)
     } catch {
       const message = 'Something went wrong while doing that. Please try again.'
       if (mountedRef.current) {
@@ -1228,21 +1291,39 @@ export function useVoiceAssistant(): VoiceAssistantState {
     }
   }
 
+  function exitCommandMode(): void {
+    if (modeRef.current !== 'command') return
+    clearCommandTimer()
+    modeRef.current = 'idle'
+    setModeState('idle')
+    setInterimState('')
+    resumeListeningIfPossible()
+  }
+
   function handlePillClick(): void {
     if (!supportedRef.current) {
       openPanel()
       return
     }
     if (!enabledRef.current) {
-      enableVoice(true)
+      enableVoice(false)
+      enterCommandMode()
       return
     }
     if (blockedRef.current) {
       retryVoice()
+      if (!blockedRef.current) enterCommandMode()
       return
     }
-    if (panelOpenRef.current) closePanel()
-    else openPanel()
+    if (panelOpenRef.current) {
+      closePanel()
+      exitCommandMode()
+      return
+    }
+    openPanel()
+    if (!processingRef.current && !speakingRef.current && !liveBusyRef.current && !blockedRef.current) {
+      enterCommandMode()
+    }
   }
 
   function toggleEnabled(): void {
@@ -1252,6 +1333,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
   function hidePanel(): void {
     closePanel()
+    exitCommandMode()
   }
 
   function runText(text: string): void {
@@ -1318,7 +1400,10 @@ export function useVoiceAssistant(): VoiceAssistantState {
           : detail && typeof detail === 'object' && typeof (detail as { text?: unknown }).text === 'string'
             ? (detail as { text: string }).text
             : ''
-      if (text.trim()) handleFinalRef.current(text.trim())
+      if (text.trim()) {
+        const trimmed = text.trim()
+        handleFinalRef.current(splitWakeWord(trimmed).hasWake ? trimmed : `Hey Echo ${trimmed}`)
+      }
     }
 
     const onGesture = () => {
