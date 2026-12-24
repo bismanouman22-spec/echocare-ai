@@ -18,6 +18,7 @@ from .auth import (
     create_admin_token,
     create_token,
     current_admin,
+    current_classroom_principal,
     current_user,
     hash_password,
     verify_password,
@@ -198,6 +199,11 @@ class QuickChatMessage(BaseModel):
 class QuickChatBody(BaseModel):
     messages: list[QuickChatMessage] = []
     context: dict | None = None
+
+
+class VoiceCommandBody(BaseModel):
+    text: str = ""
+    language: str = ""
 
 
 class MoodBody(BaseModel):
@@ -1075,6 +1081,55 @@ async def transcribe_chat_voice(
     if not text:
         raise HTTPException(422, "No speech was detected in that recording. Please speak a little closer to the microphone.")
     return {"text": text}
+
+
+@router.post("/assistant/voice-command-audio")
+async def voice_command_audio(
+    file: UploadFile = File(...),
+    principal: dict = Depends(current_classroom_principal),
+):
+    content_type = (file.content_type or "audio/webm").split(";")[0].strip().lower()
+    if content_type and not (content_type.startswith("audio/") or content_type in ("video/webm", "application/octet-stream")):
+        raise HTTPException(400, "Please send an audio recording.")
+    if content_type in ("video/webm", "application/octet-stream"):
+        content_type = "audio/webm"
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "The recording was empty. Please try again.")
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "That voice command is too long.")
+    try:
+        result = await gemini.interpret_voice_command_audio(base64.b64encode(data).decode("ascii"), content_type)
+    except gemini.GeminiError as error:
+        raise HTTPException(502, str(error))
+    except Exception:
+        logger.exception("Voice command audio recognition failed for %s", principal.get("kind"))
+        raise HTTPException(502, "Could not understand that command right now. Please try again.")
+    if not result.get("english") and not result.get("wake"):
+        return {"english": "", "transcript": "", "language": "", "wake": False}
+    return result
+
+
+@router.post("/assistant/voice-command")
+async def translate_voice_command(
+    body: VoiceCommandBody,
+    principal: dict = Depends(current_classroom_principal),
+):
+    text = " ".join((body.text or "").split()).strip()
+    if not text:
+        raise HTTPException(400, "Say a command first.")
+    if len(text) > 500:
+        raise HTTPException(400, "That command is too long.")
+    try:
+        result = await gemini.translate_voice_command(text, (body.language or "").strip()[:20])
+    except gemini.GeminiError as error:
+        raise HTTPException(502, str(error))
+    except Exception:
+        logger.exception("Voice command translation failed for %s", principal.get("kind"))
+        raise HTTPException(502, "Could not understand that command right now. Please try again.")
+    if not result.get("english"):
+        raise HTTPException(502, "Could not understand that command right now. Please try again.")
+    return result
 
 
 @router.post("/assistant/quick")

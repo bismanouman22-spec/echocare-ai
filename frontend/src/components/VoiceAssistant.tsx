@@ -56,7 +56,7 @@ function panelStatusLine(status: VoiceStatus, enabled: boolean, liveBusy: boolea
   if (status === 'starting') return 'Starting the microphone listener…'
   if (status === 'awake') return 'Listening for your command…'
   if (status === 'speaking') return 'Speaking the result…'
-  return 'Always listening for “Hey Echo”. No button needed.'
+  return 'Always listening for “Hey Echo” in any language. No button needed.'
 }
 
 export default function VoiceAssistant() {
@@ -199,9 +199,15 @@ export default function VoiceAssistant() {
             </div>
           ) : null}
 
+          {voice.languages.length > 0 ? (
+            <p className="mt-2.5 rounded-xl bg-surface2 px-2.5 py-1.5 text-[10px] leading-4 text-muted">
+              <span className="font-semibold text-ink">Speak any language:</span> {voice.languages.join(' · ')} and more
+            </p>
+          ) : null}
+
           <p className="mt-2.5 flex items-center gap-1.5 text-[10.5px] leading-4 text-muted">
             <span className={`voice-live-dot ${isActive && status !== 'starting' ? '' : 'opacity-40'}`} aria-hidden="true" />
-            Say “Hey Echo” then your command. No button needed.
+            Say “Hey Echo” in any language, then your command. No button needed.
           </p>
         </section>
       )}

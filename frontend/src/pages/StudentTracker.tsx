@@ -1,5 +1,5 @@
 import { Activity, HeartPulse, NotebookPen, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { JournalView } from './Journal'
@@ -9,7 +9,13 @@ type TrackerView = 'mood' | 'journal'
 
 export default function StudentTracker() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [view, setView] = useState<TrackerView>(searchParams.get('tab') === 'journal' ? 'journal' : 'mood')
+  const [view, setView] = useState<TrackerView>(() =>
+    searchParams.get('tab') === 'journal' ? 'journal' : 'mood',
+  )
+
+  useEffect(() => {
+    setView(searchParams.get('tab') === 'journal' ? 'journal' : 'mood')
+  }, [searchParams])
 
   const selectView = (next: TrackerView) => {
     setView(next)

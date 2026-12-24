@@ -55,6 +55,11 @@ export default function Tools() {
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' | 'warn' } | null>(null)
   const [copiedKey, setCopiedKey] = useState('')
 
+  useEffect(() => {
+    const requested = searchParams.get('tab')
+    if (TABS.some((item) => item.key === requested)) setTab(requested as TabKey)
+  }, [searchParams])
+
   const showToast = useCallback((message: string, tone: 'ok' | 'bad' | 'warn' = 'ok') => {
     setToast({ message, tone })
   }, [])
