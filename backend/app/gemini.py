@@ -184,15 +184,115 @@ _TARGET_LETTER_RE = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u0900-\u0d7f\u4e00-
 _LATIN_LETTER_RE = re.compile(r"[A-Za-z]")
 _translation_cache: "OrderedDict[tuple, dict]" = OrderedDict()
 
+# Script name for every non-Latin target so low-resource languages are not mixed
+# with unrelated scripts (for example Khmer characters inside a Sindhi sentence).
+_TARGET_SCRIPTS = {
+    "ur": "Arabic script (Urdu)",
+    "ar": "Arabic script",
+    "fa": "Arabic script (Persian)",
+    "ps": "Arabic script (Pashto)",
+    "sd": "Arabic script (Sindhi)",
+    "skr": "Arabic script (Saraiki)",
+    "bal": "Arabic script (Balochi)",
+    "ks": "Arabic script (Kashmiri)",
+    "ckb": "Arabic script (Sorani Kurdish)",
+    "hi": "Devanagari script",
+    "ne": "Devanagari script",
+    "bn": "Bengali script",
+    "pa": "Gurmukhi script",
+    "ta": "Tamil script",
+    "zh": "Simplified Chinese characters",
+    "ja": "Japanese kanji and kana",
+    "ru": "Cyrillic script",
+}
+
+_SCRIPT_BLOCKS = {
+    "arabic": (0x0600, 0x06FF),
+    "arabic_ext": (0x0750, 0x077F),
+    "arabic_ext_b": (0x08A0, 0x08FF),
+    "arabic_pres_a": (0xFB50, 0xFDFF),
+    "arabic_pres_b": (0xFE70, 0xFEFF),
+    "devanagari": (0x0900, 0x0963),
+    "devanagari_marks": (0x0966, 0x097F),
+    "bengali": (0x0980, 0x09FF),
+    "gurmukhi": (0x0A00, 0x0A7F),
+    "gujarati": (0x0A80, 0x0AFF),
+    "oriya": (0x0B00, 0x0B7F),
+    "tamil": (0x0B80, 0x0BFF),
+    "telugu": (0x0C00, 0x0C7F),
+    "kannada": (0x0C80, 0x0CFF),
+    "malayalam": (0x0D00, 0x0D7F),
+    "sinhala": (0x0D80, 0x0DFF),
+    "thai": (0x0E00, 0x0E7F),
+    "lao": (0x0E80, 0x0EFF),
+    "tibetan": (0x0F00, 0x0FFF),
+    "myanmar": (0x1000, 0x109F),
+    "georgian": (0x10A0, 0x10FF),
+    "hangul": (0xAC00, 0xD7AF),
+    "ethiopic": (0x1200, 0x137F),
+    "khmer": (0x1780, 0x17FF),
+    "kana": (0x3040, 0x30FF),
+    "cjk": (0x4E00, 0x9FFF),
+    "cyrillic": (0x0400, 0x04FF),
+    "danda": (0x0964, 0x0965),
+    "hebrew": (0x0590, 0x05FF),
+    "greek": (0x0370, 0x03FF),
+}
+_ALLOWED_SCRIPT_BLOCKS = {
+    "ur": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "ar": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "fa": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "ps": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "sd": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "skr": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "bal": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "ks": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "ckb": {"arabic", "arabic_ext", "arabic_ext_b", "arabic_pres_a", "arabic_pres_b"},
+    "hi": {"devanagari", "devanagari_marks", "danda"},
+    "ne": {"devanagari", "devanagari_marks", "danda"},
+    "bn": {"bengali", "danda"},
+    "pa": {"gurmukhi", "danda"},
+    "ta": {"tamil", "danda"},
+    "zh": {"cjk"},
+    "ja": {"cjk", "kana"},
+    "ru": {"cyrillic"},
+}
+
+
+def _strip_foreign_scripts(text: str, target_lang: str) -> str:
+    base = str(target_lang or "").strip().lower().split("-")[0]
+    allowed = _ALLOWED_SCRIPT_BLOCKS.get(base)
+    if not allowed:
+        return text
+    drop: list[tuple[int, int]] = []
+    for name, (start, end) in _SCRIPT_BLOCKS.items():
+        if name in allowed:
+            continue
+        drop.append((start, end))
+    if not drop:
+        return text
+    cleaned = "".join(
+        ch for ch in text if not any(start <= ord(ch) <= end for start, end in drop)
+    )
+    # Remove brackets left empty after dropping foreign-script fragments and tidy inner spaces.
+    cleaned = re.sub(r"[(\[\{（【]\s*[)\]\}）】]", "", cleaned)
+    cleaned = re.sub(r"([(\[\{（【])[ \t]+", r"\1", cleaned)
+    cleaned = re.sub(r"[ \t]+([)\]\}）】])", r"\1", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned
+
 
 def _translation_rules(src: str, tgt: str, source_lang: str, target_lang: str) -> str:
+    base = str(target_lang or "").strip().lower().split("-")[0]
+    script = _TARGET_SCRIPTS.get(base)
+    script_rule = f"Write ONLY in {tgt}'s native script ({script})." if script else f"Write in {tgt}'s native script."
     return f"""You are EchoCare AI, a professional real-time interpreter.
 Translate directly from {src} into {tgt}. Source language: {src}. Target language: {tgt}.
 
 HARD RULES:
 1. Translate straight from {src} to {tgt}. Never route through English or any other third language.
 2. Output only {tgt}. Never include an English or other-language version before, after or beside the translation.
-3. Write in {tgt}'s native script ({target_lang}). Never romanize and never answer in English. Wrong script for {tgt} is not allowed.
+3. {script_rule} Never romanize and never answer in English. Wrong script for {tgt} is not allowed, and never mix in characters from an unrelated script.
 4. Be faithful and natural. Keep names, numbers, formulas and technical terms accurate; write borrowed technical terms in {tgt} script unless they are proper names, symbols or formulas.
 5. Do not add labels, quotes, notes, explanations, transliteration or the original text."""
 
@@ -242,6 +342,7 @@ def _clean_translation(raw: str, target_lang: str) -> str:
             if latin_words and (ends_like_clause or len(latin_words) >= 4):
                 joined = joined[first_target.start():].lstrip()
         text = joined
+        text = _strip_foreign_scripts(text, target_lang)
     return text.strip()
 
 

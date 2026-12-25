@@ -130,15 +130,29 @@ LANGUAGE_NAMES = {
     "ru": "Russian",
 }
 
-GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+# Each Gemini TTS model has its own free-tier quota, so rotate through the
+# available models instead of failing every language when one hits its limit.
+GEMINI_TTS_MODELS = (
+    "gemini-3.8-flash-tts",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts",
+    "gemini-3.8-flash-lite-tts",
+)
 GEMINI_VOICES = {"female": "Kore", "male": "Puck"}
-GEMINI_TTS_TIMEOUT = 8.0
+GEMINI_TTS_TIMEOUT = 10.0
+GEMINI_TTS_TOTAL_TIMEOUT = 12.0
 GOOGLE_TIMEOUT = 4.0
 EDGE_TIMEOUT = 12.0
 CACHE_LIMIT = 512
 
+# Languages that only Gemini TTS can speak natively. When every Gemini model is on
+# cooldown, fall back to the closest same-script neural voice (Urdu uses the same
+# Arabic-script family) so these languages never go silent. The target-language text
+# itself is spoken — no English or other-language lead-in is ever added.
+SCRIPT_FALLBACK_LANGS = {"sd-PK", "skr-PK", "bal-PK", "ks-IN", "ckb-IQ"}
+
 _cache: "OrderedDict[tuple, dict]" = OrderedDict()
-_gemini_tts_down_until = 0.0
+_gemini_model_down_until: dict[str, float] = {}
 
 
 def canonical_lang(lang: str) -> str:
@@ -262,10 +276,40 @@ async def _edge_tts(text: str, voice: str) -> tuple[bytes, str, str]:
     return audio, "audio/mpeg", voice
 
 
-async def _gemini_tts(text: str, lang: str, gender: str = DEFAULT_VOICE_GENDER) -> tuple[bytes, str, str]:
-    global _gemini_tts_down_until
-    if not GEMINI_API_KEY:
-        raise TtsError("GEMINI_API_KEY is not configured")
+def _pcm_to_wav(audio: bytes, mime: str) -> tuple[bytes, str]:
+    """Wrap raw 16-bit PCM from Gemini TTS in a WAV container browsers can decode."""
+    lowered = (mime or "").lower()
+    if "wav" in lowered or ("l16" not in lowered and "pcm" not in lowered):
+        return audio, mime or "audio/wav"
+    rate_match = re.search(r"rate=([0-9]+)", lowered)
+    channels_match = re.search(r"channels=([0-9]+)", lowered)
+    rate = int(rate_match.group(1)) if rate_match else 24000
+    channels = int(channels_match.group(1)) if channels_match else 1
+    channels = max(1, min(channels, 2))
+    frame_width = channels * 2
+    if len(audio) % frame_width:
+        audio = audio[: len(audio) - (len(audio) % frame_width)]
+    if not audio:
+        raise TtsError("Gemini TTS returned empty audio")
+    header = bytearray()
+    header.extend(b"RIFF")
+    header.extend((36 + len(audio)).to_bytes(4, "little"))
+    header.extend(b"WAVEfmt ")
+    header.extend((16).to_bytes(4, "little"))
+    header.extend((1).to_bytes(2, "little"))
+    header.extend(channels.to_bytes(2, "little"))
+    header.extend(rate.to_bytes(4, "little"))
+    header.extend((rate * frame_width).to_bytes(4, "little"))
+    header.extend(frame_width.to_bytes(2, "little"))
+    header.extend((16).to_bytes(2, "little"))
+    header.extend(b"data")
+    header.extend(len(audio).to_bytes(4, "little"))
+    return bytes(header) + audio, "audio/wav"
+
+
+async def _gemini_tts_model(
+    model: str, text: str, gender: str = DEFAULT_VOICE_GENDER, timeout: float = GEMINI_TTS_TIMEOUT
+) -> tuple[bytes, str, str]:
     voice_name = GEMINI_VOICES.get(normalize_gender(gender), GEMINI_VOICES[DEFAULT_VOICE_GENDER])
     # Send only the target-language text. Any instruction sentence written in English can be
     # read aloud first by the TTS model, which adds an unwanted English lead-in.
@@ -276,18 +320,30 @@ async def _gemini_tts(text: str, lang: str, gender: str = DEFAULT_VOICE_GENDER) 
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_name}}},
         },
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_TTS_MODEL}:generateContent"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
-        async with httpx.AsyncClient(timeout=GEMINI_TTS_TIMEOUT) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(url, params={"key": GEMINI_API_KEY}, json=payload)
     except Exception as error:
-        _gemini_tts_down_until = time.monotonic() + 20
+        _gemini_model_down_until[model] = time.monotonic() + 20
         raise TtsError(f"Gemini TTS failed: {type(error).__name__}") from error
     if response.status_code == 429:
-        _gemini_tts_down_until = time.monotonic() + 180
+        detail = ""
+        try:
+            detail = str(response.json().get("error", {}).get("message", ""))
+        except Exception:
+            detail = response.text[:500]
+        # Daily free-tier quotas reset much later than per-minute limits.
+        if re.search(r"per[_ ]day|daily|per-day", detail, re.I):
+            cooldown = 1800
+        elif re.search(r"per[_ ]minute|per-minute|rpm", detail, re.I):
+            cooldown = 65
+        else:
+            cooldown = 120
+        _gemini_model_down_until[model] = time.monotonic() + cooldown
         raise TtsError("Gemini TTS quota reached")
     if response.status_code != 200:
-        _gemini_tts_down_until = time.monotonic() + (1800 if response.status_code in (400, 404) else 60)
+        _gemini_model_down_until[model] = time.monotonic() + (1800 if response.status_code in (400, 404) else 60)
         raise TtsError(f"Gemini TTS returned {response.status_code}")
     try:
         data = response.json()
@@ -303,8 +359,28 @@ async def _gemini_tts(text: str, lang: str, gender: str = DEFAULT_VOICE_GENDER) 
                 continue
             mime = inline.get("mimeType") or inline.get("mime_type") or "audio/wav"
             if audio:
-                return audio, mime, f"gemini:{GEMINI_TTS_MODEL}:{voice_name}"
+                audio, mime = _pcm_to_wav(audio, mime)
+                return audio, mime, f"gemini:{model}:{voice_name}"
     raise TtsError("Gemini TTS returned no audio")
+
+
+async def _gemini_tts(text: str, lang: str, gender: str = DEFAULT_VOICE_GENDER) -> tuple[bytes, str, str]:
+    if not GEMINI_API_KEY:
+        raise TtsError("GEMINI_API_KEY is not configured")
+    now = time.monotonic()
+    deadline = now + GEMINI_TTS_TOTAL_TIMEOUT
+    errors: list[str] = []
+    for model in GEMINI_TTS_MODELS:
+        if now < _gemini_model_down_until.get(model, 0.0):
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.5:
+            break
+        try:
+            return await _gemini_tts_model(model, text, gender, min(GEMINI_TTS_TIMEOUT, remaining))
+        except TtsError as error:
+            errors.append(f"{model}: {error}")
+    raise TtsError("Gemini TTS quota reached" if errors or _gemini_model_down_until else "Gemini TTS unavailable")
 
 
 def _edge_voice(canonical: str, gender: str) -> Optional[str]:
@@ -326,7 +402,7 @@ def _plans(lang: str, gender: str = DEFAULT_VOICE_GENDER) -> tuple[list[tuple[st
     fallback: list[tuple[str, str]] = []
     google_code = GOOGLE_LANGS.get(base)
     edge_voice = _edge_voice(canonical, gender)
-    gemini_ok = bool(GEMINI_API_KEY) and time.monotonic() >= _gemini_tts_down_until
+    gemini_ok = bool(GEMINI_API_KEY)
 
     if canonical == "ps-AF":
         # Pashto has native neural voices — never replace them with Urdu or another language.
@@ -347,8 +423,13 @@ def _plans(lang: str, gender: str = DEFAULT_VOICE_GENDER) -> tuple[list[tuple[st
         else:
             native.append(("google", google_code))
 
-    # Never substitute another language's voice: if a language has no available
-    # native provider, return no audio instead of speaking a different language.
+    # Last resort for the few languages with no other native provider: read the
+    # target-language text with the closest same-script neural voice.
+    if canonical in SCRIPT_FALLBACK_LANGS:
+        script_voice = _edge_voice("ur-PK", gender)
+        if script_voice:
+            fallback.append(("script", script_voice))
+
     return native, fallback
 
 
@@ -361,6 +442,8 @@ async def _run_provider(
         return await _edge_tts(text, voice)
     if provider == "gemini":
         return await _gemini_tts(text, canonical, gender)
+    if provider == "script":
+        return await _edge_tts(text, voice)
     raise TtsError(f"Unknown TTS provider: {provider}")
 
 
