@@ -201,6 +201,13 @@ class QuickChatBody(BaseModel):
     context: dict | None = None
 
 
+class VoiceAnswerBody(BaseModel):
+    messages: list[QuickChatMessage] = []
+    context: dict | None = None
+    language: str = ""
+    original: str = ""
+
+
 class VoiceCommandBody(BaseModel):
     text: str = ""
     language: str = ""
@@ -1161,6 +1168,49 @@ async def assistant_quick_chat(body: QuickChatBody, user: dict = Depends(current
     if not reply:
         raise HTTPException(502, "Echo AI returned an empty answer. Please try again.")
     return {"reply": reply}
+
+
+@router.post("/assistant/voice-answer")
+async def assistant_voice_answer(
+    body: VoiceAnswerBody,
+    principal: dict = Depends(current_classroom_principal),
+):
+    if not body.messages:
+        raise HTTPException(400, "Please ask a question first.")
+    last_raw = body.messages[-1].content.strip()
+    if not last_raw:
+        raise HTTPException(400, "Please ask a question first.")
+    if len(last_raw) > 2500:
+        raise HTTPException(400, "That question is too long (maximum 2500 characters)")
+
+    messages: list[dict] = []
+    for message in body.messages[-10:]:
+        role = message.role if message.role in ("user", "assistant") else "user"
+        content = _clean_context_text(message.content, 2500)
+        if content:
+            messages.append({"role": role, "content": content})
+    if not messages or messages[-1]["role"] != "user":
+        raise HTTPException(400, "Please ask a question first.")
+
+    context_block = _format_page_context(body.context)
+    language = _clean_context_text(body.language, 40)
+    original = _clean_context_text(body.original, 1000)
+    try:
+        result = await gemini.voice_assistant_reply(
+            messages,
+            context_block=context_block,
+            language=language,
+            original=original,
+        )
+    except gemini.GeminiError as error:
+        raise HTTPException(502, str(error))
+    except Exception:
+        logger.exception("Voice answer crashed for principal %s", principal.get("id"))
+        raise HTTPException(502, "Hey Echo could not answer right now. Please try again.")
+    reply = (result.get("answer") or "").strip()
+    if not reply:
+        raise HTTPException(502, "Hey Echo returned an empty answer. Please try again.")
+    return {"reply": reply, "language": (result.get("language") or "").strip()}
 
 
 # ------------------------------------------------------------------- study tools

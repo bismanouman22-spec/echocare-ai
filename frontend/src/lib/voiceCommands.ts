@@ -746,7 +746,7 @@ export function parseVoiceCommand(raw: string, ctx: VoiceCommandContext): VoiceC
   const askMatch = input.match(/^(?:ask|tell)\s+(?:echo(?:\s+ai)?|the assistant|assistant|ai)\s+(.+)$/i)
   if (askMatch) return { kind: 'ask', query: askMatch[1].trim() }
   if (
-    /^(?:what|whats|why|how|who|when|where|which|explain|define|summarize|describe|tell me about|help me understand|can you explain|teach me)\b/.test(
+    /^(?:what|whats|why|how|who|whom|whose|when|where|which|explain|define|summarize|summarise|describe|tell me(?: (?:a|an|something|more|about|the|what|why|how|who|when|where|which))?|help me understand|can you explain|teach me|give me (?:a|an|some|the|more|information|info|details|examples?)|do you know|(?:the )?(?:meaning|definition|difference between|facts about))\b|^(?:is|are|was|were|do|does|did|can|could|should|would|will|am)\b/.test(
       text,
     )
   ) {

@@ -34,7 +34,7 @@ function statusSubtitle(status: VoiceStatus, enabled: boolean, mode: 'idle' | 'c
     case 'listening':
       return 'Voice assistant is on'
     case 'awake':
-      return mode === 'command' ? 'Say your command' : 'Listening for “Hey Echo”'
+      return mode === 'command' ? 'Say a command or question' : 'Listening for “Hey Echo”'
     case 'speaking':
       return 'Speaking your answer'
     case 'paused':
@@ -54,9 +54,9 @@ function panelStatusLine(status: VoiceStatus, enabled: boolean, liveBusy: boolea
   if (status === 'paused' || liveBusy) return 'Microphone is busy in live class. I will resume when it ends.'
   if (status === 'blocked') return 'Microphone access is needed to hear “Hey Echo”.'
   if (status === 'starting') return 'Starting the microphone listener…'
-  if (status === 'awake') return 'Listening for your command…'
-  if (status === 'speaking') return 'Speaking the result…'
-  return 'Always listening for “Hey Echo” in any language. No button needed.'
+  if (status === 'awake') return 'Listening for your command or question…'
+  if (status === 'speaking') return 'Speaking your answer…'
+  return 'Ask me anything or give a command in any language. No button needed.'
 }
 
 export default function VoiceAssistant() {
@@ -149,7 +149,7 @@ export default function VoiceAssistant() {
           {status === 'off' && !reply ? (
             <div className="mt-3 rounded-xl border border-soft bg-surface2 px-3 py-2.5">
               <p className="text-xs leading-5 text-muted">
-                Turn Hey Echo back on to control the whole website with your voice.
+                Turn Hey Echo back on to ask questions and control the whole website with your voice.
               </p>
               <button type="button" onClick={voice.toggleEnabled} className="btn-primary mt-2.5 px-3 py-1.5 text-xs">
                 <Mic size={13} /> Turn voice assistant on
@@ -207,7 +207,7 @@ export default function VoiceAssistant() {
 
           <p className="mt-2.5 flex items-center gap-1.5 text-[10.5px] leading-4 text-muted">
             <span className={`voice-live-dot ${isActive && status !== 'starting' ? '' : 'opacity-40'}`} aria-hidden="true" />
-            Say “Hey Echo” in any language, then your command. No button needed.
+            Say “Hey Echo” in any language, then ask any question or give a command. No button needed.
           </p>
         </section>
       )}

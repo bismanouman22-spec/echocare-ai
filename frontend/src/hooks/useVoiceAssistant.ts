@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { THEMES, useTheme } from '../context/ThemeContext'
 import type { Theme } from '../context/ThemeContext'
 import { useTeacherAuth } from '../context/TeacherAuthContext'
-import { getToken } from '../lib/api'
+import { API_BASE, getToken } from '../lib/api'
 import { setAdminProfile, setAdminToken, getAdminToken } from '../lib/adminApi'
 import { getAdminTeacherToken, getTeacherToken } from '../lib/teacherApi'
 import { isEmbeddedBrowser, liveMicBusy, speechSupported } from '../lib/speech'
@@ -12,8 +12,14 @@ import {
   cleanForSpeech,
   getBrowserVoices,
   pickBestVoice,
+  readStoredVoiceGender,
   voiceSynthesisSupported,
 } from '../lib/translationVoice'
+import { DEFAULT_LANGUAGES } from '../lib/languages'
+import { audioPlaybackSupported, NeuralSpeaker } from '../lib/neuralVoice'
+import type { NeuralClip } from '../lib/neuralVoice'
+import { useEffectiveAssistantContext } from '../context/AssistantContext'
+import type { AssistantPageContext } from '../context/AssistantContext'
 import {
   isEditableElement,
   normalizePhrase,
@@ -94,6 +100,8 @@ function recognitionCtor(): RecognitionCtor | null {
 const ENABLED_KEY = 'echocare.heyecho.enabled'
 const COMMAND_WINDOW_MS = 15000
 const EXAMPLES = [
+  'What is photosynthesis?',
+  'Explain gravity simply',
   'Open library',
   'Type Ayesha in name',
   'Start class',
@@ -103,9 +111,9 @@ const EXAMPLES = [
   'Librery kholo',
 ]
 const HELP_MESSAGE =
-  'I can control the whole site in any language: English, Urdu, Arabic, Pashto, Hindi, French, Spanish, German and more. Say Hey Echo then open any page or section, click buttons, start or end a class, type into any field, choose dropdowns, check boxes, scroll, change themes, search, or ask Echo AI. I also understand look-alike and mispronounced words. For example: open settings, type Ayesha in name, select Biology in subject, start class, end class, or click save changes.'
+  'I can do two things in any language. First, ask me anything, like what is photosynthesis, explain gravity, who wrote Hamlet, or what is on this slide, and I answer aloud like an AI using the page you are viewing when it helps. Second, I control the whole site: say Hey Echo then open any page or section, click buttons, start or end a class, type into any field, choose dropdowns, check boxes, scroll, change themes, or search. I also understand look-alike and mispronounced words. For example: what is gravity, open settings, type Ayesha in name, select Biology in subject, start class, end class, or click save changes.'
 const USAGE_MESSAGE =
-  "I'm not sure what to do. Try saying open library, start class, type Ayesha in name, click save changes, or help."
+  "I'm not sure what to do. Try asking me any question, like what is photosynthesis or explain gravity, or say open library, start class, click save changes, or help."
 const BLOCKED_MESSAGE =
   'Microphone permission is blocked. Allow microphone access in the address bar, then click the mic button to retry.'
 const TAP_MESSAGE =
@@ -122,6 +130,80 @@ interface ExecutionResult {
   tone: 'ok' | 'bad' | 'info'
   speak?: boolean
   holdMs?: number
+  lang?: string
+}
+
+interface AnswerTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+const LANGUAGE_ALIASES: Record<string, string> = {
+  english: 'en-US',
+  urdu: 'ur-PK',
+  hindi: 'hi-IN',
+  arabic: 'ar-SA',
+  bengali: 'bn-IN',
+  bangla: 'bn-IN',
+  persian: 'fa-IR',
+  farsi: 'fa-IR',
+  turkish: 'tr-TR',
+  indonesian: 'id-ID',
+  french: 'fr-FR',
+  spanish: 'es-ES',
+  punjabi: 'pa-IN',
+  sindhi: 'sd-PK',
+  chinese: 'zh-CN',
+  mandarin: 'zh-CN',
+  pashto: 'ps-AF',
+  pushto: 'ps-AF',
+  saraiki: 'skr-PK',
+  balochi: 'bal-PK',
+  kashmiri: 'ks-IN',
+  kurdish: 'ckb-IQ',
+  sorani: 'ckb-IQ',
+  nepali: 'ne-NP',
+  tamil: 'ta-IN',
+  swahili: 'sw-KE',
+  german: 'de-DE',
+  japanese: 'ja-JP',
+  portuguese: 'pt-BR',
+  russian: 'ru-RU',
+}
+
+function resolveSpeechLanguage(value: string): { code: string; name: string } {
+  const raw = String(value ?? '').trim()
+  if (!raw) return { code: 'en-US', name: 'English' }
+  const lower = raw.toLowerCase()
+  const alias = LANGUAGE_ALIASES[lower] ?? LANGUAGE_ALIASES[lower.split(/[\s(]/)[0]]
+  const option =
+    DEFAULT_LANGUAGES.find((language) => language.code.toLowerCase() === lower) ??
+    DEFAULT_LANGUAGES.find((language) => language.name.toLowerCase() === lower) ??
+    DEFAULT_LANGUAGES.find((language) => language.code.toLowerCase().split('-')[0] === lower) ??
+    (alias ? DEFAULT_LANGUAGES.find((language) => language.code === alias) : undefined)
+  if (option) return { code: option.code, name: option.name }
+  return { code: alias ?? 'en-US', name: raw }
+}
+
+function compactAssistantContext(context: AssistantPageContext): Record<string, unknown> {
+  const payload: Record<string, unknown> = { page: context.page, pageName: context.pageName }
+  const title = context.title?.trim()
+  if (title) payload.title = title.slice(0, 160)
+  const summary = context.summary?.trim()
+  if (summary) payload.summary = summary.slice(0, 2600)
+  if (context.slides) {
+    payload.slides = {
+      name: context.slides.name.slice(0, 120),
+      current: context.slides.current,
+      total: context.slides.total,
+      currentText: (context.slides.currentText || '').slice(0, 4000),
+      relatedText: (context.slides.relatedText || '').slice(0, 5000),
+    }
+  }
+  if (context.transcript && context.transcript.length > 0) {
+    payload.transcript = context.transcript.slice(-14).map((line) => line.slice(0, 450))
+  }
+  return payload
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
@@ -875,6 +957,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
   const theme = useTheme()
   const runtimeRef = useRef({ navigate, location, auth, teacherAuth, theme })
   runtimeRef.current = { navigate, location, auth, teacherAuth, theme }
+  const pageContext = useEffectiveAssistantContext()
+  const pageContextRef = useRef(pageContext)
+  pageContextRef.current = pageContext
 
   const supported = Boolean(recognitionCtor()) && speechSupported()
   const supportedRef = useRef(supported)
@@ -925,6 +1010,12 @@ export function useVoiceAssistant(): VoiceAssistantState {
   const handleFinalRef = useRef<(text: string, lang?: string) => void>(() => {})
   const activeCommandLangRef = useRef(PRIMARY_LISTEN_LANGUAGE)
   const translationCacheRef = useRef<Map<string, string>>(new Map())
+  const replySpeakerRef = useRef<NeuralSpeaker | null>(null)
+  const answerHistoryRef = useRef<AnswerTurn[]>([])
+  const lastRawInputRef = useRef('')
+  const lastSpokenTranscriptRef = useRef('')
+  const spokenLanguageNameRef = useRef('')
+  const lastReplyLangRef = useRef('en-US')
   const captureActiveRef = useRef(false)
   const captureStartRef = useRef(false)
   const captureGenerationRef = useRef(0)
@@ -1638,6 +1729,10 @@ export function useVoiceAssistant(): VoiceAssistantState {
     modeRef.current = 'idle'
     setModeState('idle')
     activeCommandLangRef.current = lang
+    if (!prepared) {
+      lastSpokenTranscriptRef.current = ''
+      spokenLanguageNameRef.current = ''
+    }
     setInterimState('')
     setHeardState(heardLabel || command)
     setReplyState('')
@@ -1653,6 +1748,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
   function processFinal(rawText: string, lang: string = PRIMARY_LISTEN_LANGUAGE): void {
     const text = rawText.replace(/\s+/g, ' ').trim()
     if (!text || document.hidden) return
+    lastSpokenTranscriptRef.current = ''
+    spokenLanguageNameRef.current = ''
     if (modeRef.current === 'command') {
       const wake = splitWakeWord(text)
       const command = wake.hasWake ? wake.remainder : text
@@ -1690,6 +1787,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
   function handleUniversalResult(englishRaw: string, transcript: string, language: string, wakeFlag: boolean): void {
     if (!enabledRef.current || document.hidden || liveBusyRef.current || processingRef.current) return
+    lastSpokenTranscriptRef.current = transcript || ''
+    spokenLanguageNameRef.current = language || ''
     const cleaned = englishRaw.replace(/\s+/g, ' ').trim()
     let english = cleaned
     if (english) {
@@ -1745,74 +1844,283 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
   handleFinalRef.current = (text: string, lang: string = PRIMARY_LISTEN_LANGUAGE) => processFinal(text, lang)
 
-  function speakReply(text: string, options?: { silent?: boolean }): void {
-    const clean = cleanForSpeech(text).slice(0, 700)
-    if (!clean || options?.silent || !enabledRef.current || !voiceSynthesisSupported()) {
+  function getReplySpeaker(): NeuralSpeaker | null {
+    if (typeof window === 'undefined' || !audioPlaybackSupported()) return null
+    if (!replySpeakerRef.current) replySpeakerRef.current = new NeuralSpeaker()
+    return replySpeakerRef.current
+  }
+
+  async function requestReplySpeech(text: string, lang: string): Promise<NeuralClip | null> {
+    if (!getReplySpeaker()) return null
+    const token = voiceAuthToken()
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 9000)
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = `Bearer ${token}`
+      const response = await fetch(`${API_BASE}/api/tts`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ text, lang, voice_gender: readStoredVoiceGender() }),
+        signal: controller.signal,
+      })
+      if (!response.ok) return null
+      const data = (await response.json()) as Partial<NeuralClip>
+      if (typeof data.audio !== 'string' || !data.audio) return null
+      return {
+        audio: data.audio,
+        mime: data.mime,
+        provider: data.provider,
+        voice: data.voice,
+        lang: data.lang,
+      }
+    } catch {
+      return null
+    } finally {
+      window.clearTimeout(timeout)
+    }
+  }
+
+  async function answerVoiceQuestion(
+    question: string,
+    options?: { fromFallback?: boolean },
+  ): Promise<ExecutionResult> {
+    const query = question.replace(/\s+/g, ' ').trim()
+    if (!query) return { reply: '', tone: 'info', speak: false }
+    const token = voiceAuthToken()
+    if (!token) {
+      if (options?.fromFallback) return { reply: '', tone: 'info', speak: false }
+      const path = `/assistant?q=${encodeURIComponent(query)}`
+      runtimeRef.current.navigate(`/login?next=${encodeURIComponent(path)}`)
+      return {
+        reply: 'Please sign in first so Echo AI can answer that. Opening the login page.',
+        tone: 'info',
+      }
+    }
+    openPanel()
+    setReplyState('Thinking…')
+    setReplyToneState('info')
+    setErrorState('')
+    const spoken = resolveSpeechLanguage(spokenLanguageNameRef.current)
+    const languageHint = spoken.code !== 'en-US' ? spoken.name : ''
+    const transcript = lastSpokenTranscriptRef.current.trim()
+    const tapped = lastRawInputRef.current.trim()
+    let original = ''
+    if (transcript && transcript !== query && (hasNonAscii(transcript) || languageHint)) {
+      original = transcript
+    } else if (tapped && tapped !== query && (hasNonAscii(tapped) || languageHint)) {
+      original = tapped
+    }
+    const history = answerHistoryRef.current.slice(-8)
+    const messages: AnswerTurn[] = [...history, { role: 'user', content: query }]
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 32000)
+    try {
+      const response = await fetch(`${API_BASE}/api/assistant/voice-answer`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          messages,
+          context: compactAssistantContext(pageContextRef.current),
+          language: languageHint,
+          original,
+        }),
+        signal: controller.signal,
+      })
+      if (response.status === 401) {
+        return { reply: 'Your session expired. Please sign in again and ask me once more.', tone: 'bad' }
+      }
+      if (!response.ok) {
+        let detail = ''
+        try {
+          const errorData = (await response.json()) as { detail?: unknown }
+          if (typeof errorData.detail === 'string') detail = errorData.detail
+        } catch {
+          /* non-JSON error */
+        }
+        return { reply: detail || 'Hey Echo could not answer right now. Please try again.', tone: 'bad' }
+      }
+      const data = (await response.json()) as { reply?: unknown; language?: unknown }
+      const replyText = typeof data.reply === 'string' ? data.reply.replace(/\s+/g, ' ').trim() : ''
+      if (!replyText) {
+        return { reply: 'Hey Echo returned an empty answer. Please try again.', tone: 'bad' }
+      }
+      const answerLanguage = typeof data.language === 'string' ? data.language.trim() : ''
+      const replyLang = resolveSpeechLanguage(
+        answerLanguage || (spoken.code !== 'en-US' ? spoken.name : 'English'),
+      )
+      const nextHistory: AnswerTurn[] = [
+        ...history,
+        { role: 'user', content: query },
+        { role: 'assistant', content: replyText.slice(0, 1500) },
+      ]
+      answerHistoryRef.current = nextHistory.slice(-8)
+      return {
+        reply: replyText,
+        tone: 'ok',
+        lang: replyLang.code,
+        holdMs: Math.min(30000, 7000 + replyText.length * 55),
+      }
+    } catch {
+      return {
+        reply: 'I could not reach Echo AI just now. Please check your connection and try again.',
+        tone: 'bad',
+      }
+    } finally {
+      window.clearTimeout(timeout)
+    }
+  }
+
+  function speakReply(text: string, options?: { silent?: boolean; lang?: string }): void {
+    const clean = cleanForSpeech(text).replace(/\s+/g, ' ').trim().slice(0, 900)
+    if (!clean || options?.silent || !enabledRef.current) {
+      speakingRef.current = false
+      resumeListeningIfPossible()
+      return
+    }
+    const speechLang = resolveSpeechLanguage(options?.lang || 'en-US').code
+    const canBrowser = voiceSynthesisSupported()
+    const speaker = getReplySpeaker()
+    if (!speaker && !canBrowser) {
       speakingRef.current = false
       resumeListeningIfPossible()
       return
     }
     const synth = window.speechSynthesis
-    try {
-      synth.cancel()
-    } catch {
-      /* ignore */
-    }
     stopRecognition()
     speakingRef.current = true
     setStatusBoth('speaking')
     const gen = ++speakGenerationRef.current
+    try {
+      synth?.cancel()
+    } catch {
+      /* ignore */
+    }
+    speaker?.stop()
     let finished = false
     let hardTimer = 0
     let pollTimer = 0
+    let browserStarted = false
+    let neuralPlayed = false
+    const clearTimers = () => {
+      if (hardTimer) window.clearTimeout(hardTimer)
+      if (pollTimer) window.clearInterval(pollTimer)
+      hardTimer = 0
+      pollTimer = 0
+    }
     const finish = () => {
       if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
       finished = true
-      if (hardTimer) window.clearTimeout(hardTimer)
-      if (pollTimer) window.clearInterval(pollTimer)
+      clearTimers()
+      speaker?.setOnChange(null)
       speakingRef.current = false
       resumeListeningIfPossible()
     }
-    // Chrome can leave speechSynthesis.speaking stuck true and never fire onend;
-    // always release the listener once the utterance is done or the time is up.
-    hardTimer = window.setTimeout(() => {
-      if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
-      try {
-        synth.cancel()
-      } catch {
-        /* ignore */
-      }
-      finish()
-    }, Math.max(3500, Math.min(12000, 1800 + clean.length * 75)))
-    pollTimer = window.setInterval(() => {
-      if (finished || !mountedRef.current || speakGenerationRef.current !== gen) {
-        window.clearInterval(pollTimer)
-        pollTimer = 0
+    const startBrowserVoice = () => {
+      if (finished || browserStarted || speakGenerationRef.current !== gen) return
+      if (!canBrowser) {
+        finish()
         return
       }
-      if (!synth.speaking && !synth.pending) {
-        window.clearInterval(pollTimer)
-        pollTimer = 0
-        window.setTimeout(finish, 350)
-      }
-    }, 400)
-    try {
-      const utterance = new SpeechSynthesisUtterance(clean)
-      utterance.lang = 'en-US'
-      utterance.rate = 1.05
-      utterance.pitch = 1
-      const voice = pickBestVoice('en-US', getBrowserVoices())
-      if (voice) utterance.voice = voice
-      utterance.onend = finish
-      utterance.onerror = finish
-      synth.speak(utterance)
+      browserStarted = true
       try {
-        if (synth.paused) synth.resume()
+        synth?.cancel()
       } catch {
         /* ignore */
       }
-    } catch {
-      finish()
+      if (hardTimer) window.clearTimeout(hardTimer)
+      // Chromium can leave speechSynthesis.speaking stuck true and never fire onend;
+      // always release the listener once the utterance is done or the time is up.
+      hardTimer = window.setTimeout(() => {
+        if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
+        try {
+          synth?.cancel()
+        } catch {
+          /* ignore */
+        }
+        finish()
+      }, Math.max(5000, Math.min(90000, 2600 + clean.length * 100)))
+      pollTimer = window.setInterval(() => {
+        if (finished || !mountedRef.current || speakGenerationRef.current !== gen) {
+          window.clearInterval(pollTimer)
+          pollTimer = 0
+          return
+        }
+        if (!synth?.speaking && !synth?.pending) {
+          window.clearInterval(pollTimer)
+          pollTimer = 0
+          window.setTimeout(finish, 350)
+        }
+      }, 400)
+      try {
+        const utterance = new SpeechSynthesisUtterance(clean)
+        utterance.lang = speechLang
+        utterance.rate = 1.03
+        utterance.pitch = 1
+        const voices = getBrowserVoices()
+        const voice = pickBestVoice(speechLang, voices) ?? pickBestVoice('en-US', voices)
+        if (voice) utterance.voice = voice
+        utterance.onend = finish
+        utterance.onerror = finish
+        synth?.speak(utterance)
+        try {
+          if (synth?.paused) synth.resume()
+        } catch {
+          /* ignore */
+        }
+      } catch {
+        finish()
+      }
+    }
+    if (speaker) {
+      speaker.setOnChange((playing) => {
+        if (speakGenerationRef.current !== gen || finished) return
+        if (playing) {
+          neuralPlayed = true
+          if (hardTimer) window.clearTimeout(hardTimer)
+          hardTimer = window.setTimeout(finish, 90000)
+          return
+        }
+        if (browserStarted) return
+        window.setTimeout(() => {
+          if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
+          if (speaker.isSpeaking || browserStarted) return
+          finish()
+        }, 220)
+      })
+      hardTimer = window.setTimeout(() => {
+        if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
+        if (!neuralPlayed && !browserStarted) {
+          speaker.stop()
+          startBrowserVoice()
+          return
+        }
+        try {
+          synth?.cancel()
+        } catch {
+          /* ignore */
+        }
+        speaker.stop()
+        finish()
+      }, 12000)
+      void requestReplySpeech(clean, speechLang)
+        .then((clip) => {
+          if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
+          if (!clip) {
+            startBrowserVoice()
+            return
+          }
+          speaker.speak(clip, { interrupt: true, rate: 1, fallback: startBrowserVoice })
+        })
+        .catch(() => {
+          if (finished || speakGenerationRef.current !== gen) return
+          startBrowserVoice()
+        })
+    } else {
+      startBrowserVoice()
     }
   }
 
@@ -1839,6 +2147,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     } catch {
       /* ignore */
     }
+    replySpeakerRef.current?.stop()
     setInterimState('')
     setHeardState('')
     setErrorState('')
@@ -2277,6 +2586,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
       case 'unknown': {
         const fallback = await openAnything(rawCommand, ctx)
         if (fallback.tone !== 'bad') return fallback
+        const answer = await answerVoiceQuestion(rawCommand, { fromFallback: true })
+        if (answer.reply || answer.tone === 'bad') return answer
         return { reply: USAGE_MESSAGE, tone: 'info' }
       }
       case 'help':
@@ -2578,12 +2889,13 @@ export function useVoiceAssistant(): VoiceAssistantState {
         } catch {
           /* ignore */
         }
+        replySpeakerRef.current?.stop()
         return { reply: 'Stopped speaking.', tone: 'ok', speak: false }
       }
       case 'repeat': {
         const last = lastReplyRef.current
         if (!last) return { reply: "I haven't said anything yet.", tone: 'info' }
-        return { reply: last, tone: 'ok' }
+        return { reply: last, tone: 'ok', lang: lastReplyLangRef.current || undefined }
       }
       case 'theme-toggle': {
         const currentMode = rt.theme.mode
@@ -2629,16 +2941,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
         return { reply: `Searching for ${command.query}.`, tone: 'ok' }
       }
       case 'ask': {
-        const path = `/assistant?q=${encodeURIComponent(command.query)}`
-        if (!ctx.studentAuthed) {
-          rt.navigate(`/login?next=${encodeURIComponent(path)}`)
-          return {
-            reply: 'Please sign in first so Echo AI can answer that. Opening the login page.',
-            tone: 'info',
-          }
-        }
-        rt.navigate(path)
-        return { reply: 'Opening Echo AI Assistant.', tone: 'ok' }
+        return answerVoiceQuestion(command.query)
       }
       default:
         return { reply: USAGE_MESSAGE, tone: 'info' }
@@ -2707,6 +3010,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     const command = rawCommand.trim()
     if (!command || processingRef.current) return
     processingRef.current = true
+    lastRawInputRef.current = command
     clearCommandTimer()
     stopRecognition()
     try {
@@ -2739,7 +3043,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
       setErrorState('')
       const holdMs = Math.max(4800, ...results.map((result) => result.holdMs ?? 0))
       const shouldSpeak = results.some((result) => result.speak !== false)
-      if (shouldSpeak && combined) speakReply(combined)
+      const answerLang = results.map((result) => result.lang).find((lang) => Boolean(lang))
+      lastReplyLangRef.current = answerLang || 'en-US'
+      if (shouldSpeak && combined) speakReply(combined, { lang: lastReplyLangRef.current })
       else resumeListeningIfPossible()
       if (options?.followUp) armFollowUpWindow()
       else if (modeRef.current === 'idle') scheduleCollapse(holdMs)
@@ -2803,6 +3109,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
   function runText(text: string): void {
     clearCommandTimer()
+    lastSpokenTranscriptRef.current = ''
+    spokenLanguageNameRef.current = ''
     if (modeRef.current !== 'idle') {
       modeRef.current = 'idle'
       setModeState('idle')
@@ -2986,6 +3294,12 @@ export function useVoiceAssistant(): VoiceAssistantState {
       } catch {
         /* ignore */
       }
+      try {
+        replySpeakerRef.current?.dispose()
+      } catch {
+        /* ignore */
+      }
+      replySpeakerRef.current = null
       try {
         audioCtxRef.current?.close()
       } catch {

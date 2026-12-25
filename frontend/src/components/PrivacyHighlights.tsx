@@ -78,9 +78,9 @@ export function PrivacyHighlights() {
           <strong>Short answer:</strong> EchoCare AI is cloud-hosted on Vercel and Railway. Your data lives in a{' '}
           <strong>SQLite database file</strong> and an uploads folder on Railway&rsquo;s persistent disk &mdash; not in
           a managed cloud database such as Firebase, Supabase or AWS S3. Voice is used only for captions,
-          transcription, translation, voice commands and spoken replies. EchoCare does not save raw clips from live
-          captions, voice commands or voice chat, and does not record live classes. Uploaded lecture audio is saved
-          and sent to Google Gemini for processing.
+          transcription, translation, voice commands, voice questions and spoken replies. EchoCare does not save raw
+          clips from live captions, voice commands or voice chat, and does not record live classes. Uploaded lecture
+          audio is saved and sent to Google Gemini for processing.
         </p>
 
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -125,6 +125,10 @@ export function PrivacyHighlights() {
             </Bullet>
             <Bullet>AI chats, study planner data, moods, journals, diary entries and contact messages.</Bullet>
             <Bullet>
+              Hey Echo voice assistant questions and answers stay in page memory only and are not saved to your
+              account.
+            </Bullet>
+            <Bullet>
               Teacher data: subjects, enrolled student details, tests, attempts, scores, and teacher login events (IP,
               browser/user-agent, time and result).
             </Bullet>
@@ -140,8 +144,8 @@ export function PrivacyHighlights() {
               <strong>Plaintext passwords</strong> &mdash; only salted PBKDF2-HMAC-SHA256 hashes.
             </Bullet>
             <Bullet>
-              Raw microphone audio from live captions, the voice assistant or voice chat. Only the resulting text is
-              kept.
+              Raw microphone audio from live captions, the voice assistant or voice chat. Only resulting lecture and
+              voice chat text is kept; Hey Echo questions and answers are not saved.
             </Bullet>
             <Bullet>Live class recordings, teacher live speech recordings, or a history of who viewed which slide.</Bullet>
             <Bullet>Personal slide decks saved in your browser library &mdash; they stay on your device.</Bullet>
@@ -161,7 +165,9 @@ export function PrivacyHighlights() {
             </Bullet>
             <Bullet>
               <strong>Voice assistant &amp; voice chat:</strong> audio clips are sent to Google Gemini for recognition;
-              EchoCare does not save the audio. Voice chat text is saved in your conversation.
+              EchoCare does not save the audio. When you ask Hey Echo a question, the question and a short summary of
+              the page you are viewing may be sent to Google Gemini to create the spoken answer; that short
+              conversation stays in page memory only and is not saved. Voice chat text is saved in your conversation.
             </Bullet>
             <Bullet>
               <strong>Spoken replies:</strong> only text &mdash; not your microphone audio &mdash; goes to Google

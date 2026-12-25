@@ -38,7 +38,8 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Study data</strong> — subjects, tasks, due dates, exam planner entries, study diary items, focus
-            sessions, and messages you send to the Echo AI Assistant.
+            sessions, messages you send to the Echo AI Assistant, and questions you ask the Hey Echo voice assistant
+            (voice assistant questions and answers are kept in page memory only and are not saved to your account).
           </li>
           <li>
             <strong>Wellbeing check-ins</strong> — moods, notes and private journal entries you choose to write in the
@@ -94,7 +95,9 @@ const SECTIONS: LegalSection[] = [
           <li>
             <strong>Microphone & speech</strong> — when you use Live Classroom captioning, audio is processed to
             produce captions and transcripts. Depending on your browser and settings, speech recognition may be
-            performed by your browser provider. We only store the text transcripts you keep.
+            performed by your browser provider. When you use the Hey Echo voice assistant, audio clips are sent to
+            Google Gemini to recognise your command or question; we do not save those clips. We only store the text
+            transcripts you keep.
           </li>
         </ul>
       </>
@@ -131,9 +134,10 @@ const SECTIONS: LegalSection[] = [
         <ul>
           <li>
             <strong>Google Gemini</strong> — content you send for AI processing (lecture text, transcripts, prompts,
-            uploaded lecture audio, voice assistant and voice chat clips, and text to translate or summarize) is sent
-            to Google's Gemini API to generate the response or transcript. Do not submit sensitive personal
-            information you do not want processed by an AI provider.
+            uploaded lecture audio, voice assistant and voice chat clips, voice assistant questions and the relevant
+            visible page context, and text to translate or summarize) is sent to Google's Gemini API to generate the
+            response or transcript. Do not submit sensitive personal information you do not want processed by an AI
+            provider.
           </li>
           <li>
             <strong>Text-to-speech providers</strong> — Google Translate TTS, Microsoft Edge TTS and Gemini TTS receive
