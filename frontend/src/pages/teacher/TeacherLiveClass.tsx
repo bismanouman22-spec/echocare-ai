@@ -38,6 +38,13 @@ import {
 import type { LoadedSlideDeck, SlideDeckSource } from '../../lib/slides'
 import { LiveTranscriber, isEmbeddedBrowser, requestMicrophone, speechSupported } from '../../lib/speech'
 import { teacherApi, teacherFetchBlob } from '../../lib/teacherApi'
+import {
+  VOICE_GENDERS,
+  normalizeVoiceGender,
+  readStoredVoiceGender,
+  storeVoiceGender,
+} from '../../lib/translationVoice'
+import type { VoiceGender } from '../../lib/translationVoice'
 import type { ClassTranslationSegment, ClassroomSession, TeacherSubject } from '../../lib/types'
 
 interface ClassroomState {
@@ -72,6 +79,7 @@ export default function TeacherLiveClass() {
   const [voiceBusy, setVoiceBusy] = useState(false)
   const [voiceSource, setVoiceSource] = useState('ur-PK')
   const [voiceTarget, setVoiceTarget] = useState('en-US')
+  const [voiceGender, setVoiceGender] = useState<VoiceGender>(readStoredVoiceGender)
   const [micState, setMicState] = useState<'idle' | 'listening' | 'denied'>('idle')
   const [interim, setInterim] = useState('')
   const [voiceError, setVoiceError] = useState('')
@@ -91,12 +99,14 @@ export default function TeacherLiveClass() {
   const voiceOnRef = useRef(false)
   const voiceSourceRef = useRef(voiceSource)
   const voiceTargetRef = useRef(voiceTarget)
+  const voiceGenderRef = useRef<VoiceGender>(voiceGender)
   const speechChainRef = useRef<Promise<void>>(Promise.resolve())
   const recentFinalsRef = useRef<string[]>([])
 
   slideIndexRef.current = slideIndex
   voiceSourceRef.current = voiceSource
   voiceTargetRef.current = voiceTarget
+  voiceGenderRef.current = voiceGender
 
   const stopVoice = useCallback(() => {
     transcriberRef.current?.stop()
@@ -124,7 +134,12 @@ export default function TeacherLiveClass() {
         if (!sessionRef.current || !voiceOnRef.current) return
         const result = await teacherApi<ClassTranslationSegment & { skipped?: boolean }>('/classroom/speech', {
           method: 'POST',
-          body: JSON.stringify({ text: cleaned, source_lang: sourceLang, target_lang: targetLang }),
+          body: JSON.stringify({
+            text: cleaned,
+            source_lang: sourceLang,
+            target_lang: targetLang,
+            voice_gender: voiceGenderRef.current,
+          }),
         })
         if (!mountedRef.current || !voiceOnRef.current) return
         if (!result?.skipped && result?.translation) {
@@ -701,7 +716,7 @@ export default function TeacherLiveClass() {
                 <p className="mt-1 max-w-2xl text-xs leading-6 text-muted">
                   Turn this on while the class is live and speak normally into your microphone. Every finished sentence is
                   translated and streamed only to the enrolled students in this class — their browser reads it aloud in a
-                  clear, natural voice while you keep teaching.
+                  natural human-like female or male voice while you keep teaching.
                 </p>
               </div>
             </div>
@@ -726,7 +741,7 @@ export default function TeacherLiveClass() {
             </div>
           </div>
 
-          <div className="relative mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="relative mt-4 grid gap-3 lg:grid-cols-3">
             <div>
               <label className="label" htmlFor="voice-source">
                 I speak
@@ -759,6 +774,28 @@ export default function TeacherLiveClass() {
                 {languages.map((language) => (
                   <option key={language.code} value={language.code}>
                     {language.name} ({language.native})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="voice-gender">
+                Voice style
+              </label>
+              <select
+                id="voice-gender"
+                className="input"
+                value={voiceGender}
+                disabled={!languagesReady}
+                onChange={(event) => {
+                  const next = normalizeVoiceGender(event.target.value)
+                  setVoiceGender(next)
+                  storeVoiceGender(next)
+                }}
+              >
+                {VOICE_GENDERS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} — natural
                   </option>
                 ))}
               </select>

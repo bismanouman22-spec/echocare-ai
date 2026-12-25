@@ -207,6 +207,13 @@ def _clean_translation(raw: str, target_lang: str) -> str:
         if data.get("translation"):
             text = str(data["translation"])
     text = re.sub(r"^(?:translation|translated text|target(?: text)?|output)\s*[:：\-]\s*", "", text, flags=re.IGNORECASE)
+    # Drop common English lead-ins such as "Here is the Sindhi translation:" for every language.
+    text = re.sub(
+        r"^(?:sure[,!.]?\s*)?(?:(?:here(?:'s| is)|this is|below is)\s+)?(?:the|your)\s+[A-Za-z][A-Za-z ()\-]{0,40}?\s+(?:translation|version|text)\b[^:：\n]{0,50}?[:：\-—]\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
     text = text.strip().strip('"').strip("'").strip()
     base = str(target_lang or "").strip().lower().split("-")[0]
     if base in _NON_LATIN_TARGETS:
@@ -226,6 +233,14 @@ def _clean_translation(raw: str, target_lang: str) -> str:
             match = re.match(r"^([A-Za-z][A-Za-z0-9\s'\",.!?;:()\-]{6,}[.:]\s*)(.+)$", joined, flags=re.DOTALL)
             if match and len(_TARGET_LETTER_RE.findall(match.group(2))) >= 3:
                 joined = match.group(2).strip()
+        # As a last guard, trim any Latin preamble before the first target-script character.
+        first_target = _TARGET_LETTER_RE.search(joined)
+        if first_target and first_target.start() > 0:
+            prefix = joined[:first_target.start()].strip()
+            latin_words = re.findall(r"[A-Za-z]{2,}", prefix)
+            ends_like_clause = prefix.endswith((":", "：", "-", "—", "–", ".", ",", "،"))
+            if latin_words and (ends_like_clause or len(latin_words) >= 4):
+                joined = joined[first_target.start():].lstrip()
         text = joined
     return text.strip()
 

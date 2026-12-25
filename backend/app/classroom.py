@@ -203,7 +203,7 @@ class AudioDelivery:
                 text = job["text"]
                 lang = job["lang"]
                 if text:
-                    await tts.attach_audio(payload, text, lang)
+                    await tts.attach_audio(payload, text, lang, job.get("gender") or tts.DEFAULT_VOICE_GENDER)
                 if "audio" not in payload:
                     payload["audio_unavailable"] = True
                 await hub.broadcast(payload, job["audience"])
@@ -212,7 +212,15 @@ class AudioDelivery:
             finally:
                 queue.task_done()
 
-    def enqueue(self, session_id: int, audience: set[int], payload: dict, text: str, lang: str) -> None:
+    def enqueue(
+        self,
+        session_id: int,
+        audience: set[int],
+        payload: dict,
+        text: str,
+        lang: str,
+        gender: str = tts.DEFAULT_VOICE_GENDER,
+    ) -> None:
         queue = self._ensure_worker(session_id)
         # Keep live audio close to real time if synthesis falls behind.
         while queue.qsize() >= self.MAX_QUEUED:
@@ -221,7 +229,15 @@ class AudioDelivery:
                 queue.task_done()
             except Exception:
                 break
-        queue.put_nowait({"payload": payload, "audience": audience, "text": text, "lang": lang})
+        queue.put_nowait(
+            {
+                "payload": payload,
+                "audience": audience,
+                "text": text,
+                "lang": lang,
+                "gender": tts.normalize_gender(gender),
+            }
+        )
 
     def reset(self, session_id: int) -> None:
         queue = self._queues.pop(session_id, None)
@@ -714,6 +730,7 @@ class SpeechBody(BaseModel):
     text: str
     source_lang: str = "ur-PK"
     target_lang: str = "en-US"
+    voice_gender: str = tts.DEFAULT_VOICE_GENDER
 
 
 @router_api.post("/teacher/classroom/speech")
@@ -729,6 +746,7 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
 
     source_lang = (body.source_lang or "ur-PK").strip() or "ur-PK"
     target_lang = (body.target_lang or "en-US").strip() or "en-US"
+    voice_gender = tts.normalize_gender(body.voice_gender)
     state = speech_store.state(session["id"])
     normalized = re.sub(r"\s+", " ", text.strip().lower()).strip(" .,!?،۔؟")
     if not normalized or normalized == state["last"]:
@@ -761,7 +779,7 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
     state["items"] = state["items"][-speech_store.MAX_ITEMS :]
 
     audience = audience_for_teacher(teacher["id"], session.get("class_name") or "")
-    broadcast = {"type": "class_translation", **item, "pending_audio": bool(translation)}
+    broadcast = {"type": "class_translation", **item, "voice_gender": voice_gender, "pending_audio": bool(translation)}
     await hub.broadcast(broadcast, audience)
     if translation:
         audio_delivery.enqueue(
@@ -778,9 +796,11 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
                 "source_lang": source_lang,
                 "target_lang": target_lang,
                 "created_at": item["created_at"],
+                "voice_gender": voice_gender,
             },
             translation,
             target_lang,
+            voice_gender,
         )
     return {"skipped": False, **item}
 

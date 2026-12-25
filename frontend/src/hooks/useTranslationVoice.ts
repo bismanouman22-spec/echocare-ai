@@ -5,10 +5,14 @@ import {
   VOICE_RATES,
   VOICE_STORAGE_KEYS,
   getBrowserVoices,
+  normalizeVoiceGender,
   pickBestVoice,
+  readStoredVoiceGender,
   sameLanguage,
+  storeVoiceGender,
   voiceSynthesisSupported,
 } from '../lib/translationVoice'
+import type { VoiceGender } from '../lib/translationVoice'
 
 const SAMPLE_PHRASES: Record<string, string> = {
   en: 'Live translation is ready. You can hear every sentence clearly.',
@@ -65,9 +69,11 @@ export interface TranslationVoiceController {
   enabled: boolean
   speaking: boolean
   rate: number
+  gender: VoiceGender
   setEnabled: (next: boolean) => void
   toggle: () => void
   setRate: (rate: number) => void
+  setGender: (gender: VoiceGender) => void
   speak: (text: string, lang?: string, clip?: SpeechClip) => void
   test: (lang?: string) => void
   stop: () => void
@@ -78,14 +84,17 @@ export function useTranslationVoice(): TranslationVoiceController {
   const [enabled, setEnabledState] = useState(readEnabled)
   const [speaking, setSpeaking] = useState(false)
   const [rate, setRateState] = useState(readRate)
+  const [gender, setGenderState] = useState<VoiceGender>(readStoredVoiceGender)
 
   const enabledRef = useRef(enabled)
   const rateRef = useRef(rate)
+  const genderRef = useRef(gender)
   const neuralRef = useRef<NeuralSpeaker | null>(null)
   const browserRef = useRef<TranslationSpeaker | null>(null)
   const requestGenRef = useRef(0)
   enabledRef.current = enabled
   rateRef.current = rate
+  genderRef.current = gender
 
   const neural = useCallback((): NeuralSpeaker | null => {
     if (!audioPlaybackSupported()) return null
@@ -169,6 +178,13 @@ export function useTranslationVoice(): TranslationVoiceController {
     }
   }, [])
 
+  const setGender = useCallback((next: VoiceGender) => {
+    const safe = normalizeVoiceGender(next)
+    genderRef.current = safe
+    setGenderState(safe)
+    storeVoiceGender(safe)
+  }, [])
+
   const speakWithBrowser = useCallback(
     (text: string, language: string, interrupt = false) => {
       const speaker = browser()
@@ -224,7 +240,7 @@ export function useTranslationVoice(): TranslationVoiceController {
       }
       speaker.unlock()
       speaker.stop()
-      void requestSpeech(phrase, language)
+      void requestSpeech(phrase, language, genderRef.current)
         .then((clip) => {
           if (generation !== requestGenRef.current || !enabledRef.current) return
           speaker.speak(clip, { rate: rateRef.current, interrupt: true, fallback })
@@ -242,9 +258,11 @@ export function useTranslationVoice(): TranslationVoiceController {
     enabled,
     speaking,
     rate,
+    gender,
     setEnabled,
     toggle,
     setRate,
+    setGender,
     speak,
     test,
     stop,

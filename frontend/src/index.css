@@ -2176,7 +2176,7 @@ html[data-theme="sand"] {
 .split-transcript {
   min-width: 0;
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .split-layout {
     flex-direction: row;
     align-items: stretch;
@@ -3184,7 +3184,31 @@ html[data-mode="light"] .ambient-vignette {
 .logo-mark-img {
   display: block;
   user-select: none;
+  transition: filter 0.35s ease;
 }
+/* Re-tint the mark artwork to the active theme's accent colour. */
+html[data-theme="midnight"] .logo-mark-img { filter: hue-rotate(-63deg) saturate(1.05); }
+html[data-theme="emerald"] .logo-mark-img { filter: hue-rotate(-100deg) saturate(1.05); }
+html[data-theme="calm"] .logo-mark-img { filter: hue-rotate(-89deg) saturate(1.05); }
+html[data-theme="sunset"] .logo-mark-img { filter: hue-rotate(122deg) saturate(1.08); }
+html[data-theme="cyber"] .logo-mark-img { filter: hue-rotate(30deg) saturate(1.1); }
+html[data-theme="rose"] .logo-mark-img { filter: hue-rotate(71deg) saturate(1.05); }
+html[data-theme="ocean"] .logo-mark-img { filter: hue-rotate(-63deg) saturate(1.05); }
+html[data-theme="amber"] .logo-mark-img { filter: hue-rotate(136deg) saturate(1.05); }
+html[data-theme="aurora"] .logo-mark-img { filter: hue-rotate(-88deg) saturate(1.05); }
+html[data-theme="crimson"] .logo-mark-img { filter: hue-rotate(86deg) saturate(1.05); }
+html[data-theme="graphite"] .logo-mark-img { filter: hue-rotate(-43deg) saturate(1.05); }
+html[data-theme="matcha"] .logo-mark-img { filter: hue-rotate(-177deg) saturate(1.05); }
+html[data-theme="sky"] .logo-mark-img { filter: hue-rotate(-17deg) saturate(1.05); }
+html[data-theme="coral"] .logo-mark-img { filter: hue-rotate(122deg) saturate(1.05); }
+html[data-theme="mocha"] .logo-mark-img { filter: hue-rotate(-229deg) saturate(1.05); }
+html[data-theme="blossom"] .logo-mark-img { filter: hue-rotate(30deg) saturate(1.05); }
+html[data-theme="nordic"] .logo-mark-img { filter: hue-rotate(-43deg) saturate(1.05); }
+html[data-theme="lime"] .logo-mark-img { filter: hue-rotate(180deg) saturate(1.05); }
+html[data-theme="indigo"] .logo-mark-img { filter: hue-rotate(-23deg) saturate(1.05); }
+html[data-theme="velvet"] .logo-mark-img { filter: hue-rotate(30deg) saturate(1.05); }
+html[data-theme="mint"] .logo-mark-img { filter: hue-rotate(-89deg) saturate(1.05); }
+html[data-theme="sand"] .logo-mark-img { filter: hue-rotate(136deg) saturate(1.05); }
 .logo-mark-ring {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
   background: radial-gradient(120% 95% at 22% 12%, rgba(255, 255, 255, 0.22), transparent 52%);
@@ -3237,14 +3261,45 @@ html[data-mode="light"] .group:hover .logo-mark {
   background-image: linear-gradient(120deg, var(--hero-grad-a), var(--hero-grad-b) 55%, var(--hero-grad-c));
 }
 .logo-banner {
-  display: block;
-  height: auto;
+  display: inline-flex;
   border-radius: 14px;
+  color: #1c1530;
+  background:
+    radial-gradient(120% 160% at 100% 0%, color-mix(in srgb, var(--grad-b) 26%, transparent), transparent 55%),
+    radial-gradient(95% 150% at 0% 100%, color-mix(in srgb, var(--grad-c) 22%, transparent), transparent 55%),
+    linear-gradient(120deg, #ffffff 0%, color-mix(in srgb, var(--grad-a) 13%, #ffffff) 52%, color-mix(in srgb, var(--grad-b) 19%, #ffffff) 100%);
   box-shadow:
     0 20px 46px -20px color-mix(in srgb, var(--grad-b) 85%, transparent),
     0 10px 24px -16px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(255, 255, 255, 0.38);
   user-select: none;
+  gap: 0;
+  transition: box-shadow 0.35s ease;
+}
+.logo-banner-divider {
+  width: 1px;
+  align-self: stretch;
+  margin-top: 6%;
+  margin-bottom: 6%;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--grad-b) 55%, #1c1530) 50%, transparent);
+  opacity: 0.55;
+}
+.logo-banner-name {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.logo-banner-name .brand-ai {
+  background-image: linear-gradient(120deg, var(--grad-a), var(--grad-b) 55%, var(--grad-c));
+}
+.logo-banner-tag {
+  margin-top: 0.32em;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  color: color-mix(in srgb, #2a1a45 72%, var(--grad-b));
 }
 
 /* Upgraded pictograms: vivid gradient tile, white glyph, soft inner highlight. */

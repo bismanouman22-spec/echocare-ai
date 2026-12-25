@@ -219,6 +219,8 @@ export default function LiveClassroom() {
   const teacherOpeningRef = useRef(0)
   const classNoticeTimerRef = useRef<number | null>(null)
   const classEventHandlerRef = useRef<((message: any) => void) | null>(null)
+  const voiceGenderRef = useRef(voice.gender)
+  voiceGenderRef.current = voice.gender
 
   const showExplanations = prefs.showExplanations !== false
   const fontClass =
@@ -369,7 +371,9 @@ export default function LiveClassroom() {
         setInterim('')
         const socket = wsRef.current
         if (socket && socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'segment', id: key, text }))
+          socket.send(
+            JSON.stringify({ type: 'segment', id: key, text, voice_gender: voiceGenderRef.current }),
+          )
         }
       },
       onError: (code, message) => {
@@ -570,6 +574,7 @@ export default function LiveClassroom() {
           title: title.trim(),
           source_lang: sourceLang,
           target_lang: targetLang,
+          voice_gender: voiceGenderRef.current,
         }),
       )
     }
@@ -1857,7 +1862,7 @@ export default function LiveClassroom() {
               onKeyDown={onSplitKeyDown}
               onDoubleClick={() => applySplit(50)}
               title="Drag to resize · double-click to reset"
-              className="split-handle hidden shrink-0 cursor-col-resize items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 lg:flex"
+              className="split-handle hidden shrink-0 cursor-col-resize items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:flex"
             />
             <div className="split-slides">
               {showingTeacher && teacherDeck ? (

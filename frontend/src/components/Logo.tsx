@@ -1,5 +1,4 @@
 const MARK_SRC = '/images/echocare-mark.png'
-const BANNER_SRC = '/images/echocare-logo.png'
 
 export function Logo({ size = 40, className = '' }: { size?: number; className?: string }) {
   return (
@@ -23,16 +22,28 @@ export function Logo({ size = 40, className = '' }: { size?: number; className?:
 }
 
 export function LogoBanner({ width = 260, className = '' }: { width?: number; className?: string }) {
+  const markSize = Math.max(32, Math.round(width * 0.195))
+  const nameSize = Math.max(13, width * 0.08)
+  const tagSize = Math.max(6.5, width * 0.0305)
   return (
-    <img
-      src={BANNER_SRC}
-      alt="EchoCare AI — Understand Every Lecture"
-      width={805}
-      height={195}
-      className={`logo-banner ${className}`}
-      style={{ width }}
-      draggable={false}
-    />
+    <span
+      className={`logo-banner relative inline-flex shrink-0 items-center overflow-hidden ${className}`}
+      style={{ width, padding: `${Math.max(5, width * 0.028)}px ${Math.max(8, width * 0.042)}px` }}
+    >
+      <Logo size={markSize} className="relative" />
+      <span className="logo-banner-divider relative mx-[2.5%] shrink-0" aria-hidden="true" />
+      <span className="relative min-w-0 leading-none">
+        <span className="logo-banner-name block truncate" style={{ fontSize: nameSize }}>
+          EchoCare <span className="brand-ai">AI</span>
+        </span>
+        <span
+          className="logo-banner-tag block truncate"
+          style={{ fontSize: tagSize, letterSpacing: `${Math.max(1, width * 0.0055)}px` }}
+        >
+          Understand Every Lecture
+        </span>
+      </span>
+    </span>
   )
 }
 

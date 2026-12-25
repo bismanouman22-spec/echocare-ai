@@ -1,6 +1,6 @@
 import { API_BASE, getToken } from './api'
 import { getTeacherRequestToken } from './teacherApi'
-import { sameLanguage } from './translationVoice'
+import { sameLanguage, type VoiceGender } from './translationVoice'
 
 export interface NeuralClip {
   audio: string
@@ -42,14 +42,18 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes
 }
 
-export async function requestSpeech(text: string, lang: string): Promise<NeuralClip> {
+export async function requestSpeech(
+  text: string,
+  lang: string,
+  voiceGender: VoiceGender = 'female',
+): Promise<NeuralClip> {
   const headers = new Headers({ 'Content-Type': 'application/json' })
   const token = getToken() || getTeacherRequestToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`${API_BASE}/api/tts`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ text, lang }),
+    body: JSON.stringify({ text, lang, voice_gender: voiceGender }),
   })
   if (!response.ok) {
     let message = `Speech request failed (${response.status})`

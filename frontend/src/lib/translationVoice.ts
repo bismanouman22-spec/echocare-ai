@@ -2,6 +2,34 @@ export const VOICE_STORAGE_KEYS = {
   enabled: 'echocare.voice.enabled',
   name: 'echocare.voice.name',
   rate: 'echocare.voice.rate',
+  gender: 'echocare.voice.gender',
+}
+
+export type VoiceGender = 'female' | 'male'
+
+export const VOICE_GENDERS: { value: VoiceGender; label: string }[] = [
+  { value: 'female', label: 'Female' },
+  { value: 'male', label: 'Male' },
+]
+
+export function normalizeVoiceGender(value: unknown): VoiceGender {
+  return value === 'male' ? 'male' : 'female'
+}
+
+export function readStoredVoiceGender(): VoiceGender {
+  try {
+    return normalizeVoiceGender(localStorage.getItem(VOICE_STORAGE_KEYS.gender))
+  } catch {
+    return 'female'
+  }
+}
+
+export function storeVoiceGender(gender: VoiceGender): void {
+  try {
+    localStorage.setItem(VOICE_STORAGE_KEYS.gender, normalizeVoiceGender(gender))
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 export const VOICE_RATES = [

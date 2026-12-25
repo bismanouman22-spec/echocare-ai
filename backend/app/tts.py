@@ -24,34 +24,33 @@ class TtsError(Exception):
 
 GOOGLE_TTS_URL = "https://translate.google.com/translate_tts"
 
-EDGE_VOICES = {
-    "ur-PK": "ur-PK-UzmaNeural",
-    "hi-IN": "hi-IN-SwaraNeural",
-    "ar-SA": "ar-SA-ZariyahNeural",
-    "bn-IN": "bn-IN-TanishaaNeural",
-    "fa-IR": "fa-IR-DilaraNeural",
-    "tr-TR": "tr-TR-EmelNeural",
-    "id-ID": "id-ID-GadisNeural",
-    "en-US": "en-US-AvaMultilingualNeural",
-    "en-GB": "en-GB-SoniaNeural",
-    "fr-FR": "fr-FR-YvetteNeural",
-    "es-ES": "es-ES-XimenaNeural",
-    "ps-AF": "ps-AF-GulNawazNeural",
-    "ne-NP": "ne-NP-HemkalaNeural",
-    "ta-IN": "ta-IN-PallaviNeural",
-    "sw-KE": "sw-KE-ZuriNeural",
-    "de-DE": "de-DE-TanjaNeural",
-    "ja-JP": "ja-JP-NanamiNeural",
-    "pt-BR": "pt-BR-FranciscaNeural",
-    "ru-RU": "ru-RU-SvetlanaNeural",
-    "zh-CN": "zh-CN-XiaoxiaoNeural",
-}
+DEFAULT_VOICE_GENDER = "female"
+VOICE_GENDERS = ("female", "male")
 
-# Extra native neural voices tried when the primary voice for a language is unavailable.
-EXTRA_VOICES = {
-    "ps-AF": ["ps-AF-LatifaNeural"],
-    "fa-IR": ["fa-IR-FaridNeural"],
-    "ur-PK": ["ur-PK-AsadNeural"],
+# Neural voices with natural, conversational delivery in both female and male styles.
+EDGE_VOICES = {
+    "ur-PK": {"female": "ur-PK-UzmaNeural", "male": "ur-PK-AsadNeural"},
+    "hi-IN": {"female": "hi-IN-SwaraNeural", "male": "hi-IN-MadhurNeural"},
+    "ar-SA": {"female": "ar-SA-ZariyahNeural", "male": "ar-SA-HamedNeural"},
+    "ar-EG": {"female": "ar-EG-SalmaNeural", "male": "ar-EG-ShakirNeural"},
+    "bn-IN": {"female": "bn-IN-TanishaaNeural", "male": "bn-IN-BashkarNeural"},
+    "fa-IR": {"female": "fa-IR-DilaraNeural", "male": "fa-IR-FaridNeural"},
+    "tr-TR": {"female": "tr-TR-EmelNeural", "male": "tr-TR-AhmetNeural"},
+    "id-ID": {"female": "id-ID-GadisNeural", "male": "id-ID-ArdiNeural"},
+    "en-US": {"female": "en-US-AvaMultilingualNeural", "male": "en-US-AndrewMultilingualNeural"},
+    "en-GB": {"female": "en-GB-HollieNeural", "male": "en-GB-OliverNeural"},
+    "en-IN": {"female": "en-IN-NeerjaExpressiveNeural", "male": "en-IN-PrabhatNeural"},
+    "fr-FR": {"female": "fr-FR-YvetteNeural", "male": "fr-FR-YvesNeural"},
+    "es-ES": {"female": "es-ES-XimenaNeural", "male": "es-ES-AlvaroNeural"},
+    "ps-AF": {"female": "ps-AF-LatifaNeural", "male": "ps-AF-GulNawazNeural"},
+    "ne-NP": {"female": "ne-NP-HemkalaNeural", "male": "ne-NP-SagarNeural"},
+    "ta-IN": {"female": "ta-IN-PallaviNeural", "male": "ta-IN-ValluvarNeural"},
+    "sw-KE": {"female": "sw-KE-ZuriNeural", "male": "sw-KE-RafikiNeural"},
+    "de-DE": {"female": "de-DE-TanjaNeural", "male": "de-DE-ChristophNeural"},
+    "ja-JP": {"female": "ja-JP-NanamiNeural", "male": "ja-JP-KeitaNeural"},
+    "pt-BR": {"female": "pt-BR-FranciscaNeural", "male": "pt-BR-AntonioNeural"},
+    "ru-RU": {"female": "ru-RU-SvetlanaNeural", "male": "ru-RU-DmitryNeural"},
+    "zh-CN": {"female": "zh-CN-XiaoxiaoNeural", "male": "zh-CN-YunxiNeural"},
 }
 
 GOOGLE_LANGS = {
@@ -132,6 +131,7 @@ LANGUAGE_NAMES = {
 }
 
 GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+GEMINI_VOICES = {"female": "Kore", "male": "Puck"}
 GEMINI_TTS_TIMEOUT = 8.0
 GOOGLE_TIMEOUT = 4.0
 EDGE_TIMEOUT = 12.0
@@ -155,6 +155,13 @@ def canonical_lang(lang: str) -> str:
 
 def _base(lang: str) -> str:
     return canonical_lang(lang).split("-")[0].lower()
+
+
+def normalize_gender(value: Optional[str]) -> str:
+    cleaned = (value or "").strip().lower()
+    if cleaned in ("male", "m", "man", "boy"):
+        return "male"
+    return DEFAULT_VOICE_GENDER
 
 
 def clean_tts_text(text: str) -> str:
@@ -255,21 +262,18 @@ async def _edge_tts(text: str, voice: str) -> tuple[bytes, str, str]:
     return audio, "audio/mpeg", voice
 
 
-async def _gemini_tts(text: str, lang: str) -> tuple[bytes, str, str]:
+async def _gemini_tts(text: str, lang: str, gender: str = DEFAULT_VOICE_GENDER) -> tuple[bytes, str, str]:
     global _gemini_tts_down_until
     if not GEMINI_API_KEY:
         raise TtsError("GEMINI_API_KEY is not configured")
-    base = _base(lang)
-    language_name = LANGUAGE_NAMES.get(base, base)
-    prompt = (
-        f"Read the following {language_name} text aloud with clear, natural pronunciation. "
-        f"Speak only the text, do not add anything.\n\n{text}"
-    )
+    voice_name = GEMINI_VOICES.get(normalize_gender(gender), GEMINI_VOICES[DEFAULT_VOICE_GENDER])
+    # Send only the target-language text. Any instruction sentence written in English can be
+    # read aloud first by the TTS model, which adds an unwanted English lead-in.
     payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": [{"text": text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_name}}},
         },
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_TTS_MODEL}:generateContent"
@@ -299,18 +303,29 @@ async def _gemini_tts(text: str, lang: str) -> tuple[bytes, str, str]:
                 continue
             mime = inline.get("mimeType") or inline.get("mime_type") or "audio/wav"
             if audio:
-                return audio, mime, f"gemini:{GEMINI_TTS_MODEL}"
+                return audio, mime, f"gemini:{GEMINI_TTS_MODEL}:{voice_name}"
     raise TtsError("Gemini TTS returned no audio")
 
 
-def _plans(lang: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """Return (native providers, fallback providers) for a language."""
+def _edge_voice(canonical: str, gender: str) -> Optional[str]:
+    pair = EDGE_VOICES.get(canonical)
+    if not pair:
+        base = canonical.split("-")[0].lower()
+        pair = EDGE_VOICES.get(CANONICAL.get(base, ""))
+    if not pair:
+        return None
+    return pair.get(gender) or pair.get(DEFAULT_VOICE_GENDER) or next(iter(pair.values()), None)
+
+
+def _plans(lang: str, gender: str = DEFAULT_VOICE_GENDER) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Return (native providers, fallback providers) for a language and voice gender."""
     canonical = canonical_lang(lang)
     base = canonical.split("-")[0].lower()
+    gender = normalize_gender(gender)
     native: list[tuple[str, str]] = []
     fallback: list[tuple[str, str]] = []
     google_code = GOOGLE_LANGS.get(base)
-    edge_voice = EDGE_VOICES.get(canonical) or EDGE_VOICES.get(CANONICAL.get(base, ""))
+    edge_voice = _edge_voice(canonical, gender)
     gemini_ok = bool(GEMINI_API_KEY) and time.monotonic() >= _gemini_tts_down_until
 
     if canonical == "ps-AF":
@@ -318,95 +333,50 @@ def _plans(lang: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
         if edge_voice:
             native.append(("edge", edge_voice))
         if gemini_ok:
-            native.append(("gemini", "kore"))
-        for extra in EXTRA_VOICES.get("ps-AF", []):
-            native.append(("edge", extra))
+            native.append(("gemini", gender))
         return native, fallback
 
-    if google_code:
-        native.append(("google", google_code))
-        if edge_voice:
-            native.append(("edge", edge_voice))
-        if gemini_ok:
-            native.append(("gemini", "kore"))
-        for extra in EXTRA_VOICES.get(canonical, []):
-            if ("edge", extra) not in native:
-                native.append(("edge", extra))
-        return native, fallback
-
+    # Natural neural voices always come first; robotic fallbacks are used only if neural fails.
     if edge_voice:
         native.append(("edge", edge_voice))
     if gemini_ok:
-        native.append(("gemini", "kore"))
-    if edge_voice:
-        for extra in EXTRA_VOICES.get(canonical, []):
-            if ("edge", extra) not in native:
-                native.append(("edge", extra))
+        native.append(("gemini", gender))
+    if google_code:
+        if native:
+            fallback.append(("google", google_code))
+        else:
+            native.append(("google", google_code))
 
     # Never substitute another language's voice: if a language has no available
     # native provider, return no audio instead of speaking a different language.
     return native, fallback
 
 
-def _plan(lang: str) -> list[tuple[str, str]]:
-    native, fallback = _plans(lang)
-    return native + fallback
-
-
-async def _run_provider(provider: str, voice: str, text: str, canonical: str) -> tuple[bytes, str, str]:
+async def _run_provider(
+    provider: str, voice: str, text: str, canonical: str, gender: str
+) -> tuple[bytes, str, str]:
     if provider == "google":
         return await _google_tts(text, voice)
     if provider == "edge":
         return await _edge_tts(text, voice)
     if provider == "gemini":
-        return await _gemini_tts(text, canonical)
+        return await _gemini_tts(text, canonical, gender)
     raise TtsError(f"Unknown TTS provider: {provider}")
 
 
-async def _race_providers(
-    steps: list[tuple[str, str]], text: str, canonical: str
-) -> tuple[Optional[tuple[bytes, str, str]], list[str]]:
-    """Run a small set of native providers in parallel and use the first one that succeeds."""
-    if not steps:
-        return None, []
-    task_info: dict[asyncio.Task, str] = {
-        asyncio.create_task(_run_provider(provider, voice, text, canonical)): provider
-        for provider, voice in steps[:2]
-    }
-    errors: list[str] = []
-    tasks = list(task_info)
-    try:
-        while tasks:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                provider = task_info[task]
-                try:
-                    return task.result(), errors
-                except Exception as error:
-                    errors.append(f"{provider}: {error}")
-                    logger.info("TTS provider %s failed for %s: %s", provider, canonical, error)
-            tasks = [task for task in tasks if not task.done()]
-        return None, errors
-    finally:
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
-
-
-async def synthesize(text: str, lang: str) -> dict:
+async def synthesize(text: str, lang: str, voice_gender: str = DEFAULT_VOICE_GENDER) -> dict:
     cleaned = clean_tts_text(text)
     if not cleaned:
         raise TtsError("No text to speak")
     canonical = canonical_lang(lang)
-    key = (canonical, cleaned)
+    gender = normalize_gender(voice_gender)
+    key = (canonical, gender, cleaned)
     cached = _cache.get(key)
     if cached is not None:
         _cache.move_to_end(key)
         return dict(cached)
 
-    native, fallback = _plans(canonical)
+    native, fallback = _plans(canonical, gender)
     errors: list[str] = []
     result: Optional[dict] = None
 
@@ -417,47 +387,18 @@ async def synthesize(text: str, lang: str) -> dict:
             "mime": mime,
             "provider": provider,
             "voice": used_voice,
+            "gender": gender,
             "lang": canonical,
         }
 
-    remaining_native = list(native)
-    # Race the first two native providers when they are different engines. This hides a
-    # cold/slow neural connection and avoids waiting on a provider that may be failing.
-    if len(remaining_native) >= 2 and remaining_native[0][0] != remaining_native[1][0]:
-        raced, race_errors = await _race_providers(remaining_native[:2], cleaned, canonical)
-        errors.extend(race_errors)
-        if raced is not None:
-            won_provider = remaining_native[0][0]
-            # Determine which provider actually produced the audio.
-            used = raced[2]
-            if used.startswith("gemini:"):
-                won_provider = "gemini"
-            elif used.startswith("google:"):
-                won_provider = "google"
-            else:
-                won_provider = "edge"
-            result = store(raced, won_provider)
-        remaining_native = remaining_native[2:]
-
-    if result is None:
-        for provider, voice in remaining_native:
-            try:
-                audio = await _run_provider(provider, voice, cleaned, canonical)
-                result = store(audio, provider)
-                break
-            except Exception as error:  # a provider failure must never crash the pipeline
-                errors.append(f"{provider}: {error}")
-                logger.info("TTS provider %s failed for %s: %s", provider, canonical, error)
-
-    if result is None:
-        for provider, voice in fallback:
-            try:
-                audio = await _run_provider(provider, voice, cleaned, canonical)
-                result = store(audio, provider)
-                break
-            except Exception as error:
-                errors.append(f"{provider}: {error}")
-                logger.info("TTS fallback %s failed for %s: %s", provider, canonical, error)
+    for provider, voice in native + fallback:
+        try:
+            audio = await _run_provider(provider, voice, cleaned, canonical, gender)
+            result = store(audio, provider)
+            break
+        except Exception as error:  # a provider failure must never crash the pipeline
+            errors.append(f"{provider}: {error}")
+            logger.info("TTS provider %s failed for %s: %s", provider, canonical, error)
 
     if result is None:
         raise TtsError("No voice could speak this sentence right now" + (f" ({'; '.join(errors)})" if errors else ""))
@@ -476,9 +417,9 @@ async def warmup() -> None:
         logger.info("TTS warmup skipped: %s", error)
 
 
-async def attach_audio(payload: dict, text: str, lang: str) -> dict:
+async def attach_audio(payload: dict, text: str, lang: str, voice_gender: str = DEFAULT_VOICE_GENDER) -> dict:
     try:
-        audio = await synthesize(text, lang)
+        audio = await synthesize(text, lang, voice_gender)
     except Exception as error:
         logger.info("Audio unavailable for %s: %s", canonical_lang(lang), error)
         return payload
@@ -488,6 +429,7 @@ async def attach_audio(payload: dict, text: str, lang: str) -> dict:
             "audio_mime": audio["mime"],
             "audio_provider": audio["provider"],
             "audio_voice": audio["voice"],
+            "audio_gender": audio["gender"],
             "audio_lang": audio["lang"],
         }
     )
@@ -506,6 +448,7 @@ def _authorize(authorization: Optional[str] = Header(default=None)) -> bool:
 class TtsBody(BaseModel):
     text: str
     lang: str = "en-US"
+    voice_gender: str = DEFAULT_VOICE_GENDER
 
 
 @router.post("/tts")
@@ -514,6 +457,6 @@ async def tts_endpoint(body: TtsBody, _: bool = Depends(_authorize)):
     if not text:
         raise HTTPException(400, "No text to speak.")
     try:
-        return await synthesize(text, body.lang)
+        return await synthesize(text, body.lang, body.voice_gender)
     except TtsError as error:
         raise HTTPException(503, str(error))

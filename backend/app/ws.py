@@ -64,8 +64,9 @@ async def live_classroom(ws: WebSocket):
                 payload = dict(job)
                 text = payload.pop("_text", "")
                 lang = payload.pop("_lang", "")
+                gender = payload.pop("_gender", tts.DEFAULT_VOICE_GENDER)
                 if text:
-                    await tts.attach_audio(payload, text, lang)
+                    await tts.attach_audio(payload, text, lang, gender)
                 if "audio" not in payload:
                     payload["audio_unavailable"] = True
                 await emit(payload)
@@ -82,6 +83,7 @@ async def live_classroom(ws: WebSocket):
     lecture_id: int | None = None
     source_lang = "ur-PK"
     target_lang = "en"
+    voice_gender = tts.DEFAULT_VOICE_GENDER
     seq_counter = 0
     last_normalized = ""
     recent_context: list[str] = []
@@ -108,6 +110,7 @@ async def live_classroom(ws: WebSocket):
                     continue
                 source_lang = str(message.get("source_lang") or "ur-PK")
                 target_lang = str(message.get("target_lang") or "en")
+                voice_gender = tts.normalize_gender(message.get("voice_gender") or message.get("gender"))
                 title = str(message.get("title") or "").strip()
                 if not title:
                     stamp = datetime.now().strftime("%d %b %Y, %I:%M %p")
@@ -138,6 +141,7 @@ async def live_classroom(ws: WebSocket):
                     continue
                 last_normalized = normalized
                 client_id = str(message.get("id") or f"seg-{seq_counter + 1}")
+                voice_gender = tts.normalize_gender(message.get("voice_gender") or voice_gender)
                 seq_counter += 1
                 seq = seq_counter
 
@@ -204,8 +208,10 @@ async def live_classroom(ws: WebSocket):
                             "translation": translation,
                             "explanation": explanation,
                             "target_lang": target_lang,
+                            "voice_gender": voice_gender,
                             "_text": translation,
                             "_lang": target_lang,
+                            "_gender": voice_gender,
                         }
                     )
                 continue
