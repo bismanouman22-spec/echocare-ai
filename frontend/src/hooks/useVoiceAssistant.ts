@@ -81,6 +81,8 @@ interface RecognitionLike {
   onerror: ((event: { error?: string }) => void) | null
   onend: (() => void) | null
   onstart: (() => void) | null
+  onspeechstart?: (() => void) | null
+  onspeechend?: (() => void) | null
   start: () => void
   stop: () => void
   abort: () => void
@@ -136,6 +138,14 @@ interface ExecutionResult {
 interface AnswerTurn {
   role: 'user' | 'assistant'
   content: string
+}
+
+interface UniversalSpeechResult {
+  english: string
+  transcript: string
+  language: string
+  wake: boolean
+  at: number
 }
 
 const LANGUAGE_ALIASES: Record<string, string> = {
@@ -1025,7 +1035,10 @@ export function useVoiceAssistant(): VoiceAssistantState {
   const captureSilenceMsRef = useRef(0)
   const captureSpeechMsRef = useRef(0)
   const captureBlockMsRef = useRef(80)
-  const captureNoiseRef = useRef(0.008)
+  const captureNoiseRef = useRef(0.006)
+  const captureBargeRunRef = useRef(0)
+  const captureBargeGuardRef = useRef(0)
+  const cancelSpeechRef = useRef<(() => void) | null>(null)
   const capturePreRef = useRef<Float32Array[]>([])
   const captureFramesRef = useRef<Float32Array[]>([])
   const captureStreamRef = useRef<MediaStream | null>(null)
@@ -1034,6 +1047,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
   const captureSinkRef = useRef<GainNode | null>(null)
   const captureAudioCtxRef = useRef<AudioContext | null>(null)
   const lastDispatchRef = useRef<{ text: string; at: number } | null>(null)
+  const universalResultRef = useRef<UniversalSpeechResult | null>(null)
+  const universalWaitersRef = useRef<Array<(result: UniversalSpeechResult) => void>>([])
 
   function hasUserActivation(): boolean {
     const activation = (navigator as unknown as { userActivation?: { hasBeenActive?: boolean } }).userActivation
@@ -1118,9 +1133,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
     scheduleRestart(220)
   }
 
-  function stopRecognition(): void {
+  function stopBrowserRecognition(): void {
     clearRestartTimer()
-    stopUniversalCapture()
     const rec = activeRecRef.current
     activeRecRef.current = null
     if (!rec) return
@@ -1135,6 +1149,11 @@ export function useVoiceAssistant(): VoiceAssistantState {
     }
   }
 
+  function stopRecognition(): void {
+    stopBrowserRecognition()
+    stopUniversalCapture()
+  }
+
   function stopUniversalCapture(): void {
     captureGenerationRef.current += 1
     captureStartRef.current = false
@@ -1145,6 +1164,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     captureSpeechMsRef.current = 0
     capturePreRef.current = []
     captureFramesRef.current = []
+    captureBargeRunRef.current = 0
     captureBusyRef.current = false
     const processor = captureProcessorRef.current
     captureProcessorRef.current = null
@@ -1194,26 +1214,67 @@ export function useVoiceAssistant(): VoiceAssistantState {
     }
   }
 
+  function handleBargeFrame(frame: Float32Array, rms: number): void {
+    if (performance.now() < captureBargeGuardRef.current) {
+      captureBargeRunRef.current = 0
+      return
+    }
+    const pre = capturePreRef.current
+    pre.push(frame)
+    while (pre.length > 8) pre.shift()
+    const threshold = Math.min(0.09, Math.max(0.018, captureNoiseRef.current * 3.0))
+    if (rms <= threshold) {
+      captureBargeRunRef.current = 0
+      return
+    }
+    captureBargeRunRef.current += 1
+    if (captureBargeRunRef.current < 2) return
+    captureBargeRunRef.current = 0
+    // The user started speaking over the assistant: stop the reply at once and
+    // capture this utterance as the next command without needing the wake word.
+    cancelSpeechRef.current?.()
+    cancelSpeechRef.current = null
+    speakingRef.current = false
+    modeRef.current = 'command'
+    setModeState('command')
+    openPanel()
+    clearCommandTimer()
+    armCommandTimer()
+    setStatusBoth('awake')
+    setErrorState('')
+    capturePreRef.current = []
+    captureSpeakingRef.current = true
+    captureFramesRef.current = [...pre]
+    captureSpeechRunRef.current = 0
+    captureSilenceMsRef.current = 0
+    captureSpeechMsRef.current = pre.length * captureBlockMsRef.current
+  }
+
   function processCaptureFrame(frame: Float32Array, rms: number): void {
     if (!captureActiveRef.current) return
-    if (captureBusyRef.current || processingRef.current || speakingRef.current) {
+    if (captureBusyRef.current || processingRef.current) {
       captureFramesRef.current = []
       captureSpeechRunRef.current = 0
+      captureBargeRunRef.current = 0
+      return
+    }
+    if (speakingRef.current) {
+      handleBargeFrame(frame, rms)
       return
     }
     const noise = captureNoiseRef.current
-    const threshold = Math.min(0.065, Math.max(0.013, noise * 2.4))
+    const threshold = Math.min(0.06, Math.max(0.007, noise * 2.0))
     const loud = rms > threshold
     const blockMs = captureBlockMsRef.current
     if (!captureSpeakingRef.current) {
       const pre = capturePreRef.current
       pre.push(frame)
-      while (pre.length > 5) pre.shift()
+      while (pre.length > 8) pre.shift()
       if (loud) {
         captureSpeechRunRef.current += 1
       } else {
         captureSpeechRunRef.current = 0
-        captureNoiseRef.current = Math.max(0.004, Math.min(0.05, noise * 0.94 + rms * 0.06))
+        captureNoiseRef.current = Math.max(0.003, Math.min(0.05, noise * 0.94 + rms * 0.06))
       }
       if (captureSpeechRunRef.current < 2) return
       captureSpeakingRef.current = true
@@ -1228,7 +1289,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     captureSpeechMsRef.current += blockMs
     if (loud) captureSilenceMsRef.current = 0
     else captureSilenceMsRef.current += blockMs
-    if (captureSilenceMsRef.current < 720 && captureSpeechMsRef.current < 9000) return
+    if (captureSilenceMsRef.current < 460 && captureSpeechMsRef.current < 9000) return
     const frames = captureFramesRef.current
     const speechMs = captureSpeechMsRef.current
     const silenceMs = captureSilenceMsRef.current
@@ -1237,7 +1298,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     captureSilenceMsRef.current = 0
     captureSpeechMsRef.current = 0
     capturePreRef.current = []
-    if (frames.length < 4 || speechMs - silenceMs < 280) return
+    if (frames.length < 5 || speechMs - silenceMs < 180) return
     let total = 0
     for (const part of frames) total += part.length
     const merged = new Float32Array(total)
@@ -1256,7 +1317,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
       !supportedRef.current ||
       !enabledRef.current ||
       !voiceAuthToken() ||
-      speakingRef.current ||
       processingRef.current ||
       liveBusyRef.current ||
       blockedRef.current ||
@@ -1292,7 +1352,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
         generation !== captureGenerationRef.current ||
         !mountedRef.current ||
         !enabledRef.current ||
-        speakingRef.current ||
         processingRef.current ||
         liveBusyRef.current ||
         blockedRef.current ||
@@ -1308,11 +1367,12 @@ export function useVoiceAssistant(): VoiceAssistantState {
         /* ignore */
       }
       const source = context.createMediaStreamSource(stream)
-      const processor = context.createScriptProcessor(4096, 1, 1)
+      const processor = context.createScriptProcessor(2048, 1, 1)
       const sink = context.createGain()
       sink.gain.value = 0
-      captureBlockMsRef.current = (4096 / context.sampleRate) * 1000
-      captureNoiseRef.current = 0.008
+      captureBlockMsRef.current = (2048 / context.sampleRate) * 1000
+      captureNoiseRef.current = 0.006
+      captureBargeRunRef.current = 0
       captureSpeakingRef.current = false
       captureSpeechRunRef.current = 0
       captureSilenceMsRef.current = 0
@@ -1350,6 +1410,35 @@ export function useVoiceAssistant(): VoiceAssistantState {
     }
   }
 
+  function waitForUniversalCommand(since: number, timeoutMs = 1800): Promise<UniversalSpeechResult | null> {
+    const existing = universalResultRef.current
+    if (existing && existing.english && existing.at >= since - 400) return Promise.resolve(existing)
+    const captureWorking =
+      captureSpeakingRef.current || captureBusyRef.current || captureSpeechMsRef.current > 0
+    if (!captureWorking) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      let settled = false
+      const onResult = (result: UniversalSpeechResult) => {
+        if (settled || !result.english || result.at < since - 400) return
+        settled = true
+        window.clearTimeout(timer)
+        const waiters = universalWaitersRef.current
+        const index = waiters.indexOf(onResult)
+        if (index >= 0) waiters.splice(index, 1)
+        resolve(result)
+      }
+      const timer = window.setTimeout(() => {
+        if (settled) return
+        settled = true
+        const waiters = universalWaitersRef.current
+        const index = waiters.indexOf(onResult)
+        if (index >= 0) waiters.splice(index, 1)
+        resolve(null)
+      }, timeoutMs)
+      universalWaitersRef.current.push(onResult)
+    })
+  }
+
   async function sendUniversalAudio(blob: Blob): Promise<void> {
     const token = voiceAuthToken()
     if (!token || !enabledRef.current) {
@@ -1379,7 +1468,10 @@ export function useVoiceAssistant(): VoiceAssistantState {
       const english = typeof data.english === 'string' ? data.english.replace(/\s+/g, ' ').trim() : ''
       const transcript = typeof data.transcript === 'string' ? data.transcript.replace(/\s+/g, ' ').trim() : ''
       const language = typeof data.language === 'string' ? data.language.trim().slice(0, 40) : ''
-      handleUniversalResult(english, transcript, language, Boolean(data.wake))
+      const result: UniversalSpeechResult = { english, transcript, language, wake: Boolean(data.wake), at: Date.now() }
+      universalResultRef.current = result
+      for (const waiter of [...universalWaitersRef.current]) waiter(result)
+      handleUniversalResult(english, transcript, language, result.wake)
     } catch {
       /* browser recognition still handles English commands */
     } finally {
@@ -1485,11 +1577,30 @@ export function useVoiceAssistant(): VoiceAssistantState {
     rec.maxAlternatives = 1
     let cursor = 0
     let startWatchdog = 0
+    let earlyTimer = 0
+    let latestInterim = ''
+    let suppressFinal = false
+    let recentFinals: Array<{ text: string; at: number }> = []
     const clearStartWatchdog = () => {
       if (startWatchdog) {
         window.clearTimeout(startWatchdog)
         startWatchdog = 0
       }
+    }
+    const clearEarlyTimer = () => {
+      if (earlyTimer) {
+        window.clearTimeout(earlyTimer)
+        earlyTimer = 0
+      }
+    }
+    const emitFinal = (value: string) => {
+      const clean = value.replace(/\s+/g, ' ').trim()
+      if (!clean) return
+      const now = Date.now()
+      recentFinals = recentFinals.filter((item) => now - item.at < 4000)
+      if (recentFinals.some((item) => item.text === clean)) return
+      recentFinals.push({ text: clean, at: now })
+      handleFinalRef.current(clean, PRIMARY_LISTEN_LANGUAGE)
     }
     activeRecRef.current = rec
 
@@ -1504,14 +1615,44 @@ export function useVoiceAssistant(): VoiceAssistantState {
       void ensureUniversalCapture()
     }
 
+    rec.onspeechstart = () => {
+      if (activeRecRef.current !== rec) return
+      suppressFinal = false
+      latestInterim = ''
+      clearEarlyTimer()
+    }
+
+    rec.onspeechend = () => {
+      if (activeRecRef.current !== rec || speakingRef.current) return
+      clearEarlyTimer()
+      earlyTimer = window.setTimeout(() => {
+        earlyTimer = 0
+        if (activeRecRef.current !== rec || speakingRef.current || suppressFinal) return
+        const candidate = latestInterim.replace(/\s+/g, ' ').trim()
+        if (!candidate) return
+        if (candidate.split(' ').length < 2 && candidate.length < 6) return
+        suppressFinal = true
+        latestInterim = ''
+        setInterimState('')
+        emitFinal(candidate)
+      }, 150)
+    }
+
     rec.onresult = (event) => {
       if (activeRecRef.current !== rec || speakingRef.current) return
       const results = event.results
+      let sawFinal = false
       while (cursor < results.length && results[cursor]?.isFinal) {
         const transcript = String(results[cursor]?.[0]?.transcript ?? '').trim()
         cursor += 1
-        if (transcript) handleFinalRef.current(transcript, PRIMARY_LISTEN_LANGUAGE)
+        sawFinal = true
+        if (suppressFinal) {
+          suppressFinal = false
+          continue
+        }
+        if (transcript) emitFinal(transcript)
       }
+      if (sawFinal) clearEarlyTimer()
       let interimText = ''
       for (let i = cursor; i < results.length; i += 1) {
         const result = results[i]
@@ -1519,6 +1660,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
         interimText += `${String(result[0]?.transcript ?? '')} `
       }
       interimText = interimText.trim()
+      if (!suppressFinal) latestInterim = interimText
       if (interimText) {
         setInterimState(interimText)
         if (modeRef.current === 'command') armCommandTimer()
@@ -1604,6 +1746,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
 
     rec.onend = () => {
       clearStartWatchdog()
+      clearEarlyTimer()
+      latestInterim = ''
+      suppressFinal = false
       if (activeRecRef.current === rec) activeRecRef.current = null
       if (
         !enabledRef.current ||
@@ -1906,9 +2051,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
     const transcript = lastSpokenTranscriptRef.current.trim()
     const tapped = lastRawInputRef.current.trim()
     let original = ''
-    if (transcript && transcript !== query && (hasNonAscii(transcript) || languageHint)) {
+    if (transcript && transcript !== query) {
       original = transcript
-    } else if (tapped && tapped !== query && (hasNonAscii(tapped) || languageHint)) {
+    } else if (tapped && tapped !== query) {
       original = tapped
     }
     const history = answerHistoryRef.current.slice(-8)
@@ -1990,7 +2135,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
       return
     }
     const synth = window.speechSynthesis
-    stopRecognition()
+    stopBrowserRecognition()
     speakingRef.current = true
     setStatusBoth('speaking')
     const gen = ++speakGenerationRef.current
@@ -2005,6 +2150,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
     let pollTimer = 0
     let browserStarted = false
     let neuralPlayed = false
+    let cancelForBarge: (() => void) | null = null
     const clearTimers = () => {
       if (hardTimer) window.clearTimeout(hardTimer)
       if (pollTimer) window.clearInterval(pollTimer)
@@ -2017,8 +2163,36 @@ export function useVoiceAssistant(): VoiceAssistantState {
       clearTimers()
       speaker?.setOnChange(null)
       speakingRef.current = false
+      if (cancelSpeechRef.current === cancelForBarge) cancelSpeechRef.current = null
+      captureBargeGuardRef.current = 0
       resumeListeningIfPossible()
     }
+    cancelForBarge = () => {
+      if (finished) return
+      finished = true
+      clearTimers()
+      speaker?.setOnChange(null)
+      try {
+        speaker?.stop()
+      } catch {
+        /* ignore */
+      }
+      try {
+        synth?.cancel()
+      } catch {
+        /* ignore */
+      }
+      speakingRef.current = false
+      if (cancelSpeechRef.current === cancelForBarge) cancelSpeechRef.current = null
+    }
+    cancelSpeechRef.current = cancelForBarge
+    captureBargeGuardRef.current = performance.now() + 220
+    captureBargeRunRef.current = 0
+    // Keep listening while the assistant speaks so the user can interrupt it.
+    void ensureUniversalCapture()
+    window.setTimeout(() => {
+      if (!finished && speakingRef.current && speakGenerationRef.current === gen) void ensureUniversalCapture()
+    }, 0)
     const startBrowserVoice = () => {
       if (finished || browserStarted || speakGenerationRef.current !== gen) return
       if (!canBrowser) {
@@ -2026,6 +2200,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
         return
       }
       browserStarted = true
+      captureBargeGuardRef.current = performance.now() + 220
+      captureBargeRunRef.current = 0
+      void ensureUniversalCapture()
       try {
         synth?.cancel()
       } catch {
@@ -2080,6 +2257,9 @@ export function useVoiceAssistant(): VoiceAssistantState {
         if (speakGenerationRef.current !== gen || finished) return
         if (playing) {
           neuralPlayed = true
+          captureBargeGuardRef.current = performance.now() + 220
+          captureBargeRunRef.current = 0
+          void ensureUniversalCapture()
           if (hardTimer) window.clearTimeout(hardTimer)
           hardTimer = window.setTimeout(finish, 90000)
           return
@@ -2089,7 +2269,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
           if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
           if (speaker.isSpeaking || browserStarted) return
           finish()
-        }, 220)
+        }, 180)
       })
       hardTimer = window.setTimeout(() => {
         if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
@@ -2105,10 +2285,10 @@ export function useVoiceAssistant(): VoiceAssistantState {
         }
         speaker.stop()
         finish()
-      }, 12000)
+      }, 3200)
       void requestReplySpeech(clean, speechLang)
         .then((clip) => {
-          if (finished || !mountedRef.current || speakGenerationRef.current !== gen) return
+          if (finished || browserStarted || !mountedRef.current || speakGenerationRef.current !== gen) return
           if (!clip) {
             startBrowserVoice()
             return
@@ -2116,7 +2296,7 @@ export function useVoiceAssistant(): VoiceAssistantState {
           speaker.speak(clip, { interrupt: true, rate: 1, fallback: startBrowserVoice })
         })
         .catch(() => {
-          if (finished || speakGenerationRef.current !== gen) return
+          if (finished || browserStarted || speakGenerationRef.current !== gen) return
           startBrowserVoice()
         })
     } else {
@@ -2141,6 +2321,8 @@ export function useVoiceAssistant(): VoiceAssistantState {
       setModeState('idle')
     }
     speakingRef.current = false
+    cancelSpeechRef.current?.()
+    cancelSpeechRef.current = null
     speakGenerationRef.current += 1
     try {
       window.speechSynthesis?.cancel()
@@ -3010,15 +3192,36 @@ export function useVoiceAssistant(): VoiceAssistantState {
     const command = rawCommand.trim()
     if (!command || processingRef.current) return
     processingRef.current = true
+    const startedAt = Date.now()
     lastRawInputRef.current = command
     clearCommandTimer()
-    stopRecognition()
+    stopBrowserRecognition()
     try {
-      const prepared = options?.prepared
+      let prepared = options?.prepared
         ? command
         : await prepareCommandText(command, options?.lang ?? activeCommandLangRef.current)
       if (!prepared) return
-      const parts = splitCompoundCommand(prepared)
+      let parts = splitCompoundCommand(prepared)
+      if (!options?.prepared && parts.length === 1) {
+        const parsed = parseVoiceCommand(parts[0], currentContext())
+        if (parsed.kind === 'unknown' || parsed.kind === 'none') {
+          const refined = await waitForUniversalCommand(startedAt)
+          if (refined?.english) {
+            const localized = localizeCommand(refined.english)
+            const refinedEnglish = fuzzyCorrectEnglish(localized.changed ? localized.text : refined.english)
+            const wake = splitWakeWord(refinedEnglish)
+            const refinedText = (wake.hasWake ? wake.remainder : refinedEnglish).trim()
+            lastSpokenTranscriptRef.current = refined.transcript || ''
+            spokenLanguageNameRef.current = refined.language || ''
+            if (refined.transcript) setHeardState(refined.transcript)
+            if (refinedText && refinedText !== parts[0]) {
+              prepared = refinedText
+              parts = splitCompoundCommand(prepared)
+              lastRawInputRef.current = refinedText
+            }
+          }
+        }
+      }
       const results: ExecutionResult[] = []
       for (let i = 0; i < parts.length; i += 1) {
         if (i > 0) await sleep(850)

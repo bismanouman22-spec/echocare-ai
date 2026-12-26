@@ -81,9 +81,10 @@ export class NeuralSpeaker {
   private ctx: AudioContext | null = null
   private generation = 0
   private queue: QueuedClip[] = []
-  private draining = false
+  private pumping = false
   private speaking = false
-  private currentSource: AudioBufferSourceNode | null = null
+  private activeSources = new Set<AudioBufferSourceNode>()
+  private nextStartAt = 0
   private onChange: ((speaking: boolean) => void) | null = null
   private disposed = false
   private maxQueued = 3
@@ -153,7 +154,7 @@ export class NeuralSpeaker {
     } else {
       this.queue.push(entry)
     }
-    void this.drain()
+    void this.pump()
   }
 
   private async decode(base64: string): Promise<AudioBuffer | null> {
@@ -183,57 +184,9 @@ export class NeuralSpeaker {
     })
   }
 
-  private async playBuffer(buffer: AudioBuffer, rate: number, generation: number): Promise<boolean> {
-    const ctx = this.ensureContext()
-    if (!ctx || generation !== this.generation) return false
-    if (ctx.state === 'suspended') {
-      try {
-        await Promise.race([
-          ctx.resume().catch(() => undefined),
-          new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
-        ])
-      } catch {
-        /* guard */
-      }
-    }
-    if (ctx.state !== 'running' || generation !== this.generation) return false
-
-    return new Promise<boolean>((resolve) => {
-      let source: AudioBufferSourceNode
-      try {
-        source = ctx.createBufferSource()
-        source.buffer = buffer
-        source.playbackRate.value = rate
-        source.connect(ctx.destination)
-      } catch {
-        resolve(false)
-        return
-      }
-      let done = false
-      const finish = (played: boolean) => {
-        if (done) return
-        done = true
-        if (this.currentSource === source) this.currentSource = null
-        try {
-          source.disconnect()
-        } catch {
-          /* guard */
-        }
-        resolve(played)
-      }
-      this.currentSource = source
-      source.onended = () => finish(true)
-      try {
-        source.start()
-      } catch {
-        finish(false)
-      }
-    })
-  }
-
-  private async drain(): Promise<void> {
-    if (this.draining) return
-    this.draining = true
+  private async pump(): Promise<void> {
+    if (this.pumping) return
+    this.pumping = true
     try {
       while (this.queue.length > 0) {
         const entry = this.queue.shift()!
@@ -244,29 +197,93 @@ export class NeuralSpeaker {
           entry.fallback?.()
           continue
         }
+        const ctx = this.ensureContext()
+        if (!ctx) {
+          entry.fallback?.()
+          continue
+        }
+        if (ctx.state === 'suspended') {
+          try {
+            await Promise.race([
+              ctx.resume().catch(() => undefined),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
+            ])
+          } catch {
+            /* guard */
+          }
+        }
+        if (entry.generation !== this.generation) continue
+        if (ctx.state !== 'running') {
+          entry.fallback?.()
+          continue
+        }
+        const rate = clamp(entry.rate, 0.6, 1.6)
+        // Decode all queued clips ahead of time and schedule them back-to-back on the
+        // audio clock so there is no silent gap between consecutive sentences.
+        const when = Math.max(ctx.currentTime + 0.006, this.nextStartAt)
+        let source: AudioBufferSourceNode
+        try {
+          source = ctx.createBufferSource()
+          source.buffer = buffer
+          source.playbackRate.value = rate
+          source.connect(ctx.destination)
+        } catch {
+          entry.fallback?.()
+          continue
+        }
+        const generation = entry.generation
         this.setSpeaking(true)
-        const played = await this.playBuffer(buffer, entry.rate, entry.generation)
-        if (!played && entry.generation === this.generation) entry.fallback?.()
+        this.activeSources.add(source)
+        this.nextStartAt = when + buffer.duration / rate
+        let released = false
+        const release = (played: boolean) => {
+          if (released) return
+          released = true
+          this.activeSources.delete(source)
+          try {
+            source.disconnect()
+          } catch {
+            /* guard */
+          }
+          if (generation !== this.generation) return
+          if (!played) entry.fallback?.()
+          if (this.activeSources.size === 0 && this.queue.length === 0) this.setSpeaking(false)
+        }
+        source.onended = () => release(true)
+        try {
+          source.start(when)
+        } catch {
+          release(false)
+        }
       }
     } finally {
-      this.draining = false
-      this.setSpeaking(false)
-      // A clip may have arrived while the loop was finishing.
-      if (this.queue.length > 0 && !this.disposed) void this.drain()
+      this.pumping = false
+      if (this.queue.length > 0 && !this.disposed) {
+        void this.pump()
+      } else if (this.activeSources.size === 0) {
+        this.setSpeaking(false)
+      }
     }
   }
 
   stop(): void {
     this.generation += 1
     this.queue = []
+    this.nextStartAt = 0
+    const sources = Array.from(this.activeSources)
+    this.activeSources.clear()
     this.setSpeaking(false)
-    const source = this.currentSource
-    this.currentSource = null
-    if (source) {
+    for (const source of sources) {
+      source.onended = null
       try {
         source.stop()
       } catch {
         /* already stopped */
+      }
+      try {
+        source.disconnect()
+      } catch {
+        /* guard */
       }
     }
   }
