@@ -39,10 +39,16 @@ async def live_classroom(ws: WebSocket):
 
     await ws.accept()
     send_lock = asyncio.Lock()
+    background: set[asyncio.Task] = set()
 
     async def emit(payload: dict) -> None:
         async with send_lock:
             await send(ws, payload)
+
+    def spawn(coro) -> None:
+        task = asyncio.create_task(coro)
+        background.add(task)
+        task.add_done_callback(background.discard)
 
     audio_queue: asyncio.Queue = asyncio.Queue()
     max_queued_audio = 3
@@ -77,6 +83,39 @@ async def live_classroom(ws: WebSocket):
             finally:
                 audio_queue.task_done()
 
+    async def explain_segment(
+        seg_lecture_id: int,
+        seg_seq: int,
+        seg_id: str,
+        original_text: str,
+        translated_text: str,
+        src_lang: str,
+        tgt_lang: str,
+    ) -> None:
+        try:
+            explanation_text = await gemini.explain_live(original_text, translated_text, src_lang, tgt_lang)
+            if not explanation_text:
+                return
+            conn = get_conn()
+            try:
+                conn.execute(
+                    "UPDATE segments SET explanation = ? WHERE lecture_id = ? AND seq = ?",
+                    (explanation_text, seg_lecture_id, seg_seq),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            await emit(
+                {
+                    "type": "segment_explanation",
+                    "id": seg_id,
+                    "seq": seg_seq,
+                    "explanation": explanation_text,
+                }
+            )
+        except Exception:
+            logger.exception("Live explanation failed for lecture %s", seg_lecture_id)
+
     audio_task = asyncio.create_task(audio_worker())
     await emit({"type": "ready", "gemini_configured": bool(GEMINI_API_KEY)})
 
@@ -104,6 +143,13 @@ async def live_classroom(ws: WebSocket):
                 await emit({"type": "pong"})
                 continue
 
+            if kind == "warm":
+                # Open the neural voice link while the speaker is still talking.
+                warm_lang = str(message.get("target_lang") or target_lang)
+                warm_gender = tts.normalize_gender(message.get("voice_gender") or voice_gender)
+                spawn(tts.warm_voice(warm_lang, warm_gender))
+                continue
+
             if kind == "start":
                 if lecture_id is not None:
                     await emit({"type": "error", "message": "This session is already started"})
@@ -127,6 +173,7 @@ async def live_classroom(ws: WebSocket):
                 finally:
                     conn.close()
                 await emit({"type": "started", "lecture_id": lecture_id, "title": title})
+                spawn(tts.warm_voice(target_lang, voice_gender))
                 continue
 
             if kind == "segment":
@@ -144,13 +191,14 @@ async def live_classroom(ws: WebSocket):
                 voice_gender = tts.normalize_gender(message.get("voice_gender") or voice_gender)
                 seq_counter += 1
                 seq = seq_counter
+                spawn(tts.warm_voice(target_lang, voice_gender))
 
                 try:
-                    result = await gemini.translate_and_explain(
+                    result = await gemini.translate_live(
                         text, source_lang, target_lang, recent_context
                     )
                     translation = result["translation"]
-                    explanation = result["explanation"]
+                    explanation = result.get("explanation") or ""
                     context_line = f"[{source_lang}] {text}\n[{target_lang}] {translation}"
                     recent_context.append(context_line)
                     recent_context = recent_context[-6:]
@@ -214,6 +262,18 @@ async def live_classroom(ws: WebSocket):
                             "_gender": voice_gender,
                         }
                     )
+                    if not explanation:
+                        spawn(
+                            explain_segment(
+                                lecture_id,
+                                seq,
+                                client_id,
+                                text,
+                                translation,
+                                source_lang,
+                                target_lang,
+                            )
+                        )
                 continue
 
             if kind == "stop":
@@ -221,6 +281,11 @@ async def live_classroom(ws: WebSocket):
                     await emit({"type": "error", "message": "No active lecture to stop"})
                     continue
                 stop_requested = True
+                if background:
+                    try:
+                        await asyncio.wait(set(background), timeout=1.5)
+                    except Exception:
+                        pass
                 conn = get_conn()
                 try:
                     conn.execute(
@@ -290,6 +355,10 @@ async def live_classroom(ws: WebSocket):
         logger.exception("Live session failed: %s", error)
         await emit({"type": "error", "message": f"Server error: {error}"})
     finally:
+        for task in list(background):
+            task.cancel()
+        if background:
+            await asyncio.gather(*background, return_exceptions=True)
         audio_task.cancel()
         try:
             await audio_task

@@ -142,8 +142,12 @@ GEMINI_VOICES = {"female": "Kore", "male": "Puck"}
 GEMINI_TTS_TIMEOUT = 10.0
 GEMINI_TTS_TOTAL_TIMEOUT = 12.0
 GOOGLE_TIMEOUT = 4.0
-EDGE_TIMEOUT = 12.0
+EDGE_TIMEOUT = 6.0
+EDGE_CONNECT_TIMEOUT = 4.0
 CACHE_LIMIT = 512
+# Edge closes idle sockets, so only reuse recently used connections.
+EDGE_IDLE_TTL = 20.0
+EDGE_POOL_PER_VOICE = 2
 
 # Languages that only Gemini TTS can speak natively. When every Gemini model is on
 # cooldown, fall back to the closest same-script neural voice (Urdu uses the same
@@ -153,6 +157,19 @@ SCRIPT_FALLBACK_LANGS = {"sd-PK", "skr-PK", "bal-PK", "ks-IN", "ckb-IQ"}
 
 _cache: "OrderedDict[tuple, dict]" = OrderedDict()
 _gemini_model_down_until: dict[str, float] = {}
+_http_client: Optional[httpx.AsyncClient] = None
+_http_loop: Optional[asyncio.AbstractEventLoop] = None
+_edge_pool: dict[str, list["_EdgeConn"]] = {}
+_edge_connecting: dict[str, asyncio.Task] = {}
+
+
+def _http() -> httpx.AsyncClient:
+    global _http_client, _http_loop
+    loop = asyncio.get_running_loop()
+    if _http_client is None or _http_client.is_closed or _http_loop is not loop:
+        _http_client = httpx.AsyncClient(follow_redirects=True, timeout=None)
+        _http_loop = loop
+    return _http_client
 
 
 def canonical_lang(lang: str) -> str:
@@ -227,25 +244,26 @@ async def _google_tts(text: str, code: str) -> tuple[bytes, str, str]:
     audio = bytearray()
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"}
     try:
-        async with httpx.AsyncClient(timeout=GOOGLE_TIMEOUT, follow_redirects=True) as client:
-            for index, piece in enumerate(pieces):
-                response = await client.get(
-                    GOOGLE_TTS_URL,
-                    params={
-                        "ie": "UTF-8",
-                        "client": "tw-ob",
-                        "tl": code,
-                        "q": piece,
-                        "total": str(len(pieces)),
-                        "idx": str(index),
-                        "textlen": str(len(piece)),
-                    },
-                    headers=headers,
-                )
-                content_type = response.headers.get("content-type", "")
-                if response.status_code != 200 or not response.content or not content_type.startswith("audio"):
-                    raise TtsError(f"Google TTS returned {response.status_code}")
-                audio.extend(response.content)
+        client = _http()
+        for index, piece in enumerate(pieces):
+            response = await client.get(
+                GOOGLE_TTS_URL,
+                params={
+                    "ie": "UTF-8",
+                    "client": "tw-ob",
+                    "tl": code,
+                    "q": piece,
+                    "total": str(len(pieces)),
+                    "idx": str(index),
+                    "textlen": str(len(piece)),
+                },
+                headers=headers,
+                timeout=GOOGLE_TIMEOUT,
+            )
+            content_type = response.headers.get("content-type", "")
+            if response.status_code != 200 or not response.content or not content_type.startswith("audio"):
+                raise TtsError(f"Google TTS returned {response.status_code}")
+            audio.extend(response.content)
     except TtsError:
         raise
     except Exception as error:
@@ -253,7 +271,232 @@ async def _google_tts(text: str, code: str) -> tuple[bytes, str, str]:
     return bytes(audio), "audio/mpeg", f"google:{code}"
 
 
+class _EdgeUnsupported(Exception):
+    pass
+
+
+class _EdgeConn:
+    """One persistent Edge neural-TTS websocket that can speak several sentences."""
+
+    def __init__(self, session, ws, voice: str):
+        self.session = session
+        self.ws = ws
+        self.voice = voice
+        self.last_used = time.monotonic()
+        self.lock = asyncio.Lock()
+
+    async def synthesize(self, text: str) -> bytes:
+        import aiohttp
+        from edge_tts.config import TTSConfig
+        from edge_tts.protocol import connect_id, date_to_string, get_headers_and_data, mkssml, ssml_headers_plus_data
+
+        config = TTSConfig(voice=self.voice, rate="+0%", volume="+0%", pitch="+0Hz", boundary="SentenceBoundary")
+        await self.ws.send_str(ssml_headers_plus_data(connect_id(), date_to_string(), mkssml(config, text)))
+        buffer = bytearray()
+        turn_ended = False
+        async for message in self.ws:
+            if message.type == aiohttp.WSMsgType.TEXT:
+                encoded = message.data.encode("utf-8")
+                params, _ = get_headers_and_data(encoded, encoded.find(b"\r\n\r\n"))
+                path = params.get(b"Path")
+                if path == b"turn.end":
+                    turn_ended = True
+                    break
+                if path not in (b"response", b"turn.start", b"audio.metadata"):
+                    raise TtsError("Edge TTS returned an unexpected message")
+            elif message.type == aiohttp.WSMsgType.BINARY:
+                if len(message.data) < 2:
+                    raise TtsError("Edge TTS returned an invalid audio chunk")
+                header_length = int.from_bytes(message.data[:2], "big")
+                if header_length > len(message.data):
+                    raise TtsError("Edge TTS returned an invalid audio chunk")
+                params, chunk = get_headers_and_data(message.data, header_length)
+                if params.get(b"Path") == b"audio" and chunk:
+                    buffer.extend(chunk)
+            else:
+                raise TtsError("Edge TTS connection closed early")
+        if not turn_ended or not buffer:
+            raise TtsError("Edge TTS returned no audio")
+        self.last_used = time.monotonic()
+        return bytes(buffer)
+
+    async def close(self) -> None:
+        try:
+            await self.ws.close()
+        except Exception:
+            pass
+        try:
+            await self.session.close()
+        except Exception:
+            pass
+
+
+async def _edge_connect(voice: str) -> _EdgeConn:
+    try:
+        import aiohttp
+        from edge_tts.constants import SEC_MS_GEC_VERSION, WSS_HEADERS, WSS_URL
+        from edge_tts.drm import DRM
+        from edge_tts.network import SSL_CTX, ws_receive_timeout
+        from edge_tts.protocol import connect_id, date_to_string
+    except Exception as error:
+        raise _EdgeUnsupported(str(error)) from error
+
+    session = aiohttp.ClientSession(trust_env=True)
+
+    async def open_socket():
+        ws = await session.ws_connect(
+            f"{WSS_URL}&ConnectionId={connect_id()}"
+            f"&Sec-MS-GEC={DRM.generate_sec_ms_gec()}"
+            f"&Sec-MS-GEC-Version={SEC_MS_GEC_VERSION}",
+            compress=15,
+            headers=DRM.headers_with_muid(WSS_HEADERS),
+            ssl=SSL_CTX,
+            **ws_receive_timeout(15),
+        )
+        await ws.send_str(
+            f"X-Timestamp:{date_to_string()}\r\n"
+            "Content-Type:application/json; charset=utf-8\r\n"
+            "Path:speech.config\r\n\r\n"
+            '{"context":{"synthesis":{"audio":{"metadataoptions":{'
+            '"sentenceBoundaryEnabled":"true","wordBoundaryEnabled":"false"'
+            "},"
+            '"outputFormat":"audio-24khz-48kbitrate-mono-mp3"'
+            "}}}}\r\n"
+        )
+        return ws
+
+    try:
+        ws = await asyncio.wait_for(open_socket(), timeout=EDGE_CONNECT_TIMEOUT)
+    except BaseException:
+        try:
+            await session.close()
+        except Exception:
+            pass
+        raise
+    return _EdgeConn(session, ws, voice)
+
+
+async def _close_stale_edge(voice: str) -> None:
+    idle = _edge_pool.get(voice)
+    if not idle:
+        return
+    now = time.monotonic()
+    keep: list[_EdgeConn] = []
+    for conn in idle:
+        if conn.ws.closed or now - conn.last_used > EDGE_IDLE_TTL:
+            await conn.close()
+        else:
+            keep.append(conn)
+    if keep:
+        _edge_pool[voice] = keep
+    else:
+        _edge_pool.pop(voice, None)
+
+
+async def _pool_edge(voice: str, conn: _EdgeConn) -> None:
+    if conn.ws.closed:
+        await conn.close()
+        return
+    await _close_stale_edge(voice)
+    idle = _edge_pool.setdefault(voice, [])
+    if any(existing is conn for existing in idle):
+        return
+    if len(idle) >= EDGE_POOL_PER_VOICE:
+        await conn.close()
+        return
+    conn.last_used = time.monotonic()
+    idle.append(conn)
+
+
+async def _get_edge_conn(voice: str) -> tuple[_EdgeConn, bool]:
+    await _close_stale_edge(voice)
+    idle = _edge_pool.get(voice)
+    if idle:
+        return idle.pop(), True
+    task = _edge_connecting.get(voice)
+    if task is None or task.done():
+        task = asyncio.create_task(_edge_connect(voice))
+        _edge_connecting[voice] = task
+    try:
+        return await asyncio.shield(task), False
+    finally:
+        if task.done() and _edge_connecting.get(voice) is task:
+            _edge_connecting.pop(voice, None)
+
+
+async def _edge_turn(conn: _EdgeConn, text: str) -> bytes:
+    async with conn.lock:
+        if conn.ws.closed or time.monotonic() - conn.last_used > EDGE_IDLE_TTL:
+            raise TtsError("Edge TTS connection expired")
+        return await asyncio.wait_for(conn.synthesize(text), timeout=EDGE_TIMEOUT)
+
+
+async def _edge_pooled(text: str, voice: str) -> bytes:
+    conn, reused = await _get_edge_conn(voice)
+    started = time.monotonic()
+    try:
+        try:
+            audio = await _edge_turn(conn, text)
+        except Exception:
+            await conn.close()
+            # Only a reused link that died immediately is worth reconnecting once;
+            # a stalled link should hand over to the next provider right away.
+            if not reused or time.monotonic() - started > 2.0:
+                raise
+            conn = await _edge_connect(voice)
+            audio = await _edge_turn(conn, text)
+    except Exception:
+        await conn.close()
+        raise
+    await _pool_edge(voice, conn)
+    return audio
+
+
+async def _edge_warm(voice: str) -> None:
+    await _close_stale_edge(voice)
+    if _edge_pool.get(voice):
+        return
+    task = _edge_connecting.get(voice)
+    if task is not None and not task.done():
+        return
+    task = asyncio.create_task(_edge_connect(voice))
+    _edge_connecting[voice] = task
+    try:
+        conn = await task
+        await _pool_edge(voice, conn)
+    except Exception as error:
+        logger.info("Edge TTS warmup skipped for %s: %s", voice, error)
+    finally:
+        if task.done() and _edge_connecting.get(voice) is task:
+            _edge_connecting.pop(voice, None)
+
+
+async def warm_voice(lang: str, voice_gender: str = DEFAULT_VOICE_GENDER) -> None:
+    try:
+        canonical = canonical_lang(lang)
+        gender = normalize_gender(voice_gender)
+        native, _ = _plans(canonical, gender)
+        if not native:
+            return
+        provider, voice = native[0]
+        if provider != "edge":
+            return
+        await _edge_warm(voice)
+    except Exception as error:
+        logger.info("Voice warmup skipped for %s: %s", lang, error)
+
+
 async def _edge_tts(text: str, voice: str) -> tuple[bytes, str, str]:
+    try:
+        audio = await _edge_pooled(text, voice)
+        return audio, "audio/mpeg", voice
+    except _EdgeUnsupported:
+        pass
+    except TtsError:
+        raise
+    except Exception as error:
+        raise TtsError(f"Edge TTS failed: {type(error).__name__}") from error
+
     try:
         import edge_tts
     except Exception as error:
@@ -322,8 +565,8 @@ async def _gemini_tts_model(
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(url, params={"key": GEMINI_API_KEY}, json=payload)
+        client = _http()
+        response = await client.post(url, params={"key": GEMINI_API_KEY}, json=payload, timeout=timeout)
     except Exception as error:
         _gemini_model_down_until[model] = time.monotonic() + 20
         raise TtsError(f"Gemini TTS failed: {type(error).__name__}") from error
@@ -493,11 +736,8 @@ async def synthesize(text: str, lang: str, voice_gender: str = DEFAULT_VOICE_GEN
 
 
 async def warmup() -> None:
-    """Pre-open the neural TTS connection so the first live sentence is fast."""
-    try:
-        await _edge_tts("سلام", "ps-AF-GulNawazNeural")
-    except Exception as error:
-        logger.info("TTS warmup skipped: %s", error)
+    """Pre-open a neural TTS connection so the first live sentence is fast."""
+    await warm_voice("ur-PK")
 
 
 async def attach_audio(payload: dict, text: str, lang: str, voice_gender: str = DEFAULT_VOICE_GENDER) -> dict:

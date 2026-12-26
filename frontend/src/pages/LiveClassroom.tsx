@@ -208,6 +208,7 @@ export default function LiveClassroom() {
   const startGuardRef = useRef<number | null>(null)
   const summaryTimeoutRef = useRef<number | null>(null)
   const recentFinalsRef = useRef<string[]>([])
+  const warmAtRef = useRef(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const deckRef = useRef<LoadedSlideDeck | null>(null)
   const openingRef = useRef(0)
@@ -353,8 +354,21 @@ export default function LiveClassroom() {
   }
 
   const startTranscriber = (lang: string) => {
+    warmAtRef.current = 0
     const transcriber = new LiveTranscriber(lang, {
-      onInterim: (text) => setInterim(text),
+      onInterim: (text) => {
+        setInterim(text)
+        if (!text || phaseRef.current !== 'live') return
+        const now = Date.now()
+        if (now - warmAtRef.current < 8000) return
+        warmAtRef.current = now
+        const socket = wsRef.current
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(
+            JSON.stringify({ type: 'warm', target_lang: targetLang, voice_gender: voiceGenderRef.current }),
+          )
+        }
+      },
       onFinal: (text) => {
         if (phaseRef.current !== 'live') return
         const normalized = normalizeForDedupe(text)
@@ -446,6 +460,17 @@ export default function LiveClassroom() {
           ),
         )
         if (message.translation && !message.pending_audio) voice.speak(message.translation, targetLang, message)
+        break
+      case 'segment_explanation':
+        if (message.explanation) {
+          setSegments((previous) =>
+            previous.map((segment) =>
+              segment.key === message.id || (message.seq != null && segment.seq === message.seq)
+                ? { ...segment, explanation: message.explanation }
+                : segment,
+            ),
+          )
+        }
         break
       case 'segment_audio':
         if (message.translation) {
@@ -873,6 +898,18 @@ export default function LiveClassroom() {
         previous.some((entry) => entry.seq === segment.seq) ? previous : [...previous, segment].slice(-60),
       )
       if (segment.translation && !message.pending_audio) voice.speak(segment.translation, segment.target_lang, message)
+      return
+    }
+    if (message.type === 'class_explanation') {
+      const current = classSessionRef.current
+      if (!current) return
+      if (message.session_id != null && Number(message.session_id) !== current.id) return
+      const seq = Number(message.seq) || 0
+      const explanation = String(message.explanation ?? '')
+      if (!explanation) return
+      setClassSegments((previous) =>
+        previous.map((entry) => (entry.seq === seq && !entry.explanation ? { ...entry, explanation } : entry)),
+      )
       return
     }
     if (message.type === 'class_translation_audio') {

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import time
@@ -35,6 +36,19 @@ LANG_NAMES = {
 
 class GeminiError(Exception):
     pass
+
+
+_http_client: Optional[httpx.AsyncClient] = None
+_http_loop: Optional[asyncio.AbstractEventLoop] = None
+
+
+def _http() -> httpx.AsyncClient:
+    global _http_client, _http_loop
+    loop = asyncio.get_running_loop()
+    if _http_client is None or _http_client.is_closed or _http_loop is not loop:
+        _http_client = httpx.AsyncClient(timeout=None)
+        _http_loop = loop
+    return _http_client
 
 
 _CUSTOM_LANG_NAMES: dict[str, str] = {}
@@ -107,19 +121,21 @@ async def _request(
         body = {**payload, "generationConfig": config}
 
         try:
-            async with httpx.AsyncClient(timeout=remaining) as client:
+            client = _http()
+            response = await client.post(
+                API_URL.format(model=model),
+                params={"key": GEMINI_API_KEY},
+                json=body,
+                timeout=remaining,
+            )
+            if response.status_code == 400 and "thinking" in response.text.lower():
+                config.pop("thinkingConfig", None)
                 response = await client.post(
                     API_URL.format(model=model),
                     params={"key": GEMINI_API_KEY},
-                    json=body,
+                    json={**payload, "generationConfig": config},
+                    timeout=max(0.5, deadline - time.monotonic()),
                 )
-                if response.status_code == 400 and "thinking" in response.text.lower():
-                    config.pop("thinkingConfig", None)
-                    response = await client.post(
-                        API_URL.format(model=model),
-                        params={"key": GEMINI_API_KEY},
-                        json={**payload, "generationConfig": config},
-                    )
         except httpx.TimeoutException:
             last_problem = f"{model} timed out"
             continue
@@ -346,8 +362,12 @@ def _clean_translation(raw: str, target_lang: str) -> str:
     return text.strip()
 
 
+def _translation_key(source_lang: str, target_lang: str, text: str) -> tuple:
+    return ("translate", str(source_lang).lower(), str(target_lang).lower(), re.sub(r"\s+", " ", text.strip()))
+
+
 def _cached_translation(source_lang: str, target_lang: str, text: str) -> Optional[dict]:
-    key = ("translate", str(source_lang).lower(), str(target_lang).lower(), re.sub(r"\s+", " ", text.strip()))
+    key = _translation_key(source_lang, target_lang, text)
     hit = _translation_cache.get(key)
     if hit is None:
         return None
@@ -356,12 +376,23 @@ def _cached_translation(source_lang: str, target_lang: str, text: str) -> Option
 
 
 def _store_translation(source_lang: str, target_lang: str, text: str, result: dict) -> dict:
-    key = ("translate", str(source_lang).lower(), str(target_lang).lower(), re.sub(r"\s+", " ", text.strip()))
+    key = _translation_key(source_lang, target_lang, text)
     _translation_cache[key] = dict(result)
     _translation_cache.move_to_end(key)
     while len(_translation_cache) > TRANSLATION_CACHE_LIMIT:
         _translation_cache.popitem(last=False)
     return result
+
+
+def _store_explanation(source_lang: str, target_lang: str, text: str, explanation: str) -> None:
+    key = _translation_key(source_lang, target_lang, text)
+    hit = _translation_cache.get(key)
+    if hit is None:
+        return
+    updated = dict(hit)
+    updated["explanation"] = explanation
+    _translation_cache[key] = updated
+    _translation_cache.move_to_end(key)
 
 
 # ---------------------------------------------------------------- live pipeline
@@ -375,7 +406,7 @@ async def translate_and_explain(
     src = lang_name(source_lang)
     tgt = lang_name(target_lang)
     cached = _cached_translation(source_lang, target_lang, text)
-    if cached is not None:
+    if cached is not None and (not cached.get("translation") or cached.get("explanation")):
         return cached
     context_text = "\n".join(context[-4:]) if context else "(none yet)"
 
@@ -401,6 +432,68 @@ Respond ONLY with JSON in this exact shape: {{"translation": "...", "explanation
         fallback = _clean_translation(re.sub(r"```\w*", "", raw).strip(), target_lang)
         translation = fallback if fallback and len(fallback) < 2000 else "(translation unavailable)"
     return _store_translation(source_lang, target_lang, text, {"translation": translation, "explanation": explanation})
+
+
+async def translate_live(
+    text: str,
+    source_lang: str,
+    target_lang: str,
+    context: Optional[list[str]] = None,
+) -> dict:
+    """Fast translation only; the explanation is generated separately after speech starts."""
+    src = lang_name(source_lang)
+    tgt = lang_name(target_lang)
+    cached = _cached_translation(source_lang, target_lang, text)
+    if cached is not None and cached.get("translation"):
+        return cached
+    context_text = "\n".join(context[-4:]) if context else "(none yet)"
+    prompt = f"""{_translation_rules(src, tgt, source_lang, target_lang)}
+
+Translate this new lecture segment now. Return JSON with exactly one key:
+- "translation": ONLY the direct {tgt} translation described in the rules above — native {tgt} script, no English or third-language text.
+
+Recent context (most recent last):
+{context_text}
+
+New segment in {src}:
+"{text}"
+
+Respond ONLY with JSON in this exact shape: {{"translation": "..."}}"""
+    raw = await _generate(prompt, json_mode=True, temperature=0.0, max_output=700, timeout=TRANSLATION_TIMEOUT)
+    data = _parse_json(raw)
+    translation = _clean_translation(str(data.get("translation") or ""), target_lang)
+    if not translation:
+        fallback = _clean_translation(re.sub(r"```\w*", "", raw).strip(), target_lang)
+        translation = fallback if fallback and len(fallback) < 2000 else "(translation unavailable)"
+    return _store_translation(source_lang, target_lang, text, {"translation": translation, "explanation": ""})
+
+
+async def explain_live(text: str, translation: str, source_lang: str, target_lang: str) -> str:
+    """Generate the short beginner explanation in the background, after the translation is shown/spoken."""
+    if not translation:
+        return ""
+    src = lang_name(source_lang)
+    tgt = lang_name(target_lang)
+    base = str(target_lang or "").strip().lower().split("-")[0]
+    script = _TARGET_SCRIPTS.get(base)
+    script_rule = f"Write ONLY in {tgt}'s native script ({script})." if script else f"Write in {tgt}'s native script."
+    prompt = f"""You are EchoCare AI, a patient tutor.
+Explain what this lecture sentence means in one or two short, simple sentences written ONLY in {tgt}.
+{script_rule} Never write in English or any other language. Never repeat the translation word-for-word; explain the meaning for a beginner student. Do not add labels, quotes or the original sentence.
+
+Original ({src}): "{text}"
+Translation ({tgt}): "{translation}"
+
+Respond ONLY with JSON in this exact shape: {{"explanation": "..."}}"""
+    try:
+        raw = await _generate(prompt, json_mode=True, temperature=0.0, max_output=320, timeout=TRANSLATION_TIMEOUT)
+    except GeminiError:
+        return ""
+    data = _parse_json(raw)
+    explanation = _clean_translation(str(data.get("explanation") or ""), target_lang)
+    if explanation:
+        _store_explanation(source_lang, target_lang, text, explanation)
+    return explanation
 
 
 async def translate_batch(texts: list[str], source_lang: str, target_lang: str) -> list[dict]:

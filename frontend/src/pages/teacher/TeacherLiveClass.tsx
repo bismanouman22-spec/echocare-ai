@@ -102,11 +102,26 @@ export default function TeacherLiveClass() {
   const voiceGenderRef = useRef<VoiceGender>(voiceGender)
   const speechChainRef = useRef<Promise<void>>(Promise.resolve())
   const recentFinalsRef = useRef<string[]>([])
+  const warmAtRef = useRef(0)
 
   slideIndexRef.current = slideIndex
   voiceSourceRef.current = voiceSource
   voiceTargetRef.current = voiceTarget
   voiceGenderRef.current = voiceGender
+
+  const warmVoice = useCallback(() => {
+    if (!voiceOnRef.current || !sessionRef.current) return
+    const now = Date.now()
+    if (now - warmAtRef.current < 8000) return
+    warmAtRef.current = now
+    void teacherApi('/classroom/warm', {
+      method: 'POST',
+      body: JSON.stringify({
+        target_lang: voiceTargetRef.current,
+        voice_gender: voiceGenderRef.current,
+      }),
+    }).catch(() => undefined)
+  }, [])
 
   const stopVoice = useCallback(() => {
     transcriberRef.current?.stop()
@@ -203,7 +218,10 @@ export default function TeacherLiveClass() {
       return
     }
     const transcriber = new LiveTranscriber(voiceSourceRef.current, {
-      onInterim: (text) => setInterim(text),
+      onInterim: (text) => {
+        setInterim(text)
+        if (text) warmVoice()
+      },
       onFinal: handleVoiceFinal,
       onError: (code, message) => {
         if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
@@ -223,7 +241,9 @@ export default function TeacherLiveClass() {
     voiceOnRef.current = true
     setVoiceOn(true)
     setVoiceBusy(false)
+    warmAtRef.current = 0
     transcriber.start()
+    warmVoice()
   }
 
   const applyDeck = useCallback((next: LoadedSlideDeck | null) => {

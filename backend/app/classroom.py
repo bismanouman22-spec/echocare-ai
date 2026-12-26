@@ -256,6 +256,37 @@ class AudioDelivery:
 audio_delivery = AudioDelivery()
 
 
+async def _explain_class_translation(
+    session_id: int,
+    seq: int,
+    original: str,
+    translation: str,
+    source_lang: str,
+    target_lang: str,
+    audience: set[int],
+) -> None:
+    try:
+        explanation = await gemini.explain_live(original, translation, source_lang, target_lang)
+        if not explanation:
+            return
+        state = speech_store.state(session_id)
+        for entry in state["items"]:
+            if entry.get("seq") == seq:
+                entry["explanation"] = explanation
+                break
+        await hub.broadcast(
+            {
+                "type": "class_explanation",
+                "session_id": session_id,
+                "seq": seq,
+                "explanation": explanation,
+            },
+            audience,
+        )
+    except Exception:
+        logger.exception("Class explanation failed for session %s", session_id)
+
+
 def session_snapshot(row) -> dict:
     return {
         "id": row["id"],
@@ -733,6 +764,21 @@ class SpeechBody(BaseModel):
     voice_gender: str = tts.DEFAULT_VOICE_GENDER
 
 
+class WarmBody(BaseModel):
+    target_lang: str = "en-US"
+    voice_gender: str = tts.DEFAULT_VOICE_GENDER
+
+
+@router_api.post("/teacher/classroom/warm")
+async def teacher_classroom_warm(body: WarmBody, teacher: dict = Depends(current_teacher)):
+    """Pre-open the neural voice link while the teacher is still speaking."""
+    session = get_active_session(teacher["id"])
+    if session is None:
+        raise HTTPException(409, "No live class is running right now.")
+    asyncio.create_task(tts.warm_voice(body.target_lang, body.voice_gender))
+    return {"ok": True}
+
+
 @router_api.post("/teacher/classroom/speech")
 async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(current_teacher)):
     """Translate a finished teacher sentence and broadcast it to enrolled students in real time."""
@@ -752,15 +798,16 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
     if not normalized or normalized == state["last"]:
         return {"skipped": True, "session_id": session["id"]}
 
+    asyncio.create_task(tts.warm_voice(target_lang, voice_gender))
     try:
-        result = await gemini.translate_and_explain(
+        result = await gemini.translate_live(
             text, source_lang, target_lang, list(state["context"][-speech_store.MAX_CONTEXT :])
         )
     except gemini.GeminiError as error:
         raise HTTPException(503, str(error))
 
     translation = result["translation"]
-    explanation = result["explanation"]
+    explanation = result.get("explanation") or ""
     state["last"] = normalized
     state["seq"] += 1
     item = {
@@ -802,6 +849,18 @@ async def teacher_classroom_speech(body: SpeechBody, teacher: dict = Depends(cur
             target_lang,
             voice_gender,
         )
+        if not explanation:
+            asyncio.create_task(
+                _explain_class_translation(
+                    session["id"],
+                    item["seq"],
+                    text,
+                    translation,
+                    source_lang,
+                    target_lang,
+                    audience,
+                )
+            )
     return {"skipped": False, **item}
 
 
