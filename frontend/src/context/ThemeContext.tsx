@@ -21,12 +21,12 @@ export interface ThemeOption {
 export const THEMES: ThemeOption[] = [
   {
     id: 'dark',
-    label: 'Midnight Violet',
+    label: 'Dusk Sky',
     mode: 'dark',
-    hint: 'The signature EchoCare look — deep purple with soft lilac highlights.',
-    swatch: ['#0a0516', '#170d2c', '#a78bfa'],
-    accent: ['#7c3aed', '#c026d3'],
-    themeColor: '#0a0516',
+    hint: 'The signature EchoCare look — dusk-sky blue, deep violet glass and orange CTA accents.',
+    swatch: ['#0c1a33', '#2a1657', '#ff7a18'],
+    accent: ['#ff7a18', '#ffb347'],
+    themeColor: '#0c1a33',
   },
   {
     id: 'light',

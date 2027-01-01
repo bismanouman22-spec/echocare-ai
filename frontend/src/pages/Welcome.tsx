@@ -19,6 +19,7 @@ import { Ambient } from '../components/Ambient'
 import { FloatingChatbot } from '../components/FloatingChatbot'
 import { LandingHero } from '../components/LandingHero'
 import { LanguagePair } from '../components/LanguagePair'
+import { NightToDayScroll } from '../components/NightToDayScroll'
 import { Logo } from '../components/Logo'
 import { PictoIcon } from '../components/PictoIcon'
 import { ScrollProgress } from '../components/ScrollProgress'
@@ -237,7 +238,7 @@ export default function Welcome() {
   ]
 
   return (
-    <div className="landing-root relative min-h-screen overflow-x-hidden bg-app text-ink">
+    <div className="landing-root relative min-h-screen overflow-x-clip bg-app text-ink">
       <Ambient />
       <ScrollProgress />
 
@@ -246,6 +247,8 @@ export default function Welcome() {
 
       <main className="relative z-10">
         <LandingHero />
+
+        <NightToDayScroll />
 
         {/* Stats */}
         <section className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-20">
@@ -468,7 +471,7 @@ export default function Welcome() {
               </div>
             </div>
             <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/login?mode=register" className="btn bg-white px-5 py-2.5 text-sm text-[color:var(--hero-from)] hover:bg-white/90">
+              <Link to="/login?mode=register" className="btn-primary px-6 py-3 text-sm">
                 Pick your languages <ArrowRight size={15} />
               </Link>
               <span className="hero-accent inline-flex items-center gap-1.5 text-[11px] opacity-70">
@@ -540,7 +543,7 @@ export default function Welcome() {
                 Create your free account, set your languages, and bring your next class into EchoCare AI.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link to="/login?mode=register" className="btn bg-white px-6 py-3 text-sm text-[color:var(--hero-from)] hover:bg-white/90">
+                <Link to="/login?mode=register" className="btn-primary px-6 py-3 text-sm">
                   Create free account <ArrowRight size={16} />
                 </Link>
                 <Link to="/login" className="btn border border-white/20 bg-white/5 px-6 py-3 text-sm text-white hover:bg-white/10">
