@@ -5115,25 +5115,106 @@ html[data-mode="light"] .ambient-star {
   }
 }
 
-/* Theme switch: the new palette is revealed as a circle expanding from the swatch you
-   clicked (View Transitions API). Browsers without it keep the .theme-transition crossfade. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+/* Theme switch: a symbiote-style goo sweep surges out of the clicked swatch, covers the
+   viewport, swaps the palette underneath, then retracts to reveal the new theme. */
+.theme-symbiote {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
 }
-::view-transition-old(root) {
-  z-index: 1;
+.theme-symbiote span {
+  position: absolute;
+  left: var(--sym-x);
+  top: var(--sym-y);
+  display: block;
+  will-change: transform, opacity;
 }
-::view-transition-new(root) {
-  z-index: 2;
-  animation: theme-reveal 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+.theme-symbiote .sym-veil {
+  width: calc(var(--sym-r) * 2.2);
+  height: calc(var(--sym-r) * 2.2);
+  margin: calc(var(--sym-r) * -1.1) 0 0 calc(var(--sym-r) * -1.1);
+  border-radius: 46% 54% 52% 48% / 51% 49% 51% 49%;
+  animation: sym-veil-in 0.36s cubic-bezier(0.62, 0, 0.36, 1) 20ms both;
 }
-@keyframes theme-reveal {
+@keyframes sym-veil-in {
+  0% { transform: rotate(-28deg) scale(0); }
+  82% { transform: rotate(6deg) scale(1.06); }
+  100% { transform: rotate(0deg) scale(1.02); }
+}
+.theme-symbiote .sym-goo {
+  width: 36vmax;
+  height: 36vmax;
+  margin: -18vmax 0 0 -18vmax;
+  border-radius: 62% 38% 55% 45% / 43% 57% 43% 57%;
+  animation: sym-goo-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) both;
+}
+.theme-symbiote .sym-goo:nth-child(3n) {
+  border-radius: 41% 59% 36% 64% / 58% 39% 61% 42%;
+}
+.theme-symbiote .sym-goo:nth-child(3n + 1) {
+  border-radius: 55% 45% 67% 33% / 34% 66% 37% 63%;
+}
+@keyframes sym-goo-in {
   from {
-    clip-path: circle(0 at var(--theme-origin-x, 50%) var(--theme-origin-y, 50%));
+    transform: translate(0px, 0px) rotate(var(--r0, 0deg)) scale(0.08);
+    opacity: 0;
   }
   to {
-    clip-path: circle(var(--theme-reveal-radius, 150vmax) at var(--theme-origin-x, 50%) var(--theme-origin-y, 50%));
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 30deg)) scale(var(--sc, 1.5));
+    opacity: 1;
+  }
+}
+.theme-symbiote .sym-lash {
+  width: 62vmax;
+  height: 16vmax;
+  margin: -8vmax 0 0 -31vmax;
+  border-radius: 50%;
+  animation: sym-lash-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) both;
+}
+@keyframes sym-lash-in {
+  from {
+    transform: translate(0px, 0px) rotate(calc(var(--rot, 0deg) - 28deg)) scale(0.12);
+    opacity: 0;
+  }
+  to {
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)) scale(1);
+    opacity: 0.96;
+  }
+}
+.theme-symbiote.is-revealing .sym-veil {
+  animation: sym-veil-out 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes sym-veil-out {
+  from { transform: rotate(0deg) scale(1.02); opacity: 1; }
+  to { transform: rotate(9deg) scale(1.18); opacity: 0; }
+}
+.theme-symbiote.is-revealing .sym-goo {
+  animation: sym-goo-out 0.38s cubic-bezier(0.5, 0, 0.75, 0.3) var(--out-delay, 0ms) both;
+}
+@keyframes sym-goo-out {
+  from {
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 30deg)) scale(var(--sc, 1.5));
+    opacity: 1;
+  }
+  to {
+    transform: translate(0px, 0px) rotate(0deg) scale(0.06);
+    opacity: 0;
+  }
+}
+.theme-symbiote.is-revealing .sym-lash {
+  animation: sym-lash-out 0.32s cubic-bezier(0.55, 0, 0.8, 0.25) var(--out-delay, 0ms) both;
+}
+@keyframes sym-lash-out {
+  from {
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)) scale(1);
+    opacity: 0.96;
+  }
+  to {
+    transform: translate(0px, 0px) rotate(calc(var(--rot, 0deg) - 22deg)) scale(0.1);
+    opacity: 0;
   }
 }

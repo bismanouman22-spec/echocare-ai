@@ -309,9 +309,10 @@ function readStoredTheme(): Theme | null {
 
 export type ThemeOrigin = { x: number; y: number }
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (callback: () => void | Promise<void>) => { finished: Promise<void> }
-}
+const COVER_MS = 390
+const REVEAL_MS = 480
+
+let clearCover: (() => void) | null = null
 
 function applyThemeAttributes(theme: Theme) {
   const root = document.documentElement
@@ -322,47 +323,91 @@ function applyThemeAttributes(theme: Theme) {
   if (meta) meta.setAttribute('content', option.themeColor)
 }
 
-function applyTheme(theme: Theme, animate: boolean) {
-  applyThemeAttributes(theme)
-  if (!animate) return
-  const root = document.documentElement
-  root.classList.add('theme-transition')
-  window.setTimeout(() => root.classList.remove('theme-transition'), 450)
+function playThemeCover(option: ThemeOption, origin: ThemeOrigin | undefined, onCovered: () => void) {
+  clearCover?.()
+  const width = window.innerWidth
+  const height = window.innerHeight
+  const x = origin ? Math.min(Math.max(origin.x, 0), width) : width / 2
+  const y = origin ? Math.min(Math.max(origin.y, 0), height) : height / 2
+  const radius = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y)))
+
+  const overlay = document.createElement('div')
+  overlay.className = 'theme-symbiote'
+  overlay.setAttribute('aria-hidden', 'true')
+  overlay.style.setProperty('--sym-x', `${Math.round(x)}px`)
+  overlay.style.setProperty('--sym-y', `${Math.round(y)}px`)
+  overlay.style.setProperty('--sym-r', `${radius}px`)
+
+  const veil = document.createElement('span')
+  veil.className = 'sym-veil'
+  veil.style.background = `radial-gradient(circle at 46% 44%, ${option.swatch[1]} 0%, ${option.themeColor} 62%)`
+  overlay.appendChild(veil)
+
+  const gooCount = 6
+  for (let i = 0; i < gooCount; i += 1) {
+    const blob = document.createElement('span')
+    blob.className = 'sym-goo'
+    const angle = ((i / gooCount) * 360 + (((i * 37) % 25) - 12)) * (Math.PI / 180)
+    const distance = radius * (0.42 + ((i * 53) % 30) / 100)
+    const highlight = i % 3 === 0 ? option.accent[0] : i % 3 === 1 ? option.accent[1] : option.swatch[2]
+    blob.style.setProperty('--dx', `${Math.round(Math.cos(angle) * distance)}px`)
+    blob.style.setProperty('--dy', `${Math.round(Math.sin(angle) * distance)}px`)
+    blob.style.setProperty('--rot', `${((i * 47) % 80) - 40}deg`)
+    blob.style.setProperty('--r0', `${((i * 31) % 50) - 25}deg`)
+    blob.style.setProperty('--sc', `${(1.1 + ((i * 29) % 5) * 0.18).toFixed(2)}`)
+    blob.style.setProperty('--delay', `${(i % 3) * 16}ms`)
+    blob.style.setProperty('--out-delay', `${(i % 3) * 20}ms`)
+    blob.style.background = `radial-gradient(circle at 38% 34%, ${highlight}cc 0%, ${option.swatch[1]} 48%, ${option.themeColor} 100%)`
+    overlay.appendChild(blob)
+  }
+
+  const lashCount = 6
+  for (let i = 0; i < lashCount; i += 1) {
+    const lash = document.createElement('span')
+    lash.className = 'sym-lash'
+    const baseAngle = (i / lashCount) * 360 + (((i * 41) % 27) - 13)
+    const angle = baseAngle * (Math.PI / 180)
+    const distance = radius * (0.5 + ((i * 41) % 20) / 100)
+    const highlight = i % 2 === 0 ? option.accent[0] : option.accent[1]
+    lash.style.setProperty('--dx', `${Math.round(Math.cos(angle) * distance)}px`)
+    lash.style.setProperty('--dy', `${Math.round(Math.sin(angle) * distance)}px`)
+    lash.style.setProperty('--rot', `${Math.round(baseAngle + (((i * 23) % 30) - 15))}deg`)
+    lash.style.setProperty('--delay', `${20 + (i % 3) * 14}ms`)
+    lash.style.setProperty('--out-delay', `${(i % 2) * 25}ms`)
+    lash.style.background = `radial-gradient(ellipse at 30% 50%, ${highlight}ee 0%, ${option.swatch[1]} 46%, ${option.themeColor} 92%)`
+    overlay.appendChild(lash)
+  }
+
+  document.body.appendChild(overlay)
+
+  const coverTimer = window.setTimeout(() => {
+    onCovered()
+    overlay.classList.add('is-revealing')
+  }, COVER_MS)
+  const endTimer = window.setTimeout(() => clearCover?.(), COVER_MS + REVEAL_MS)
+  clearCover = () => {
+    window.clearTimeout(coverTimer)
+    window.clearTimeout(endTimer)
+    overlay.remove()
+    clearCover = null
+  }
 }
 
 function switchTheme(theme: Theme, animate: boolean, origin: ThemeOrigin | undefined, commit: () => void) {
-  const root = document.documentElement
-  if (!animate) {
-    commit()
-    applyThemeAttributes(theme)
-    return
-  }
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const startViewTransition = (document as ViewTransitionDocument).startViewTransition
-  if (!reduce && typeof startViewTransition === 'function') {
-    const width = window.innerWidth
-    const height = window.innerHeight
-    const x = origin ? Math.min(Math.max(origin.x, 0), width) : width / 2
-    const y = origin ? Math.min(Math.max(origin.y, 0), height) : height / 2
-    const radius = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y)))
-    root.style.setProperty('--theme-origin-x', `${Math.round(x)}px`)
-    root.style.setProperty('--theme-origin-y', `${Math.round(y)}px`)
-    root.style.setProperty('--theme-reveal-radius', `${radius}px`)
-    root.classList.add('theme-switching')
-    const done = () => root.classList.remove('theme-switching')
-    try {
-      const transition = startViewTransition.call(document, () => {
+  if (animate) {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!reduce) {
+      const option = getThemeOption(theme) ?? THEMES[0]
+      playThemeCover(option, origin, () => {
         commit()
         applyThemeAttributes(theme)
       })
-      transition.finished.then(done, done)
       return
-    } catch {
-      done()
     }
+    const root = document.documentElement
+    root.classList.add('theme-transition')
+    window.setTimeout(() => root.classList.remove('theme-transition'), 450)
   }
-  root.classList.add('theme-transition')
-  window.setTimeout(() => root.classList.remove('theme-transition'), 450)
   commit()
   applyThemeAttributes(theme)
 }
@@ -384,7 +429,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   userRef.current = user
 
   useEffect(() => {
-    applyTheme(theme, false)
+    applyThemeAttributes(theme)
     themeRef.current = theme
   }, [theme])
 
