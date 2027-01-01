@@ -1,5 +1,5 @@
 import { ChevronRight, LogIn, LogOut, ShieldCheck, Sparkles, UserPlus, X } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getAdminToken } from '../lib/adminApi'
@@ -11,6 +11,18 @@ import { PictoIcon } from './PictoIcon'
 import type { PictoName } from './PictoIcon'
 
 const PUBLIC_PATHS = new Set(['/', '/about', '/contact', '/privacy', '/terms'])
+
+const LEARN_PATHS = ['/live', '/library', '/tests', '/translate', '/languages', '/about', '/contact', '/privacy', '/terms']
+const TOOL_PATHS = ['/assistant', '/notes', '/tools', '/search', '/planner', '/diary', '/tracker', '/settings']
+
+function tintFor(item: MenuDrawerItem) {
+  const to = item.to ?? ''
+  if (to === '/' || to === '/teacher' || to === '/admin') return 'home'
+  const matches = (paths: string[]) => paths.some((path) => to === path || to.startsWith(`${path}/`))
+  if (matches(LEARN_PATHS)) return 'learn'
+  if (matches(TOOL_PATHS)) return 'tools'
+  return 'more'
+}
 
 export type MenuVariant = 'student' | 'teacher' | 'admin' | 'public'
 
@@ -109,6 +121,113 @@ export function MenuDrawer({
 }: MenuDrawerProps) {
   const { user, logout } = useAuth()
   const location = useLocation()
+  const navRef = useRef<HTMLElement | null>(null)
+  const bubbleRef = useRef<HTMLSpanElement | null>(null)
+  const hoveredRef = useRef<HTMLElement | null>(null)
+  const [hovered, setHovered] = useState<HTMLElement | null>(null)
+  const animRef = useRef({ x: 0, y: 0, w: 0, h: 0, tx: 0, ty: 0, tw: 0, th: 0, raf: 0, init: false })
+
+  const setHot = (el: HTMLElement | null) => {
+    if (hoveredRef.current === el) return
+    hoveredRef.current = el
+    setHovered(el)
+  }
+
+  useEffect(() => {
+    if (!open) setHot(null)
+  }, [open])
+
+  useEffect(() => {
+    const nav = navRef.current
+    const bubble = bubbleRef.current
+    if (!nav || !bubble) return
+    const anim = animRef.current
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    const measure = () => {
+      if (!open || !hovered) return false
+      let x = 0
+      let y = 0
+      let node: HTMLElement | null = hovered
+      while (node && node !== nav) {
+        x += node.offsetLeft
+        y += node.offsetTop
+        node = node.offsetParent as HTMLElement | null
+      }
+      if (node !== nav) return false
+      anim.tx = x
+      anim.ty = y
+      anim.tw = hovered.offsetWidth
+      anim.th = hovered.offsetHeight
+      return anim.tw > 2 && anim.th > 2
+    }
+
+    const render = (x: number, y: number, w: number, h: number, sx: number, sy: number, qx: number, qy: number) => {
+      bubble.style.width = `${Math.max(0, w + sx).toFixed(2)}px`
+      bubble.style.height = `${Math.max(0, h + sy).toFixed(2)}px`
+      bubble.style.transform = `translate3d(${(x - sx / 2).toFixed(2)}px, ${(y - sy / 2).toFixed(2)}px, 0) scale(${(1 - qx).toFixed(3)}, ${(1 - qy).toFixed(3)})`
+    }
+
+    const tick = () => {
+      anim.x += (anim.tx - anim.x) * 0.2
+      anim.y += (anim.ty - anim.y) * 0.2
+      anim.w += (anim.tw - anim.w) * 0.16
+      anim.h += (anim.th - anim.h) * 0.16
+      const dx = anim.tx - anim.x
+      const dy = anim.ty - anim.y
+      const vertical = Math.abs(dy) > Math.abs(dx)
+      const travel = vertical ? Math.abs(dy) : Math.abs(dx)
+      const stretch = Math.min(22, travel * 0.4)
+      const squish = Math.min(0.16, travel * 0.004)
+      render(anim.x, anim.y, anim.w, anim.h, vertical ? 0 : stretch, vertical ? stretch : 0, vertical ? squish : 0, vertical ? 0 : squish)
+      if (
+        Math.abs(anim.tx - anim.x) < 0.15 &&
+        Math.abs(anim.ty - anim.y) < 0.15 &&
+        Math.abs(anim.tw - anim.w) < 0.15 &&
+        Math.abs(anim.th - anim.h) < 0.15
+      ) {
+        anim.x = anim.tx
+        anim.y = anim.ty
+        anim.w = anim.tw
+        anim.h = anim.th
+        render(anim.x, anim.y, anim.w, anim.h, 0, 0, 0, 0)
+        anim.raf = 0
+        return
+      }
+      anim.raf = requestAnimationFrame(tick)
+    }
+
+    const sync = () => {
+      if (!measure()) {
+        bubble.style.opacity = '0'
+        nav.classList.remove('is-bubbling')
+        return
+      }
+      bubble.dataset.tint = hovered?.dataset.tint ?? 'home'
+      bubble.style.opacity = '1'
+      nav.classList.add('is-bubbling')
+      if (reduce || !anim.init) {
+        anim.x = anim.tx
+        anim.y = anim.ty
+        anim.w = anim.tw
+        anim.h = anim.th
+        anim.init = true
+        render(anim.x, anim.y, anim.w, anim.h, 0, 0, 0, 0)
+        return
+      }
+      if (!anim.raf) anim.raf = requestAnimationFrame(tick)
+    }
+
+    sync()
+    window.addEventListener('resize', sync)
+    return () => {
+      window.removeEventListener('resize', sync)
+      if (anim.raf) {
+        cancelAnimationFrame(anim.raf)
+        anim.raf = 0
+      }
+    }
+  }, [open, hovered, location.pathname])
 
   useEffect(() => {
     onClose()
@@ -190,11 +309,12 @@ export function MenuDrawer({
 
   const renderItem = (item: MenuDrawerItem) => {
     const active = isActive(item)
-    const className = `group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-200 ${
+    const className = `menu-item group relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-200 ${
       active
-        ? 'bg-brand-r text-white shadow-brand'
+        ? 'bg-brand-r text-white shadow-brand is-active'
         : 'sidebar-accent opacity-80 hover:bg-white/[0.08] hover:text-white hover:opacity-100'
     }`
+    const tint = tintFor(item)
     const content = (
       <>
         <PictoIcon
@@ -226,6 +346,7 @@ export function MenuDrawer({
             onClose()
           }}
           aria-current={active ? 'page' : undefined}
+          data-tint={tint}
           className={className}
         >
           {content}
@@ -240,6 +361,7 @@ export function MenuDrawer({
           item.onClick?.()
           onClose()
         }}
+        data-tint={tint}
         className={className}
       >
         {content}
@@ -284,7 +406,27 @@ export function MenuDrawer({
 
           <div className="mx-4 h-px shrink-0 bg-white/10" />
 
-          <nav className="menu-stagger relative mt-1 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
+          <nav
+            ref={navRef}
+            className="menu-nav menu-stagger relative mt-1 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4"
+            onPointerMove={(event) => {
+              const item = (event.target as Element).closest?.('.menu-item') as HTMLElement | null
+              if (item && navRef.current?.contains(item)) setHot(item)
+            }}
+            onPointerLeave={() => setHot(null)}
+            onPointerDown={(event) => {
+              const item = (event.target as Element).closest?.('.menu-item') as HTMLElement | null
+              if (item && navRef.current?.contains(item)) setHot(item)
+            }}
+            onFocus={(event) => {
+              const item = (event.target as Element).closest?.('.menu-item') as HTMLElement | null
+              if (item && navRef.current?.contains(item)) setHot(item)
+            }}
+            onBlur={(event) => {
+              if (!navRef.current?.contains(event.relatedTarget as Node)) setHot(null)
+            }}
+          >
+            <span ref={bubbleRef} className="menu-bubble" aria-hidden="true" />
             {resolvedSections.map((section) => {
               const index = sectionIndex
               sectionIndex += 1

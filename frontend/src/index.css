@@ -3763,23 +3763,74 @@ button:hover > .picto-tile,
     box-shadow 0.35s ease;
   will-change: transform, width;
 }
-.nav-bubble[data-tint="home"] {
+.nav-bubble[data-tint="home"],
+.menu-bubble[data-tint="home"] {
   --nav-tint: var(--c-primary);
 }
 .nav-bubble[data-tint="features"] {
   --nav-tint: var(--grad-a);
 }
-.nav-bubble[data-tint="learn"] {
+.nav-bubble[data-tint="learn"],
+.menu-bubble[data-tint="learn"] {
   --nav-tint: color-mix(in srgb, var(--grad-b) 42%, #06b6d4);
 }
-.nav-bubble[data-tint="tools"] {
+.nav-bubble[data-tint="tools"],
+.menu-bubble[data-tint="tools"] {
   --nav-tint: color-mix(in srgb, var(--grad-c) 52%, #ec4899);
 }
-.nav-bubble[data-tint="more"] {
+.nav-bubble[data-tint="more"],
+.menu-bubble[data-tint="more"] {
   --nav-tint: color-mix(in srgb, var(--grad-a) 28%, #f59e0b);
 }
+/* Liquid hover bubble for the slide-out menu drawer (same concept as the glass nav tabs). */
+.menu-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  border-radius: 0.75rem;
+  pointer-events: none;
+  opacity: 0;
+  background-color: color-mix(in srgb, var(--nav-tint, var(--c-primary)) 80%, #0a0818);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.05) 46%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 10px 24px -12px color-mix(in srgb, var(--nav-tint, var(--c-primary)) 72%, transparent);
+  transition:
+    opacity 0.22s ease,
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
+  will-change: transform, width, height;
+}
+.menu-nav .menu-item {
+  position: relative;
+  z-index: 1;
+}
+.menu-nav .menu-item:focus-visible {
+  color: #ffffff;
+}
+.menu-nav.is-bubbling .menu-item {
+  background-color: transparent;
+}
+.menu-nav.is-bubbling .menu-item.is-active {
+  background-image: none;
+  box-shadow: none;
+}
+.menu-nav.is-bubbling .menu-item.is-active::after {
+  animation: none;
+  opacity: 0;
+}
 @media (prefers-reduced-motion: reduce) {
-  .nav-bubble {
+  .nav-bubble,
+  .menu-bubble {
     transition: none;
   }
 }
