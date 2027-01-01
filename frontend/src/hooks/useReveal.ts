@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 
-const AUTO_SELECTOR = '.card, .card-hover'
-const SKIP_ANCESTOR = '.stagger, [data-no-reveal], [role="dialog"], .no-reveal, .fixed'
+const AUTO_SELECTOR = '.card, .card-hover, .calm-panel, .page-hero, main section:not(.home-hero)'
+const AUTO_INNER = '[data-reveal], .auto-reveal, .card, .card-hover, .calm-panel, .page-hero'
+const SKIP_ANCESTOR = '.stagger, [data-no-reveal], [role="dialog"], .no-reveal, .fixed, .site-nav-menu, .site-header, .menu-drawer'
 
 function hasPinnedPosition(el: HTMLElement): boolean {
   return Array.from(el.classList).some((name) => /(^|:)(sticky|fixed)$/.test(name))
@@ -12,13 +13,15 @@ function skipAuto(el: HTMLElement): boolean {
   if (el.closest(SKIP_ANCESTOR)) return true
   if (hasPinnedPosition(el)) return true
   if (el.parentElement?.closest('.auto-reveal, [data-reveal]')) return true
+  if (el.matches('section') && el.querySelector(AUTO_INNER)) return true
   return false
 }
 
 /**
- * Reveals [data-reveal] elements and cards on scroll inside the given container.
- * Uses IntersectionObserver with a scroll fallback, and re-scans when content is
- * added dynamically or when `key` changes (route / tab).
+ * Reveals [data-reveal] elements, cards and page sections on scroll inside the
+ * given container — and reverses them when they leave the viewport, so scrolling
+ * down animates content in and scrolling back up replays it.
+ * Re-scans when content is added dynamically or when `key` changes (route / tab).
  */
 export function useRevealOnScroll(rootSelector: string, key?: unknown) {
   useEffect(() => {
@@ -32,24 +35,20 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
         ? new IntersectionObserver(
             (entries) => {
               for (const entry of entries) {
-                if (entry.isIntersecting) reveal(entry.target as HTMLElement)
+                const el = entry.target as HTMLElement
+                if (entry.isIntersecting) el.classList.add('is-visible')
+                else el.classList.remove('is-visible')
               }
             },
-            { threshold: 0.05, rootMargin: '0px 0px -4% 0px' },
+            { threshold: 0, rootMargin: '0px 0px -5% 0px' },
           )
         : null
-
-    function reveal(el: HTMLElement) {
-      io?.unobserve(el)
-      if (el.classList.contains('is-visible')) return
-      el.classList.add('is-visible')
-    }
 
     const observe = (el: HTMLElement) => {
       if (observed.has(el)) return
       observed.add(el)
       if (!io) {
-        reveal(el)
+        el.classList.add('is-visible')
         return
       }
       io.observe(el)

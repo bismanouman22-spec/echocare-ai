@@ -32,6 +32,7 @@ import { SiteFooter } from '../components/SiteFooter'
 import { SiteHeader } from '../components/SiteHeader'
 import { Alert, ProgressBar, Skeleton } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
+import { useRevealOnScroll } from '../hooks/useReveal'
 import { api } from '../lib/api'
 import { formatDateOnly, formatDuration, formatMinutes, formatShortDate, greeting } from '../lib/format'
 import { languageName } from '../lib/languages'
@@ -179,6 +180,7 @@ function ActivityChart({ days }: { days: { date: string; label: string; lectures
 }
 
 export default function Dashboard() {
+  useRevealOnScroll('.landing-root', 'dashboard')
   const { user } = useAuth()
   const [stats, setStats] = useState<Stats | null>(null)
   const [health, setHealth] = useState<Health | null>(null)

@@ -2,6 +2,7 @@ import { Menu, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useRevealOnScroll } from '../hooks/useReveal'
 import { initials } from '../lib/format'
 import { Ambient } from './Ambient'
 import { FloatingChatbot } from './FloatingChatbot'
@@ -17,6 +18,7 @@ export function Layout() {
   const location = useLocation()
   const { user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  useRevealOnScroll('.app-shell', location.pathname)
 
   useEffect(() => {
     setMenuOpen(false)
@@ -24,7 +26,7 @@ export function Layout() {
   }, [location.pathname])
 
   return (
-    <div className="relative min-h-screen bg-app text-ink">
+    <div className="app-shell relative min-h-screen bg-app text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"

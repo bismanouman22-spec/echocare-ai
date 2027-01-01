@@ -1,4 +1,5 @@
 import { ChevronDown, Heart, Languages, NotebookText, Play, Sparkles, UserRound, Zap } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -22,9 +23,44 @@ export function LandingHero({
   const { theme } = useTheme()
   const liveHref = user ? '/live' : `/login?mode=register&next=${encodeURIComponent('/live')}`
   const assistantHref = user ? '/assistant' : `/login?next=${encodeURIComponent('/assistant')}`
+  const rootRef = useRef<HTMLElement | null>(null)
+  const copyRef = useRef<HTMLDivElement | null>(null)
+  const artRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const rect = root.getBoundingClientRect()
+      const progress = Math.min(1, Math.max(0, -rect.top / (root.offsetHeight || 1)))
+      root.style.setProperty('--hero-scroll', progress.toFixed(3))
+      if (copyRef.current) {
+        copyRef.current.style.transform = `translate3d(0, ${(-44 * progress).toFixed(1)}px, 0)`
+        copyRef.current.style.opacity = `${Math.max(0, 1 - progress * 1.25).toFixed(3)}`
+      }
+      if (artRef.current) {
+        artRef.current.style.transform = `translate3d(0, ${(-76 * progress).toFixed(1)}px, 0) scale(${(1 - progress * 0.05).toFixed(3)})`
+        artRef.current.style.opacity = `${Math.max(0, 1 - progress * 1.45).toFixed(3)}`
+      }
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
 
   return (
-    <section className="home-hero relative overflow-hidden">
+    <section ref={rootRef} className="home-hero relative overflow-hidden">
       <div className="home-hero-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
       <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
@@ -53,7 +89,7 @@ export function LandingHero({
       </svg>
 
       <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-6 lg:pb-28 lg:pt-12">
-        <div>
+        <div ref={copyRef} className="home-hero-copy-scroll">
           <p className="home-hero-badge animate-fade-up">
             <span className="home-hero-badge-icon">
               <Zap size={11} strokeWidth={2.8} fill="currentColor" />
@@ -145,8 +181,10 @@ export function LandingHero({
           </div>
         </div>
 
-        <div className="animate-fade-up" style={{ animationDelay: '160ms' }}>
-          <HeroArt theme={theme} stats={stats} />
+        <div ref={artRef} className="home-hero-art-parallax">
+          <div className="animate-fade-up" style={{ animationDelay: '160ms' }}>
+            <HeroArt theme={theme} stats={stats} />
+          </div>
         </div>
       </div>
 
