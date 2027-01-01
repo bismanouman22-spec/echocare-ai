@@ -36,7 +36,7 @@ export function SiteHeader({ className = '' }: { className?: string }) {
             subClassName="hidden text-[8px] tracking-[0.16em] text-muted sm:block"
           />
         </Link>
-        <SiteNav className="sm:ml-1" />
+        <SiteNav className="hidden md:flex md:ml-1" />
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <Link
             to={assistantHref}
@@ -64,7 +64,7 @@ export function SiteHeader({ className = '' }: { className?: string }) {
               <Link to="/login" className="btn-ghost hidden px-3.5 py-2 text-xs md:inline-flex">
                 Sign in
               </Link>
-              <Link to="/login?mode=register" className="btn-primary group px-3.5 py-2 text-xs">
+              <Link to="/login?mode=register" className="btn-primary group hidden px-3.5 py-2 text-xs sm:inline-flex">
                 Get started
                 <ArrowRight size={14} className="icon-nudge" />
               </Link>

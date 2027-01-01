@@ -4919,3 +4919,59 @@ html[data-mode="light"] .ambient-star {
     width: auto;
   }
 }
+
+/* Cursor follower: soft theme glow + lagging ring, desktop pointers only */
+.cursor-fx {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 45;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  will-change: transform, opacity;
+}
+.cursor-fx.is-visible {
+  opacity: var(--fx-alpha, 1);
+}
+.cursor-glow {
+  --fx-alpha: 0.55;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c-primary) 30%, transparent) 0%,
+    color-mix(in srgb, var(--c-primary) 13%, transparent) 36%,
+    transparent 68%
+  );
+}
+.cursor-ring {
+  --fx-alpha: 1;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border: 1.5px solid color-mix(in srgb, var(--c-primary) 65%, transparent);
+  background: color-mix(in srgb, var(--c-primary) 7%, transparent);
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--c-primary) 45%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--c-primary) 20%, transparent);
+  transition:
+    opacity 0.32s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+.cursor-ring.is-hot {
+  border-color: color-mix(in srgb, var(--c-primary) 95%, white);
+  background: color-mix(in srgb, var(--c-primary) 18%, transparent);
+  box-shadow:
+    0 0 26px color-mix(in srgb, var(--c-primary) 65%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--c-primary) 32%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor-fx {
+    display: none;
+  }
+}

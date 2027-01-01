@@ -825,7 +825,7 @@ export default function Login() {
             </>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-[11px] text-muted/70">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-[11px] text-muted">
             <Link
               to="/teacher/login"
               className="inline-flex items-center gap-1 font-semibold text-muted transition hover:text-primary"

@@ -101,20 +101,20 @@ export default function About() {
           style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)' }}
         />
         <div className="relative max-w-3xl">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-lilac/80">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/80">
             <Mic size={12} /> EchoCare AI · Version 2.0
           </p>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Understand Every Lecture.
           </h2>
-          <p className="mt-4 max-w-2xl text-[15px] leading-7 text-lilac/75">
+          <p className="mt-4 max-w-2xl text-[15px] leading-7 text-white/85">
             Millions of students sit in classrooms where the lecture is delivered in a language they cannot fully
             follow. By the time they translate a sentence in their head, the teacher has moved on. EchoCare AI was
             built to close that gap: it listens live, translates instantly, and explains simply — so the student
             can finally focus on learning instead of decoding.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link to="/live" className="btn bg-white text-primary-dark hover:bg-lilac/30">
+            <Link to="/live" className="btn bg-white text-[color:var(--hero-from)] hover:bg-white/90">
               <Mic size={15} /> Try the Live Classroom
             </Link>
             <Link to="/notes" className="btn border border-white/20 bg-white/5 text-white hover:bg-white/10">

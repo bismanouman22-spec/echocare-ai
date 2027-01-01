@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
+import { CursorFx } from './components/CursorFx'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
 import { TapRipple } from './components/TapRipple'
@@ -47,6 +48,41 @@ const PUBLIC_PATHS = ['/about', '/privacy', '/terms', '/contact']
 
 function safeNext(value: string | null): string {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+}
+
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'EchoCare AI — Understand Every Lecture',
+  '/login': 'Sign In — EchoCare AI',
+  '/about': 'About Us — EchoCare AI',
+  '/contact': 'Contact Us — EchoCare AI',
+  '/privacy': 'Privacy Policy — EchoCare AI',
+  '/terms': 'Terms & Conditions — EchoCare AI',
+  '/live': 'Live Classroom — EchoCare AI',
+  '/library': 'Lecture Library — EchoCare AI',
+  '/notes': 'AI Notes — EchoCare AI',
+  '/assistant': 'Echo AI Assistant — EchoCare AI',
+  '/tools': 'Study Tools — EchoCare AI',
+  '/translate': 'Translate — EchoCare AI',
+  '/tests': 'Class Tests — EchoCare AI',
+  '/planner': 'Study Planner — EchoCare AI',
+  '/tracker': 'Student Tracker — EchoCare AI',
+  '/diary': 'Study Diary — EchoCare AI',
+  '/search': 'Search & Bookmarks — EchoCare AI',
+  '/languages': 'Languages — EchoCare AI',
+  '/settings': 'Settings — EchoCare AI',
+  '/teacher/login': 'Teacher Sign In — EchoCare AI',
+  '/admin/login': 'Admin Console — EchoCare AI',
+}
+
+function RouteTitle() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const title =
+      ROUTE_TITLES[pathname] ??
+      (pathname.startsWith('/teacher') ? 'Teacher Panel — EchoCare AI' : pathname.startsWith('/admin') ? 'Admin Console — EchoCare AI' : 'EchoCare AI — Understand Every Lecture')
+    document.title = title
+  }, [pathname])
+  return null
 }
 
 function Splash() {
@@ -199,6 +235,8 @@ export default function App() {
       </Suspense>
       <VoiceAssistant />
       <TapRipple />
+      <CursorFx />
+      <RouteTitle />
     </AssistantProvider>
   )
 }
