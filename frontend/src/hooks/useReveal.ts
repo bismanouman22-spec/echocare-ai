@@ -19,8 +19,8 @@ function skipAuto(el: HTMLElement): boolean {
 
 /**
  * Reveals [data-reveal] elements, cards and page sections on scroll inside the
- * given container — and reverses them when they leave the viewport, so scrolling
- * down animates content in and scrolling back up replays it.
+ * given container. Each element animates in once and stays visible so scrolling
+ * back never replays animations or triggers extra restyles.
  * Re-scans when content is added dynamically or when `key` changes (route / tab).
  */
 export function useRevealOnScroll(rootSelector: string, key?: unknown) {
@@ -35,9 +35,10 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
         ? new IntersectionObserver(
             (entries) => {
               for (const entry of entries) {
+                if (!entry.isIntersecting) continue
                 const el = entry.target as HTMLElement
-                if (entry.isIntersecting) el.classList.add('is-visible')
-                else el.classList.remove('is-visible')
+                el.classList.add('is-visible')
+                io?.unobserve(el)
               }
             },
             { threshold: 0, rootMargin: '0px 0px -5% 0px' },

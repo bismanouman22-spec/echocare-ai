@@ -519,7 +519,7 @@ export default function Welcome() {
         </section>
 
         {/* Final CTA */}
-        <section className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+        <section className="landing-cta relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
           <div
             data-reveal="zoom"
             className="hero-panel cta-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-6 py-12 text-center text-white sm:px-10"

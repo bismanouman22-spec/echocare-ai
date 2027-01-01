@@ -1,4 +1,4 @@
-const MARK_SRC = '/images/echocare-mark.png'
+const MARK_SRC = '/images/echocare-mark.webp'
 
 export function Logo({ size = 40, className = '' }: { size?: number; className?: string }) {
   return (

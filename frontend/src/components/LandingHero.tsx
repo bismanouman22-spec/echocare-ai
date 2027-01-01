@@ -32,11 +32,18 @@ export function LandingHero({
     if (!root) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     let frame = 0
+    let top = 0
+    let span = 0
+    let last = -1
     const update = () => {
       frame = 0
-      const rect = root.getBoundingClientRect()
-      const progress = Math.min(1, Math.max(0, -rect.top / (root.offsetHeight || 1)))
-      root.style.setProperty('--hero-scroll', progress.toFixed(3))
+      if (span <= 0) {
+        top = root.getBoundingClientRect().top + window.scrollY
+        span = root.offsetHeight || 1
+      }
+      const progress = Math.min(1, Math.max(0, (window.scrollY - top) / span))
+      if (Math.abs(progress - last) < 0.001) return
+      last = progress
       if (copyRef.current) {
         copyRef.current.style.transform = `translate3d(0, ${(-44 * progress).toFixed(1)}px, 0)`
         copyRef.current.style.opacity = `${Math.max(0, 1 - progress * 1.25).toFixed(3)}`
@@ -49,13 +56,17 @@ export function LandingHero({
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
     }
-    update()
+    const onResize = () => {
+      span = 0
+      onScroll()
+    }
+    onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll, { passive: true })
+    window.addEventListener('resize', onResize, { passive: true })
     return () => {
       if (frame) cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('resize', onResize)
     }
   }, [])
 
@@ -182,7 +193,7 @@ export function LandingHero({
         </div>
 
         <div ref={artRef} className="home-hero-art-parallax">
-          <div className="animate-fade-up" style={{ animationDelay: '160ms' }}>
+          <div className="animate-fade-up" style={{ animationDelay: '60ms' }}>
             <HeroArt theme={theme} stats={stats} />
           </div>
         </div>

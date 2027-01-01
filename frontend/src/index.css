@@ -2662,7 +2662,6 @@ html[data-theme="burgundy-rose"] {
     opacity 0.42s cubic-bezier(0.4, 0, 0.6, 1),
     translate 0.42s cubic-bezier(0.4, 0, 0.6, 1),
     scale 0.42s cubic-bezier(0.4, 0, 0.6, 1);
-  will-change: opacity, translate;
 }
 [data-reveal="left"] { translate: -32px 0; }
 [data-reveal="right"] { translate: 32px 0; }
@@ -3326,7 +3325,6 @@ html[data-mode="light"] .ambient-vignette {
   transition:
     opacity 0.4s cubic-bezier(0.4, 0, 0.6, 1),
     translate 0.4s cubic-bezier(0.4, 0, 0.6, 1);
-  will-change: opacity, translate;
 }
 .auto-reveal.is-visible {
   opacity: 1;
@@ -5035,4 +5033,84 @@ html[data-mode="light"] {
   box-shadow:
     var(--card-shadow-hover),
     0 26px 60px -30px color-mix(in srgb, var(--grad-b) 55%, transparent);
+}
+
+/* Ambient backdrop stays as a still image: the gradients/stars look the same without
+   dozens of perpetual compositor layers (giant aurora/ring blobs) repainting behind scroll. */
+.ambient-aurora-band,
+.ambient-ring-line,
+.ambient-wave,
+.ambient-glow,
+.ambient-horizon,
+.ambient-beam,
+.ambient-particle,
+.ambient-star {
+  animation: none !important;
+  will-change: auto !important;
+}
+.ambient-particle {
+  opacity: var(--po, 0.6);
+}
+.ambient-star {
+  opacity: 0.55;
+}
+html[data-mode="light"] .ambient-star {
+  opacity: 0;
+}
+
+/* Below-the-fold landing sections skip layout/paint until they approach the viewport,
+   cutting initial render work and keeping the hero interactive immediately. The intrinsic
+   sizes mirror each section's real height per breakpoint so nothing shifts while scrolling. */
+#how-it-works, #showcase, #about, #features, #languages, #faq, .landing-cta { content-visibility: auto; }
+#how-it-works { contain-intrinsic-size: auto 1159px; }
+#showcase { contain-intrinsic-size: auto 1444px; }
+#about { contain-intrinsic-size: auto 1798px; }
+#features { contain-intrinsic-size: auto 2803px; }
+#languages { contain-intrinsic-size: auto 583px; }
+#faq { contain-intrinsic-size: auto 561px; }
+.landing-cta { contain-intrinsic-size: auto 561px; }
+@media (min-width: 640px) {
+  #how-it-works { contain-intrinsic-size: auto 723px; }
+  #showcase { contain-intrinsic-size: auto 1364px; }
+  #about { contain-intrinsic-size: auto 1264px; }
+  #features { contain-intrinsic-size: auto 1629px; }
+  #languages { contain-intrinsic-size: auto 523px; }
+  #faq { contain-intrinsic-size: auto 569px; }
+  .landing-cta { contain-intrinsic-size: auto 497px; }
+}
+@media (min-width: 768px) {
+  #how-it-works { contain-intrinsic-size: auto 671px; }
+  #showcase { contain-intrinsic-size: auto 1135px; }
+  #about { contain-intrinsic-size: auto 1176px; }
+  #features { contain-intrinsic-size: auto 1557px; }
+  #languages { contain-intrinsic-size: auto 523px; }
+  #faq { contain-intrinsic-size: auto 529px; }
+  .landing-cta { contain-intrinsic-size: auto 429px; }
+}
+@media (min-width: 1024px) {
+  #how-it-works { contain-intrinsic-size: auto 535px; }
+  #showcase { contain-intrinsic-size: auto 805px; }
+  #about { contain-intrinsic-size: auto 833px; }
+  #features { contain-intrinsic-size: auto 1183px; }
+  #languages { contain-intrinsic-size: auto 555px; }
+  #faq { contain-intrinsic-size: auto 561px; }
+  .landing-cta { contain-intrinsic-size: auto 461px; }
+}
+@media (min-width: 1280px) {
+  #how-it-works { contain-intrinsic-size: auto 511px; }
+  #about { contain-intrinsic-size: auto 705px; }
+}
+
+/* Hero entrance is transform-only: the headline and artwork paint at full opacity on the
+   very first frame (faster LCP) while keeping the subtle slide-in motion. */
+.home-hero .animate-fade-up {
+  animation-name: hero-enter;
+}
+@keyframes hero-enter {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: translateY(0);
+  }
 }

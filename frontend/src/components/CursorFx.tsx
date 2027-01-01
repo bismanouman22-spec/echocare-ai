@@ -26,6 +26,7 @@ export function CursorFx() {
     let targetScale = 1
     let active = false
     let raf = 0
+    let lastTarget: EventTarget | null = null
 
     const render = () => {
       glow.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0)`
@@ -60,6 +61,7 @@ export function CursorFx() {
     }
 
     const hide = () => {
+      lastTarget = null
       if (!active) return
       active = false
       glow.classList.remove('is-visible')
@@ -82,10 +84,13 @@ export function CursorFx() {
         ry = ty
         render()
       }
-      const target = event.target instanceof Element ? event.target : null
-      const hot = Boolean(target?.closest(HOT_SELECTOR))
-      if (hot !== ring.classList.contains('is-hot')) ring.classList.toggle('is-hot', hot)
-      targetScale = hot ? 1.55 : 1
+      if (event.target !== lastTarget) {
+        lastTarget = event.target
+        const target = event.target instanceof Element ? event.target : null
+        const hot = Boolean(target?.closest(HOT_SELECTOR))
+        if (hot !== ring.classList.contains('is-hot')) ring.classList.toggle('is-hot', hot)
+        targetScale = hot ? 1.55 : 1
+      }
       show()
       kick()
     }
