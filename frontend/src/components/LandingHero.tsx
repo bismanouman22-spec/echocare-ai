@@ -247,17 +247,10 @@ export function LandingHero({
 
           <div className="home-hero-visual" ref={visualRef}>
             <div className="home-hero-visual-tilt" ref={tiltRef}>
-              <div className="home-hero-artifact-float" aria-hidden="true">
-                <div className="home-hero-artifact-glow" />
-                <img
-                  className="home-hero-artifact"
-                  src="/images/hero-artifact.webp"
-                  alt=""
-                  width={1024}
-                  height={1024}
-                  fetchPriority="high"
-                  decoding="async"
-                />
+              <div className="home-hero-orb-float" aria-hidden="true">
+                <div className="home-hero-orb-glow" />
+                <div className="home-hero-orb" />
+                <div className="home-hero-orb-shadow" />
               </div>
 
               <div className="home-hero-float-pos home-hero-float-pos-live" aria-hidden="true">
