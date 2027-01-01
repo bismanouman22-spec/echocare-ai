@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useAuth } from '../context/AuthContext'
+import { HeroCore3D } from './HeroCore3D'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -203,6 +204,7 @@ export function LandingHero({
         />
       </div>
       <div className="home-hero-scrim" aria-hidden="true" />
+      <HeroCore3D />
       <div className="home-hero-sheen" aria-hidden="true" />
       <div className="home-hero-spotlight" aria-hidden="true" />
 
