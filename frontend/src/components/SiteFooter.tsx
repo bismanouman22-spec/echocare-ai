@@ -82,7 +82,7 @@ export function SiteFooter() {
               <li key={item.to}>
                 <Link
                   to={item.to}
-                  className="group inline-flex items-center gap-1.5 text-muted transition hover:text-primary"
+                  className="link-underline group inline-flex items-center gap-1.5 text-muted transition hover:text-primary"
                 >
                   {item.label}
                   <ArrowUpRight
@@ -113,13 +113,13 @@ export function SiteFooter() {
               { to: '/terms', label: 'Terms & Conditions' },
             ].map((item) => (
               <li key={item.to}>
-                <Link to={item.to} className="text-muted transition hover:text-primary">
+                <Link to={item.to} className="link-underline text-muted transition hover:text-primary">
                   {item.label}
                 </Link>
               </li>
             ))}
             <li>
-              <a href="/#faq" className="text-muted transition hover:text-primary">
+              <a href="/#faq" className="link-underline text-muted transition hover:text-primary">
                 Frequently asked questions
               </a>
             </li>
@@ -135,7 +135,7 @@ export function SiteFooter() {
               <Sparkles size={12} className="text-primary" /> Powered by Gemini
             </span>
             <span className="hidden h-3 w-px bg-soft sm:block" aria-hidden="true" />
-            <Link to="/login?mode=register" className="inline-flex items-center gap-1 font-semibold text-primary transition hover:underline">
+            <Link to="/login?mode=register" className="link-underline inline-flex items-center gap-1 font-semibold text-primary transition">
               Start free <ArrowUpRight size={12} />
             </Link>
           </span>
@@ -208,7 +208,7 @@ export function ShellFooter({ variant = 'student' }: { variant?: 'student' | 'te
           </Link>
           <nav className="flex flex-wrap items-center gap-x-3.5 gap-y-1" aria-label="Footer">
             {config.links.map((link) => (
-              <Link key={`${link.to}-${link.label}`} to={link.to} className="transition hover:text-primary">
+              <Link key={`${link.to}-${link.label}`} to={link.to} className="link-underline transition hover:text-primary">
                 {link.label}
               </Link>
             ))}

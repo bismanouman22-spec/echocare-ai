@@ -1,4 +1,5 @@
 import { CheckCircle2, CircleAlert, Info, Mic, MicOff, Power, Sparkles, X } from 'lucide-react'
+import { useScrollDock } from '../hooks/useScrollDock'
 import { useVoiceAssistant } from '../hooks/useVoiceAssistant'
 import type { VoiceStatus } from '../hooks/useVoiceAssistant'
 
@@ -62,6 +63,8 @@ function panelStatusLine(status: VoiceStatus, enabled: boolean, liveBusy: boolea
 export default function VoiceAssistant() {
   const voice = useVoiceAssistant()
   const { supported, enabled, status, liveBusy, interim, heard, reply, replyTone, error, panelOpen } = voice
+  const docked = useScrollDock(!panelOpen)
+  const tucked = docked && !panelOpen
 
   const mode = status === 'awake' ? 'command' : 'idle'
   const isActive = status === 'listening' || status === 'awake' || status === 'speaking' || status === 'starting'
@@ -81,7 +84,9 @@ export default function VoiceAssistant() {
   return (
     <div
       data-voice-assistant
-      className="voice-assistant fixed bottom-4 left-3 z-40 flex flex-col items-start gap-2 sm:bottom-6 sm:left-6"
+      className={`voice-assistant fixed bottom-4 left-3 z-40 flex flex-col items-start gap-2 transition-[translate,opacity] duration-300 ease-out sm:bottom-6 sm:left-6 ${
+        docked && !panelOpen ? 'pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0' : 'translate-y-0 opacity-100'
+      }`}
     >
       {panelOpen && (
         <section

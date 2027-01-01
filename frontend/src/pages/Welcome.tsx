@@ -17,6 +17,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Ambient } from '../components/Ambient'
 import { FloatingChatbot } from '../components/FloatingChatbot'
+import { HomeShowcase } from '../components/HomeShowcase'
 import { LandingHero } from '../components/LandingHero'
 import { LanguagePair } from '../components/LanguagePair'
 import { Logo } from '../components/Logo'
@@ -294,7 +295,9 @@ export default function Welcome() {
                 className="card card-hover group relative overflow-hidden p-5"
               >
                 <div className="flex items-center justify-between">
-                  <PictoIcon name={step.picto} size={44} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3" />
+                  <span className="float-icon inline-flex" style={{ ['--float-delay' as string]: `${index * -1.1}s` }}>
+                    <PictoIcon name={step.picto} size={44} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3" />
+                  </span>
                   <span className="text-3xl font-extrabold text-soft transition-colors duration-300 group-hover:text-lilac">
                     0{index + 1}
                   </span>
@@ -305,6 +308,9 @@ export default function Welcome() {
             ))}
           </div>
         </section>
+
+        {/* Product showcase */}
+        <HomeShowcase />
 
         {/* About */}
         <section id="about" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
@@ -362,7 +368,9 @@ export default function Welcome() {
                   style={revealDelay(index, 70)}
                   className="card card-hover group relative block overflow-hidden p-5"
                 >
-                  <PictoIcon name={item.picto} size={42} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
+                  <span className="float-icon inline-flex" style={{ ['--float-delay' as string]: `${(index % 2) * -1.4}s` }}>
+                    <PictoIcon name={item.picto} size={42} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
+                  </span>
                   <h3 className="mt-3.5 flex items-center gap-1.5 text-[14px] font-bold text-ink">
                     {item.label}
                     <ArrowRight
@@ -402,11 +410,13 @@ export default function Welcome() {
                   className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-primary opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-20"
                   aria-hidden="true"
                 />
-                <PictoIcon
-                  name={feature.picto}
-                  size={44}
-                  className="relative transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110"
-                />
+                <span className="float-icon relative inline-flex" style={{ ['--float-delay' as string]: `${(index % 3) * -1.3}s` }}>
+                  <PictoIcon
+                    name={feature.picto}
+                    size={44}
+                    className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110"
+                  />
+                </span>
                 <h3 className="relative mt-3.5 text-[14px] font-bold text-ink">{feature.title}</h3>
                 <p className="relative mt-1.5 text-[12.5px] leading-6 text-muted">{feature.text}</p>
               </article>
@@ -512,7 +522,7 @@ export default function Welcome() {
         <section className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
           <div
             data-reveal="zoom"
-            className="hero-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-6 py-12 text-center text-white sm:px-10"
+            className="hero-panel cta-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-6 py-12 text-center text-white sm:px-10"
           >
             <div
               className="orb -left-16 -top-20 h-72 w-72 opacity-50"

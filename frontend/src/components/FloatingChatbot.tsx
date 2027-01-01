@@ -23,6 +23,7 @@ import { useEffectiveAssistantContext } from '../context/AssistantContext'
 import type { AssistantPageContext } from '../context/AssistantContext'
 import { useLanguages } from '../context/LanguageContext'
 import { api } from '../lib/api'
+import { useScrollDock } from '../hooks/useScrollDock'
 import { useVoiceChat } from '../hooks/useVoiceChat'
 import { Markdown } from './Markdown'
 import { Alert, Spinner } from './ui'
@@ -128,6 +129,7 @@ export function FloatingChatbot() {
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'there'
 
   const [view, setView] = useState<ChatView>('closed')
+  const docked = useScrollDock(view !== 'open')
   const [greeting, setGreeting] = useState(false)
   const [messages, setMessages] = useState<FloatingMessage[]>([])
   const [input, setInput] = useState('')
@@ -344,7 +346,12 @@ export function FloatingChatbot() {
     <>
       {view === 'closed' && greeting && (
         <div
-          className="chat-greeting animate-greeting pointer-events-none fixed bottom-[5.75rem] right-4 z-30 hidden w-[min(290px,calc(100vw-2rem))] rounded-2xl border border-soft p-1 sm:bottom-[6.4rem] sm:right-6 sm:block"
+          className={`chat-greeting-dock pointer-events-none fixed bottom-[5.75rem] right-4 z-30 hidden w-[min(290px,calc(100vw-2rem))] transition-[translate,opacity] duration-300 ease-out sm:bottom-[6.4rem] sm:right-6 sm:block ${
+            docked ? 'translate-y-6 opacity-0' : 'translate-y-0 opacity-100'
+          }`}
+        >
+        <div
+          className="chat-greeting animate-greeting relative rounded-2xl border border-soft p-1"
           role="region"
           aria-label="Greeting from Echo AI"
         >
@@ -387,6 +394,7 @@ export function FloatingChatbot() {
             </button>
           </div>
         </div>
+        </div>
       )}
 
       {view === 'closed' && (
@@ -399,7 +407,7 @@ export function FloatingChatbot() {
           title="Ask Echo AI"
           className={`group bg-brand shadow-brand-lg fixed bottom-5 right-4 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full text-white transition duration-200 hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 active:scale-95 sm:bottom-6 sm:right-6 ${
             greeting ? 'animate-fab-hint' : ''
-          }`}
+          } ${docked ? 'pointer-events-none translate-y-24 opacity-0' : 'translate-y-0 opacity-100'}`}
         >
           <span className="chat-fab-ring pointer-events-none absolute inset-0 rounded-full" aria-hidden="true" />
           <Sparkles size={22} className="transition-transform duration-300 group-hover:rotate-12" />
@@ -408,7 +416,9 @@ export function FloatingChatbot() {
 
       {view === 'minimized' && (
         <div
-          className="animate-chat-mini fixed bottom-5 right-4 z-40 flex items-center gap-1 rounded-2xl border border-soft bg-surface-solid p-1.5 pr-1.5 shadow-[0_16px_40px_-14px_rgba(10,5,22,0.5)] sm:bottom-6 sm:right-6"
+          className={`animate-chat-mini fixed bottom-5 right-4 z-40 flex items-center gap-1 rounded-2xl border border-soft bg-surface-solid p-1.5 pr-1.5 shadow-[0_16px_40px_-14px_rgba(10,5,22,0.5)] transition-[translate] duration-300 ease-out sm:bottom-6 sm:right-6 ${
+            docked ? 'pointer-events-none translate-y-24' : 'translate-y-0'
+          }`}
           role="region"
           aria-label="Echo AI chat minimized"
         >
