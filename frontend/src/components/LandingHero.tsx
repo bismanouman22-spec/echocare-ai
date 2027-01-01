@@ -70,8 +70,8 @@ export function LandingHero({
       const shift = (node: HTMLElement | null, x: number, y: number) => {
         if (node) node.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`
       }
-      shift(backdropRef.current, currentX * 26, currentY * 16)
-      shift(copyRef.current, currentX * -6, currentY * -4)
+      shift(backdropRef.current, currentX * 36, currentY * 22)
+      shift(copyRef.current, currentX * -8, currentY * -5)
       shift(livePosRef.current, currentX * -14, currentY * -9)
       shift(statsPosRef.current, currentX * -10, currentY * -6)
       if (Math.abs(targetX - currentX) > 0.002 || Math.abs(targetY - currentY) > 0.002) {
@@ -116,7 +116,7 @@ export function LandingHero({
     const ctx = gsap.context(() => {
       gsap
         .timeline({
-          defaults: { ease: 'power2.out' },
+          defaults: { ease: 'power2.in' },
           scrollTrigger: {
             trigger: el,
             start: 'top top',
@@ -127,56 +127,56 @@ export function LandingHero({
         })
         .fromTo(
           '.home-hero-backdrop-img',
-          { scale: 1.06, opacity: 0.85 },
-          { scale: 1, opacity: 1, duration: 1 },
+          { scale: 1, y: 0, opacity: 1 },
+          { scale: 1.14, y: 48, opacity: 0.2, duration: 1 },
           0,
         )
         .fromTo(
           '.home-hero-badge',
-          { y: 12, x: -8, opacity: 0.75 },
-          { y: 0, x: 0, opacity: 1, duration: 0.5 },
+          { y: 0, x: 0, opacity: 1 },
+          { y: -16, x: -12, opacity: 0, duration: 0.5 },
           0,
         )
         .fromTo(
           '.home-hero-title',
-          { y: 22, x: -14, scale: 0.975, opacity: 0.75 },
-          { y: 0, x: 0, scale: 1, opacity: 1, duration: 0.75 },
+          { y: 0, x: 0, scale: 1, opacity: 1 },
+          { y: -44, x: -24, scale: 0.97, opacity: 0, duration: 0.75 },
           0.04,
         )
         .fromTo(
           '.home-hero-lead',
-          { y: 24, x: -10, opacity: 0.65 },
-          { y: 0, x: 0, opacity: 1, duration: 0.7 },
+          { y: 0, x: 0, opacity: 1 },
+          { y: -36, x: -16, opacity: 0, duration: 0.7 },
           0.1,
         )
         .fromTo(
           '.home-hero-feature',
-          { y: 20, scale: 0.96, opacity: 0.6 },
-          { y: 0, scale: 1, opacity: 1, duration: 0.6 },
+          { y: 0, scale: 1, opacity: 1 },
+          { y: -30, scale: 0.96, opacity: 0, duration: 0.6 },
           0.16,
         )
         .fromTo(
           '.home-hero-actions',
-          { y: 26, scale: 0.97, opacity: 0.65 },
-          { y: 0, scale: 1, opacity: 1, duration: 0.6 },
+          { y: 0, scale: 1, opacity: 1 },
+          { y: -40, scale: 0.97, opacity: 0, duration: 0.6 },
           0.3,
         )
         .fromTo(
           '.home-hero-social',
-          { y: 16, opacity: 0.6 },
-          { y: 0, opacity: 1, duration: 0.5 },
+          { y: 0, opacity: 1 },
+          { y: -26, opacity: 0, duration: 0.5 },
           0.4,
         )
         .fromTo(
           '.home-hero-float-live',
-          { x: 40, y: -24, scale: 0.95, opacity: 0.5 },
-          { x: 0, y: 0, scale: 1, opacity: 1, duration: 0.8 },
+          { x: 0, y: 0, scale: 1, opacity: 1 },
+          { x: 64, y: -36, scale: 0.93, opacity: 0, duration: 0.8 },
           0.1,
         )
         .fromTo(
           '.home-hero-float-stats',
-          { x: 30, y: 30, scale: 0.95, opacity: 0.45 },
-          { x: 0, y: 0, scale: 1, opacity: 1, duration: 0.8 },
+          { x: 0, y: 0, scale: 1, opacity: 1 },
+          { x: 54, y: 44, scale: 0.93, opacity: 0, duration: 0.8 },
           0.2,
         )
     }, el)

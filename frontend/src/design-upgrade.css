@@ -241,7 +241,7 @@ html .landing-root .home-hero {
 
 .home-hero-backdrop {
   position: absolute;
-  inset: -6%;
+  inset: -10%;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
@@ -518,6 +518,8 @@ html .landing-root .home-hero-float {
     color-mix(in srgb, var(--c-deep) 66%, transparent);
   color: #f3f6ff;
   font-family: var(--font-brand-body);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow:
     0 26px 60px -28px rgba(2, 7, 20, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.24);
@@ -531,13 +533,13 @@ html .landing-root .home-hero-float {
 }
 
 .home-hero-float-pos-live {
-  top: 17%;
-  right: clamp(28px, 4.5vw, 64px);
+  bottom: calc(clamp(56px, 8vh, 88px) + 72px);
+  right: clamp(28px, 4vw, 56px);
 }
 
 .home-hero-float-pos-stats {
   bottom: clamp(56px, 8vh, 88px);
-  right: clamp(28px, 4.5vw, 64px);
+  right: clamp(28px, 4vw, 56px);
 }
 
 .home-hero-float-live {
@@ -611,9 +613,9 @@ html .landing-root .home-hero-float {
 .home-hero-float-stat {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 16px;
+  padding: 0 12px;
 }
 
 .home-hero-float-stat + .home-hero-float-stat {
@@ -625,10 +627,10 @@ html .landing-root .home-hero-float {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border: 1px solid rgba(175, 205, 255, 0.2);
-  border-radius: 10px;
+  border-radius: 9px;
   background: color-mix(in srgb, var(--c-cta) 22%, transparent);
   color: var(--hero-grad-a);
 }
@@ -636,7 +638,7 @@ html .landing-root .home-hero-float {
 .home-hero-float-stat strong {
   display: block;
   font-family: var(--font-brand-display);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.05;
   color: #ffffff;
