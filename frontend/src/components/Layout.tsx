@@ -66,9 +66,7 @@ export function Layout() {
                 <Sparkles size={13} className="animate-sparkle" /> Ask Echo AI
               </Link>
               <ReminderBell mode="student" />
-              <div className="hidden sm:block">
-                <ThemePicker />
-              </div>
+              <ThemePicker />
               <Link
                 to="/settings"
                 title="Open settings"

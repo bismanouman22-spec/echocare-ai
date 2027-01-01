@@ -1684,7 +1684,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
             ? 'Speech recognition is blocked inside this in-app browser. Open the site in Google Chrome or Microsoft Edge.'
             : 'Speech recognition is blocked by this browser. Open the site in Google Chrome or Microsoft Edge.',
         )
-        openPanel()
         return
       }
       if (code === 'not-allowed') {
@@ -1700,7 +1699,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
               ? 'Speech recognition is blocked inside this in-app browser. Open the site in Google Chrome or Microsoft Edge.'
               : BLOCKED_MESSAGE,
           )
-          openPanel()
           return
         }
         recStartFailuresRef.current += 1
@@ -1720,7 +1718,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
         activeRecRef.current = null
         setStatusBoth('blocked')
         setErrorState('No microphone was found. Connect a microphone, then click the mic button to retry.')
-        openPanel()
         return
       }
       if (code === 'language-not-supported') {
@@ -1728,7 +1725,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
         activeRecRef.current = null
         setStatusBoth('blocked')
         setErrorState('This browser cannot recognise speech.')
-        openPanel()
         return
       }
       if (code === 'network') {
@@ -2382,7 +2378,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
     if (blockedRef.current) return
     if (permissionStateRef.current === 'denied') {
       blockForMicrophone(BLOCKED_MESSAGE)
-      openPanel()
       return
     }
     if (permissionStateRef.current === 'granted') {
@@ -2414,7 +2409,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
       if (name === 'NotAllowedError' || name === 'SecurityError') {
         if (permissionStateRef.current === 'denied') {
           blockForMicrophone(BLOCKED_MESSAGE)
-          openPanel()
         } else if (!blockedRef.current && enabledRef.current) {
           blockForMicrophone(TAP_MESSAGE)
         }
@@ -3436,7 +3430,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
         void ensureUniversalCapture()
       } else if (state === 'denied') {
         blockForMicrophone(BLOCKED_MESSAGE)
-        openPanel()
       }
     }
     if (navigator.permissions?.query) {
@@ -3453,7 +3446,6 @@ export function useVoiceAssistant(): VoiceAssistantState {
             void ensureUniversalCapture()
           } else if (statusResult.state === 'denied') {
             blockForMicrophone(BLOCKED_MESSAGE)
-            openPanel()
           }
         })
         .catch(() => undefined)

@@ -145,10 +145,12 @@ export function MenuDrawer({
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
     const measure = () => {
-      if (!open || !hovered) return false
+      if (!open) return false
+      const target = hovered ?? (nav.querySelector('.menu-item[data-active]') as HTMLElement | null)
+      if (!target) return false
       let x = 0
       let y = 0
-      let node: HTMLElement | null = hovered
+      let node: HTMLElement | null = target
       while (node && node !== nav) {
         x += node.offsetLeft
         y += node.offsetTop
@@ -157,8 +159,8 @@ export function MenuDrawer({
       if (node !== nav) return false
       anim.tx = x
       anim.ty = y
-      anim.tw = hovered.offsetWidth
-      anim.th = hovered.offsetHeight
+      anim.tw = target.offsetWidth
+      anim.th = target.offsetHeight
       return anim.tw > 2 && anim.th > 2
     }
 
@@ -203,7 +205,7 @@ export function MenuDrawer({
         nav.classList.remove('is-bubbling')
         return
       }
-      bubble.dataset.tint = hovered?.dataset.tint ?? 'home'
+      bubble.dataset.tint = (hovered ?? nav.querySelector('.menu-item[data-active]'))?.getAttribute('data-tint') ?? 'home'
       bubble.style.opacity = '1'
       nav.classList.add('is-bubbling')
       if (reduce || !anim.init) {
@@ -347,6 +349,7 @@ export function MenuDrawer({
           }}
           aria-current={active ? 'page' : undefined}
           data-tint={tint}
+          data-active={active ? '' : undefined}
           className={className}
         >
           {content}
@@ -362,6 +365,7 @@ export function MenuDrawer({
           onClose()
         }}
         data-tint={tint}
+        data-active={active ? '' : undefined}
         className={className}
       >
         {content}

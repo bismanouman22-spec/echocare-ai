@@ -4909,3 +4909,13 @@ html[data-mode="light"] .ambient-star {
     opacity: 0;
   }
 }
+
+@media (max-width: 640px) {
+  .theme-picker-dialog {
+    position: fixed;
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 4.5rem;
+    width: auto;
+  }
+}

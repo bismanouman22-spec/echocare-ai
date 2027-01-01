@@ -48,9 +48,7 @@ export function SiteHeader({ className = '' }: { className?: string }) {
           {user ? (
             <>
               <ReminderBell mode="student" />
-              <div className="hidden sm:block">
-                <ThemePicker />
-              </div>
+              <ThemePicker />
               <Link
                 to="/settings"
                 title="Open settings"
@@ -62,9 +60,7 @@ export function SiteHeader({ className = '' }: { className?: string }) {
             </>
           ) : (
             <>
-              <div className="hidden sm:block">
-                <ThemePicker />
-              </div>
+              <ThemePicker />
               <Link to="/login" className="btn-ghost hidden px-3.5 py-2 text-xs md:inline-flex">
                 Sign in
               </Link>

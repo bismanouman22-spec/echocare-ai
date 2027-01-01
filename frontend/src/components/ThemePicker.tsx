@@ -124,7 +124,7 @@ export function ThemePicker({ className = '' }: { className?: string }) {
         <div
           role="dialog"
           aria-label="Choose a theme"
-          className="animate-modal-in absolute right-0 top-[calc(100%+0.6rem)] z-50 w-[min(388px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-soft bg-surface-solid p-3 shadow-[0_24px_60px_-20px_rgba(10,5,22,0.55)]"
+          className="theme-picker-dialog animate-modal-in absolute right-0 top-[calc(100%+0.6rem)] z-50 w-[min(388px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-soft bg-surface-solid p-3 shadow-[0_24px_60px_-20px_rgba(10,5,22,0.55)]"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2">

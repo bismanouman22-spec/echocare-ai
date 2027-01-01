@@ -344,7 +344,7 @@ export function FloatingChatbot() {
     <>
       {view === 'closed' && greeting && (
         <div
-          className="chat-greeting animate-greeting pointer-events-none fixed bottom-[5.75rem] right-4 z-40 w-[min(290px,calc(100vw-2rem))] rounded-2xl border border-soft p-1 sm:bottom-[6.4rem] sm:right-6"
+          className="chat-greeting animate-greeting pointer-events-none fixed bottom-[5.75rem] right-4 z-30 w-[min(290px,calc(100vw-2rem))] rounded-2xl border border-soft p-1 sm:bottom-[6.4rem] sm:right-6"
           role="region"
           aria-label="Greeting from Echo AI"
         >
