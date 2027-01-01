@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Logo } from './components/Logo'
+import { TapRipple } from './components/TapRipple'
 import VoiceAssistant from './components/VoiceAssistant'
 import { AssistantProvider } from './context/AssistantContext'
 import { useAuth } from './context/AuthContext'
@@ -197,6 +198,7 @@ export default function App() {
         </Routes>
       </Suspense>
       <VoiceAssistant />
+      <TapRipple />
     </AssistantProvider>
   )
 }

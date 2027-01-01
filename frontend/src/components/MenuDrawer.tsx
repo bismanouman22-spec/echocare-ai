@@ -490,6 +490,7 @@ export function MenuDrawer({
                 <Link
                   to="/login?mode=register"
                   onClick={onClose}
+                  data-ripple=""
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--grad-a)] to-[var(--grad-b)] px-3 py-2.5 text-xs font-bold text-white shadow-[0_12px_26px_-14px_color-mix(in_srgb,var(--grad-b)_85%,transparent)] transition hover:-translate-y-0.5"
                 >
                   <UserPlus size={14} /> Get started
