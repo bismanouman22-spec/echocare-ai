@@ -32,24 +32,23 @@ export function useRevealOnScroll(rootSelector: string, key?: unknown) {
         ? new IntersectionObserver(
             (entries) => {
               for (const entry of entries) {
-                if (entry.isIntersecting) reveal(entry.target as HTMLElement)
+                const el = entry.target as HTMLElement
+                if (entry.isIntersecting) {
+                  el.classList.add('is-visible')
+                } else {
+                  el.classList.remove('is-visible')
+                }
               }
             },
             { threshold: 0.05, rootMargin: '0px 0px -4% 0px' },
           )
         : null
 
-    function reveal(el: HTMLElement) {
-      io?.unobserve(el)
-      if (el.classList.contains('is-visible')) return
-      el.classList.add('is-visible')
-    }
-
     const observe = (el: HTMLElement) => {
       if (observed.has(el)) return
       observed.add(el)
       if (!io) {
-        reveal(el)
+        el.classList.add('is-visible')
         return
       }
       io.observe(el)

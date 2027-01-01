@@ -329,11 +329,6 @@ export default function Welcome() {
 
         {/* About */}
         <section id="about" className="relative mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
-          <div
-            className="orb -left-24 top-10 h-72 w-72 opacity-30"
-            style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
-            aria-hidden="true"
-          />
           <div className="relative grid gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:items-center">
             <div data-reveal>
               <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3.5 py-1.5 text-xs font-semibold text-primary-dark">
@@ -451,65 +446,36 @@ export default function Welcome() {
 
         {/* Languages */}
         <section id="languages" className="relative mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
-          <div
-            data-reveal
-            className="hero-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-5 py-9 text-white sm:px-9 sm:py-11"
-          >
-            <div
-              className="orb -right-20 -top-20 h-80 w-80 opacity-50"
-              style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
-              aria-hidden="true"
-            />
-            <div
-              className="orb -bottom-28 -left-16 h-72 w-72 opacity-45"
-              style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-5s' }}
-              aria-hidden="true"
-            />
-            <div className="animate-spin-slow pointer-events-none absolute -right-32 -top-36 h-96 w-96 rounded-full border border-dashed border-white/15" aria-hidden="true" />
-            <div className="relative mx-auto max-w-2xl text-center">
-              <p className="hero-accent inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur">
-                <LanguagesIcon size={13} className="animate-sparkle" /> {totalLanguages} languages and growing
-              </p>
-              <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                Learn in the language <span className="text-shine">that feels like home.</span>
-              </h2>
-              <p className="hero-accent mt-3 text-sm leading-7 opacity-80">
-                {speechCount} languages work with live speech recognition, and every language works for translation and
-                explanations. Administrators can add new languages or retire old ones from the Admin Console at any time.
-              </p>
-            </div>
-            <div className="marquee relative mt-8" style={{ ['--marquee-duration' as string]: '34s' } as CSSProperties}>
-              <div className="marquee-track">
-                {[0, 1].map((copy) => (
-                  <div
-                    key={copy}
-                    className={`flex shrink-0 items-center gap-3 pr-3 ${copy === 1 ? 'marquee-dup' : ''}`}
-                    aria-hidden={copy === 1 ? 'true' : undefined}
-                  >
-                    {languages.map((language) => (
-                      <span
-                        key={`${copy}-${language.code}`}
-                        className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-2 text-[12px] font-semibold text-white backdrop-blur transition hover:border-white/40 hover:bg-white/[0.13]"
-                      >
-                        <span>{language.name}</span>
-                        {language.native && language.native !== language.name && (
-                          <span className="hero-accent text-[11px] font-medium opacity-70">{language.native}</span>
-                        )}
-                        {language.speech && <Mic size={11} className="text-[color:var(--hero-grad-b)]" aria-label="speech ready" />}
-                      </span>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/login?mode=register" className="btn-primary px-6 py-3 text-sm">
-                Pick your languages <ArrowRight size={15} />
-              </Link>
-              <span className="hero-accent inline-flex items-center gap-1.5 text-[11px] opacity-70">
-                <Upload size={12} /> Defaults to <LanguagePair source="Urdu" target="English" />, change anytime
+          <div className="mx-auto max-w-2xl text-center" data-reveal>
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3.5 py-1.5 text-xs font-semibold text-primary-dark">
+              <LanguagesIcon size={12} className="animate-sparkle" /> {totalLanguages} languages and growing
+            </p>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+              Learn in the language <span className="text-gradient-light">that feels like home.</span>
+            </h2>
+            <p className="mt-4 text-[15px] leading-7 text-muted">
+              {speechCount} languages work with live speech recognition, and every language works for translation and
+              explanations. Administrators can add new languages or retire old ones from the Admin Console at any time.
+            </p>
+          </div>
+          <div className="mx-auto mt-8 flex max-w-4xl flex-wrap items-center justify-center gap-2" data-reveal>
+            {languages.map((language) => (
+              <span key={language.code} className="landing-lang-chip">
+                <span>{language.name}</span>
+                {language.native && language.native !== language.name && (
+                  <span className="text-[11px] font-medium text-muted">{language.native}</span>
+                )}
+                {language.speech && <Mic size={11} className="text-cta" aria-label="speech ready" />}
               </span>
-            </div>
+            ))}
+          </div>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3" data-reveal>
+            <Link to="/login?mode=register" className="btn-primary px-6 py-3 text-sm">
+              Pick your languages <ArrowRight size={15} />
+            </Link>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+              <Upload size={12} /> Defaults to <LanguagePair source="Urdu" target="English" />, change anytime
+            </span>
           </div>
         </section>
 
@@ -544,48 +510,26 @@ export default function Welcome() {
         </section>
 
         {/* Final CTA */}
-        <section className="relative mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:pb-24">
-          <div
-            data-reveal="zoom"
-            className="hero-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-6 py-12 text-center text-white sm:px-10"
-          >
-            <div
-              className="orb -left-16 -top-20 h-72 w-72 opacity-50"
-              style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
-              aria-hidden="true"
-            />
-            <div
-              className="orb -bottom-24 -right-16 h-72 w-72 opacity-50"
-              style={{ background: 'radial-gradient(circle, var(--grad-c) 0%, transparent 70%)', animationDelay: '-6s' }}
-              aria-hidden="true"
-            />
-            <div
-              className="animate-spin-slow pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full border border-dashed border-white/15"
-              style={{ animationDirection: 'reverse' }}
-              aria-hidden="true"
-            />
-            <div className="relative mx-auto flex max-w-2xl flex-col items-center">
-              <div className="animate-float">
-                <Logo size={52} />
-              </div>
-              <h2 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                Ready to <span className="text-shine">understand every lecture?</span>
-              </h2>
-              <p className="hero-accent mt-3 text-sm leading-7 opacity-80">
-                Create your free account, set your languages, and bring your next class into EchoCare AI.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link to="/login?mode=register" className="btn-primary px-6 py-3 text-sm">
-                  Create free account <ArrowRight size={16} />
-                </Link>
-                <Link to="/login" className="btn border border-white/20 bg-white/5 px-6 py-3 text-sm text-white hover:bg-white/10">
-                  Sign in
-                </Link>
-              </div>
-              <p className="hero-accent mt-5 text-[11px] opacity-80">
-                Already have an account? Jump straight in from the sign-in page.
-              </p>
+        <section className="landing-final-cta relative px-4 pb-24 sm:px-6 lg:pb-32">
+          <div className="relative mx-auto flex max-w-2xl flex-col items-center text-center" data-reveal="zoom">
+            <Logo size={52} />
+            <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+              Ready to <span className="text-gradient-light">understand every lecture?</span>
+            </h2>
+            <p className="mt-4 text-[15px] leading-7 text-muted">
+              Create your free account, set your languages, and bring your next class into EchoCare AI.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/login?mode=register" className="btn-primary px-6 py-3 text-sm">
+                Create free account <ArrowRight size={16} />
+              </Link>
+              <Link to="/login" className="btn-ghost px-6 py-3 text-sm">
+                Sign in
+              </Link>
             </div>
+            <p className="mt-5 text-[11px] text-muted">
+              Already have an account? Jump straight in from the sign-in page.
+            </p>
           </div>
         </section>
       </main>

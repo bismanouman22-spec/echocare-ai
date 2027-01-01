@@ -16,7 +16,6 @@ import { Link } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useAuth } from '../context/AuthContext'
-import { HeroCore3D } from './HeroCore3D'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -38,10 +37,10 @@ export function LandingHero({
 }) {
   const { user } = useAuth()
   const rootRef = useRef<HTMLElement | null>(null)
-  const backdropRef = useRef<HTMLDivElement | null>(null)
+  const envRef = useRef<HTMLDivElement | null>(null)
   const copyRef = useRef<HTMLDivElement | null>(null)
-  const livePosRef = useRef<HTMLDivElement | null>(null)
-  const statsPosRef = useRef<HTMLDivElement | null>(null)
+  const visualRef = useRef<HTMLDivElement | null>(null)
+  const tiltRef = useRef<HTMLDivElement | null>(null)
   const liveHref = user ? '/live' : `/login?mode=register&next=${encodeURIComponent('/live')}`
   const assistantHref = user ? '/assistant' : `/login?next=${encodeURIComponent('/assistant')}`
 
@@ -64,17 +63,20 @@ export function LandingHero({
     let currentY = 0
 
     const tick = () => {
-      currentX += (targetX - currentX) * 0.08
-      currentY += (targetY - currentY) * 0.08
-      el.style.setProperty('--hero-px', currentX.toFixed(3))
-      el.style.setProperty('--hero-py', currentY.toFixed(3))
-      const shift = (node: HTMLElement | null, x: number, y: number) => {
-        if (node) node.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`
+      currentX += (targetX - currentX) * 0.06
+      currentY += (targetY - currentY) * 0.06
+      const shift = (node: HTMLElement | null, value: string) => {
+        if (node) node.style.transform = value
       }
-      shift(backdropRef.current, currentX * 36, currentY * 22)
-      shift(copyRef.current, currentX * -8, currentY * -5)
-      shift(livePosRef.current, currentX * -14, currentY * -9)
-      shift(statsPosRef.current, currentX * -10, currentY * -6)
+      if (envRef.current) {
+        envRef.current.style.transform = `translate3d(${(currentX * 14).toFixed(2)}px, ${(currentY * 10).toFixed(2)}px, 0)`
+      }
+      if (copyRef.current) {
+        copyRef.current.style.transform = `translate3d(${(currentX * -6).toFixed(2)}px, ${(currentY * -4).toFixed(2)}px, 0)`
+      }
+      if (tiltRef.current) {
+        tiltRef.current.style.transform = `perspective(1100px) rotateX(${(-currentY * 3.5).toFixed(2)}deg) rotateY(${(currentX * 4.5).toFixed(2)}deg) translate3d(${(currentX * 10).toFixed(2)}px, ${(currentY * 7).toFixed(2)}px, 0)`
+      }
       if (Math.abs(targetX - currentX) > 0.002 || Math.abs(targetY - currentY) > 0.002) {
         raf = requestAnimationFrame(tick)
       } else {
@@ -117,69 +119,34 @@ export function LandingHero({
     const ctx = gsap.context(() => {
       gsap
         .timeline({
-          defaults: { ease: 'power2.in' },
+          defaults: { ease: 'power1.inOut' },
           scrollTrigger: {
             trigger: el,
             start: 'top top',
             end: 'top+=70%',
-            scrub: 0.5,
+            scrub: 0.6,
             invalidateOnRefresh: true,
           },
         })
         .fromTo(
-          '.home-hero-backdrop-img',
-          { scale: 1, y: 0, opacity: 1 },
-          { scale: 1.14, y: 48, opacity: 0.2, duration: 1 },
-          0,
-        )
-        .fromTo(
-          '.home-hero-badge',
-          { y: 0, x: 0, opacity: 1 },
-          { y: -16, x: -12, opacity: 0, duration: 0.5 },
-          0,
-        )
-        .fromTo(
-          '.home-hero-title',
-          { y: 0, x: 0, scale: 1, opacity: 1 },
-          { y: -44, x: -24, scale: 0.97, opacity: 0, duration: 0.75 },
-          0.04,
-        )
-        .fromTo(
-          '.home-hero-lead',
-          { y: 0, x: 0, opacity: 1 },
-          { y: -36, x: -16, opacity: 0, duration: 0.7 },
-          0.1,
-        )
-        .fromTo(
-          '.home-hero-feature',
-          { y: 0, scale: 1, opacity: 1 },
-          { y: -30, scale: 0.96, opacity: 0, duration: 0.6 },
-          0.16,
-        )
-        .fromTo(
-          '.home-hero-actions',
-          { y: 0, scale: 1, opacity: 1 },
-          { y: -40, scale: 0.97, opacity: 0, duration: 0.6 },
-          0.3,
-        )
-        .fromTo(
-          '.home-hero-social',
+          '.home-hero-copy',
           { y: 0, opacity: 1 },
-          { y: -26, opacity: 0, duration: 0.5 },
-          0.4,
+          { y: -26, opacity: 0, duration: 1 },
+          0,
         )
         .fromTo(
-          '.home-hero-float-live',
-          { x: 0, y: 0, scale: 1, opacity: 1 },
-          { x: 64, y: -36, scale: 0.93, opacity: 0, duration: 0.8 },
-          0.1,
+          '.home-hero-visual',
+          { y: 0, scale: 1, opacity: 1 },
+          { y: -40, scale: 0.94, opacity: 0, duration: 1 },
+          0.08,
         )
         .fromTo(
-          '.home-hero-float-stats',
-          { x: 0, y: 0, scale: 1, opacity: 1 },
-          { x: 54, y: 44, scale: 0.93, opacity: 0, duration: 0.8 },
-          0.2,
+          '.home-hero-env',
+          { scale: 1 },
+          { scale: 1.1, duration: 1 },
+          0,
         )
+        .to('.home-hero-scroll', { opacity: 0, y: 10, duration: 0.3 }, 0)
     }, el)
 
     const onLoad = () => ScrollTrigger.refresh()
@@ -192,135 +159,139 @@ export function LandingHero({
 
   return (
     <section ref={rootRef} className="home-hero relative overflow-hidden" aria-label="EchoCare AI — every lecture, made simple">
-      <div className="home-hero-backdrop" ref={backdropRef} aria-hidden="true">
-        <img
-          className="home-hero-backdrop-img"
-          src="/images/hero-original.webp"
-          alt=""
-          width={2688}
-          height={1536}
-          fetchPriority="high"
-          decoding="async"
-        />
+      <div className="home-hero-env" ref={envRef} aria-hidden="true">
+        <div className="home-hero-env-glow home-hero-env-glow-a" />
+        <div className="home-hero-env-glow home-hero-env-glow-b" />
+        <div className="home-hero-env-noise" />
       </div>
-      <div className="home-hero-scrim" aria-hidden="true" />
-      <HeroCore3D />
-      <div className="home-hero-sheen" aria-hidden="true" />
       <div className="home-hero-spotlight" aria-hidden="true" />
 
       <div className="home-hero-inner relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <div className="home-hero-copy" ref={copyRef}>
-          <p className="home-hero-badge">
-            <span className="home-hero-badge-icon">
-              <Zap size={13} strokeWidth={2.8} fill="currentColor" />
-            </span>
-            Your Smart Learning Partner
-          </p>
+        <div className="home-hero-grid">
+          <div className="home-hero-copy" ref={copyRef}>
+            <p className="home-hero-badge">
+              <span className="home-hero-badge-icon">
+                <Zap size={13} strokeWidth={2.8} fill="currentColor" />
+              </span>
+              Your Smart Learning Partner
+            </p>
 
-          <h1 className="home-hero-title mt-4 text-balance">
-            Every lecture,{' '}
-            <span className="home-hero-highlight">
-              made simple.
-              <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="hero-underline" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" style={{ stopColor: 'var(--hero-grad-a)' }} />
-                    <stop offset="55%" style={{ stopColor: 'var(--hero-grad-b)' }} />
-                    <stop offset="100%" style={{ stopColor: 'var(--hero-grad-c)' }} />
-                  </linearGradient>
-                </defs>
-                <path
-                  className="home-hero-underline"
-                  d="M6 13 C 78 5 190 5 294 10"
-                  fill="none"
-                  stroke="url(#hero-underline)"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-          </h1>
+            <h1 className="home-hero-title mt-5 text-balance">
+              Every lecture,{' '}
+              <span className="home-hero-highlight">
+                made simple.
+                <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="hero-underline" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" style={{ stopColor: 'var(--hero-grad-a)' }} />
+                      <stop offset="55%" style={{ stopColor: 'var(--hero-grad-b)' }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--hero-grad-c)' }} />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    className="home-hero-underline"
+                    d="M6 13 C 78 5 190 5 294 10"
+                    fill="none"
+                    stroke="url(#hero-underline)"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </h1>
 
-          <p className="home-hero-lead max-w-[30ch]">
-            Everything from today&apos;s lecture — transcribed, translated, explained and turned into notes
-            automatically.
-          </p>
+            <p className="home-hero-lead max-w-[34ch]">
+              Everything from today&apos;s lecture — transcribed, translated, explained and turned into notes
+              automatically.
+            </p>
 
-          <div
-            className="home-hero-features grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2"
-          >
-            {HERO_FEATURES.map(({ Icon, label }) => (
-              <div key={label} className="home-hero-feature">
-                <span className="home-hero-feature-icon">
-                  <Icon size={19} strokeWidth={2.1} />
-                </span>
-                <span className="home-hero-feature-label">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          <div
-            className="home-hero-actions flex flex-wrap items-center gap-4"
-          >
-            <Link to={liveHref} className="btn-primary home-hero-cta group">
-              <Play size={20} fill="currentColor" className="transition-transform duration-200 group-hover:scale-110" />
-              Start Live Lecture
-            </Link>
-            <Link to={assistantHref} className="home-hero-cta home-hero-cta-ghost group">
-              <Sparkles size={20} className="animate-sparkle" />
-              Ask Echo AI
-            </Link>
-          </div>
-
-          <div
-            className="home-hero-social flex flex-wrap items-center gap-x-5 gap-y-3"
-          >
-            <span className="flex items-center gap-2.5">
-              <span className="home-hero-avatars" aria-hidden="true">
-                {[0, 1, 2, 3].map((avatar) => (
-                  <span key={avatar} className="home-hero-avatar">
-                    <UserRound size={13} />
+            <div className="home-hero-features grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
+              {HERO_FEATURES.map(({ Icon, label }) => (
+                <div key={label} className="home-hero-feature">
+                  <span className="home-hero-feature-icon">
+                    <Icon size={17} strokeWidth={2.1} />
                   </span>
-                ))}
-              </span>
-              <span className="home-hero-social-text">Join 10,000+ learners studying smarter</span>
-            </span>
-            <span className="hidden h-4 w-px bg-soft sm:block" aria-hidden="true" />
-            <span className="home-hero-social-text inline-flex items-center gap-1.5">
-              <Heart size={15} className="text-cta" fill="currentColor" /> Learn Smarter, Not Harder
-            </span>
-          </div>
-        </div>
-      </div>
+                  <span className="home-hero-feature-label">{label}</span>
+                </div>
+              ))}
+            </div>
 
-      <div ref={livePosRef} className="home-hero-float-pos home-hero-float-pos-live" aria-hidden="true">
-        <div className="home-hero-float home-hero-float-live">
-          <span className="home-hero-float-dot" />
-          <span className="home-hero-float-copy">
-            <strong>Live translation</strong>
-            <small>Urdu → English · sentence by sentence</small>
-          </span>
-          <span className="home-hero-wave">
-            {WAVE_BARS.map((height, index) => (
-              <i key={index} style={{ height: `${height}px`, animationDelay: `${index * 0.12}s` }} />
-            ))}
-          </span>
-        </div>
-      </div>
+            <div className="home-hero-actions flex flex-wrap items-center gap-4">
+              <Link to={liveHref} className="btn-primary home-hero-cta group">
+                <Play size={18} fill="currentColor" className="transition-transform duration-200 group-hover:scale-110" />
+                Start Live Lecture
+              </Link>
+              <Link to={assistantHref} className="home-hero-cta home-hero-cta-ghost group">
+                <Sparkles size={18} className="animate-sparkle" />
+                Ask Echo AI
+              </Link>
+            </div>
 
-      <div ref={statsPosRef} className="home-hero-float-pos home-hero-float-pos-stats">
-        <div className="home-hero-float home-hero-float-stats">
-          {heroStats.map(({ Icon, label, value }) => (
-            <div key={label} className="home-hero-float-stat">
-              <span className="home-hero-float-stat-icon">
-                <Icon size={14} />
+            <div className="home-hero-social flex flex-wrap items-center gap-x-5 gap-y-3">
+              <span className="flex items-center gap-2.5">
+                <span className="home-hero-avatars" aria-hidden="true">
+                  {[0, 1, 2, 3].map((avatar) => (
+                    <span key={avatar} className="home-hero-avatar">
+                      <UserRound size={13} />
+                    </span>
+                  ))}
+                </span>
+                <span className="home-hero-social-text">Join 10,000+ learners studying smarter</span>
               </span>
-              <span>
-                <strong>{value}</strong>
-                <small>{label}</small>
+              <span className="hidden h-4 w-px bg-soft sm:block" aria-hidden="true" />
+              <span className="home-hero-social-text inline-flex items-center gap-1.5">
+                <Heart size={14} className="text-cta" fill="currentColor" /> Learn Smarter, Not Harder
               </span>
             </div>
-          ))}
+          </div>
+
+          <div className="home-hero-visual" ref={visualRef}>
+            <div className="home-hero-visual-tilt" ref={tiltRef}>
+              <div className="home-hero-artifact-float" aria-hidden="true">
+                <div className="home-hero-artifact-glow" />
+                <img
+                  className="home-hero-artifact"
+                  src="/images/hero-artifact.webp"
+                  alt=""
+                  width={1024}
+                  height={1024}
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </div>
+
+              <div className="home-hero-float-pos home-hero-float-pos-live" aria-hidden="true">
+                <div className="home-hero-float home-hero-float-live">
+                  <span className="home-hero-float-dot" />
+                  <span className="home-hero-float-copy">
+                    <strong>Live translation</strong>
+                    <small>Urdu → English · sentence by sentence</small>
+                  </span>
+                  <span className="home-hero-wave">
+                    {WAVE_BARS.map((height, index) => (
+                      <i key={index} style={{ height: `${height}px`, animationDelay: `${index * 0.12}s` }} />
+                    ))}
+                  </span>
+                </div>
+              </div>
+
+              <div className="home-hero-float-pos home-hero-float-pos-stats">
+                <div className="home-hero-float home-hero-float-stats">
+                  {heroStats.map(({ Icon, label, value }) => (
+                    <div key={label} className="home-hero-float-stat">
+                      <span className="home-hero-float-stat-icon">
+                        <Icon size={14} />
+                      </span>
+                      <span>
+                        <strong>{value}</strong>
+                        <small>{label}</small>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -328,9 +299,9 @@ export function LandingHero({
         <a
           href={scrollTo}
           aria-label="Scroll to next section"
-          className="animate-bob inline-flex h-12 w-12 items-center justify-center rounded-full border shadow-md transition hover:border-lilac hover:text-cta"
+          className="animate-bob inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-md transition hover:border-lilac hover:text-cta"
         >
-          <ChevronDown size={20} />
+          <ChevronDown size={18} />
         </a>
       </div>
     </section>
