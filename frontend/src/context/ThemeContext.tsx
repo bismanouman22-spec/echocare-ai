@@ -309,10 +309,12 @@ function readStoredTheme(): Theme | null {
 
 export type ThemeOrigin = { x: number; y: number }
 
-const COVER_MS = 390
-const REVEAL_MS = 480
+const CRACK_DRAW_SPEED = 3300
+const CRACK_OPEN_DELAY = 0.12
+const CRACK_OPEN_SPEED = 3300
+const CRACK_FADE_MS = 230
 
-let clearCover: (() => void) | null = null
+let clearCrackRun: (() => void) | null = null
 
 function applyThemeAttributes(theme: Theme) {
   const root = document.documentElement
@@ -323,73 +325,268 @@ function applyThemeAttributes(theme: Theme) {
   if (meta) meta.setAttribute('content', option.themeColor)
 }
 
-function playThemeCover(option: ThemeOption, origin: ThemeOrigin | undefined, onCovered: () => void) {
-  clearCover?.()
+function mulberry32(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+type CrackPoint = { x: number; y: number }
+type CrackStrand = { d: string; dStart: number; len: number }
+type CrackShard = { pts: CrackPoint[]; cx: number; cy: number; centerDist: number; tilt: number }
+
+function cumulative(pts: CrackPoint[]) {
+  const cum = [0]
+  for (let i = 1; i < pts.length; i += 1) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
+  }
+  return cum
+}
+
+function pointAtDistance(pts: CrackPoint[], cum: number[], d: number): CrackPoint {
+  if (d <= 0) return pts[0]
+  for (let i = 1; i < pts.length; i += 1) {
+    if (cum[i] >= d) {
+      const span = cum[i] - cum[i - 1] || 1
+      const t = (d - cum[i - 1]) / span
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }
+    }
+  }
+  return pts[pts.length - 1]
+}
+
+function sliceRadial(pts: CrackPoint[], cum: number[], d0: number, d1: number) {
+  const out: CrackPoint[] = [pointAtDistance(pts, cum, d0)]
+  for (let i = 1; i < pts.length; i += 1) {
+    if (cum[i] > d0 && cum[i] < d1) out.push(pts[i])
+  }
+  out.push(pointAtDistance(pts, cum, d1))
+  return out
+}
+
+function generateGlass(rand: () => number, origin: CrackPoint, radius: number) {
+  const radialCount = 10 + Math.floor(rand() * 3)
+  const ringFractions = [0.17, 0.36, 0.58, 0.84, 1.42]
+  const maxDist = radius * ringFractions[ringFractions.length - 1] * 1.16
+
+  const radials: CrackPoint[][] = []
+  const cums: number[][] = []
+  const ringDists: number[][] = []
+  for (let i = 0; i < radialCount; i += 1) {
+    const baseAngle = (i / radialCount) * Math.PI * 2 + (rand() - 0.5) * ((Math.PI * 2) / radialCount) * 0.6
+    const startR = 4 + rand() * 8
+    const pts: CrackPoint[] = [{ x: origin.x + Math.cos(baseAngle) * startR, y: origin.y + Math.sin(baseAngle) * startR }]
+    let x = pts[0].x
+    let y = pts[0].y
+    let dir = baseAngle
+    let dist = startR
+    while (dist < maxDist) {
+      const step = 34 + rand() * 50
+      dir += (rand() - 0.5) * (rand() < 0.18 ? 0.82 : 0.3)
+      x += Math.cos(dir) * step
+      y += Math.sin(dir) * step
+      dist = Math.hypot(x - origin.x, y - origin.y)
+      pts.push({ x, y })
+    }
+    radials.push(pts)
+    cums.push(cumulative(pts))
+    ringDists.push(ringFractions.map((f) => f * radius * (0.88 + rand() * 0.24)))
+  }
+
+  // Jagged ring cracks connecting neighbouring radial cracks at each ring distance.
+  const ringCurves: CrackPoint[][][] = []
+  for (let r = 0; r < ringFractions.length; r += 1) {
+    const curves: CrackPoint[][] = []
+    for (let i = 0; i < radialCount; i += 1) {
+      const j = (i + 1) % radialCount
+      const a = pointAtDistance(radials[i], cums[i], ringDists[i][r])
+      const b = pointAtDistance(radials[j], cums[j], ringDists[j][r])
+      const span = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const nx = (b.y - a.y) / span
+      const ny = -(b.x - a.x) / span
+      const midX = (a.x + b.x) / 2 - origin.x
+      const midY = (a.y + b.y) / 2 - origin.y
+      const outward = nx * midX + ny * midY >= 0 ? 1 : -1
+      const bow = outward * span * (0.05 + rand() * 0.07)
+      const curve: CrackPoint[] = [a]
+      const steps = 3 + Math.floor(rand() * 2)
+      for (let k = 1; k <= steps; k += 1) {
+        const t = k / (steps + 1)
+        const wobble = (rand() - 0.5) * span * 0.14
+        curve.push({
+          x: a.x + (b.x - a.x) * t + nx * (Math.sin(Math.PI * t) * bow + wobble),
+          y: a.y + (b.y - a.y) * t + ny * (Math.sin(Math.PI * t) * bow + wobble),
+        })
+      }
+      curve.push(b)
+      curves.push(curve)
+    }
+    ringCurves.push(curves)
+  }
+
+  const shards: CrackShard[] = []
+  const addShard = (pts: CrackPoint[]) => {
+    const cleaned = pts.filter((p, idx) => idx === 0 || Math.hypot(p.x - pts[idx - 1].x, p.y - pts[idx - 1].y) > 0.5)
+    if (cleaned.length < 3) return
+    let sx = 0
+    let sy = 0
+    for (const p of cleaned) {
+      sx += p.x
+      sy += p.y
+    }
+    const cx = sx / cleaned.length
+    const cy = sy / cleaned.length
+    shards.push({
+      pts: cleaned,
+      cx,
+      cy,
+      centerDist: Math.hypot(cx - origin.x, cy - origin.y),
+      tilt: (rand() < 0.5 ? -1 : 1) * (4 + rand() * 6),
+    })
+  }
+  const reversed = (points: CrackPoint[]) => points.slice().reverse()
+  for (let i = 0; i < radialCount; i += 1) {
+    const j = (i + 1) % radialCount
+    const out = sliceRadial(radials[i], cums[i], 0, ringDists[i][0])
+    const back = reversed(sliceRadial(radials[j], cums[j], 0, ringDists[j][0]))
+    addShard([origin, ...out, ...ringCurves[0][i], ...back])
+  }
+  for (let r = 0; r < ringFractions.length - 1; r += 1) {
+    for (let i = 0; i < radialCount; i += 1) {
+      const j = (i + 1) % radialCount
+      const sideOut = sliceRadial(radials[i], cums[i], ringDists[i][r], ringDists[i][r + 1])
+      const sideBack = reversed(sliceRadial(radials[j], cums[j], ringDists[j][r], ringDists[j][r + 1]))
+      addShard([...sideOut, ...ringCurves[r + 1][i], ...sideBack, ...reversed(ringCurves[r][i])])
+    }
+  }
+
+  const cracks: CrackStrand[] = []
+  const addCrack = (pts: CrackPoint[]) => {
+    let len = 0
+    let dStart = Infinity
+    for (let i = 0; i < pts.length; i += 1) {
+      if (i > 0) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+      dStart = Math.min(dStart, Math.hypot(pts[i].x - origin.x, pts[i].y - origin.y))
+    }
+    cracks.push({ d: `M${pts.map((p) => `${Math.round(p.x)} ${Math.round(p.y)}`).join(' L')}`, dStart, len })
+  }
+  radials.forEach((pts) => addCrack(pts))
+  ringCurves.forEach((curves) => curves.forEach((curve) => addCrack(curve)))
+
+  return { cracks, shards }
+}
+
+function playThemeCracks(option: ThemeOption, origin: ThemeOrigin | undefined, oldMode: string | null, onCovered: () => void) {
+  clearCrackRun?.()
   const width = window.innerWidth
   const height = window.innerHeight
   const x = origin ? Math.min(Math.max(origin.x, 0), width) : width / 2
   const y = origin ? Math.min(Math.max(origin.y, 0), height) : height / 2
   const radius = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y)))
+  const seed = ((Math.round(x) * 73856093) ^ (Math.round(y) * 19349663) ^ Math.round(radius * 83492791)) >>> 0
+  const rand = mulberry32(seed)
+  const { cracks, shards } = generateGlass(rand, { x, y }, radius)
 
   const overlay = document.createElement('div')
-  overlay.className = 'theme-symbiote'
+  overlay.className = 'theme-cracks'
   overlay.setAttribute('aria-hidden', 'true')
-  overlay.style.setProperty('--sym-x', `${Math.round(x)}px`)
-  overlay.style.setProperty('--sym-y', `${Math.round(y)}px`)
-  overlay.style.setProperty('--sym-r', `${radius}px`)
+  overlay.style.setProperty('--crack-x', `${Math.round(x)}px`)
+  overlay.style.setProperty('--crack-y', `${Math.round(y)}px`)
+  overlay.style.setProperty('--crack-ink', oldMode === 'light' ? 'rgba(22, 14, 38, 0.82)' : 'rgba(255, 255, 255, 0.92)')
+  overlay.style.setProperty('--crack-spark', `${option.accent[1]}cc`)
 
-  const veil = document.createElement('span')
-  veil.className = 'sym-veil'
-  veil.style.background = `radial-gradient(circle at 46% 44%, ${option.swatch[1]} 0%, ${option.themeColor} 62%)`
-  overlay.appendChild(veil)
+  const finale = document.createElement('div')
+  finale.className = 'crack-finale'
+  finale.style.background = `radial-gradient(90% 70% at 32% 18%, ${option.swatch[1]} 0%, ${option.themeColor} 68%)`
+  overlay.appendChild(finale)
 
-  const gooCount = 6
-  for (let i = 0; i < gooCount; i += 1) {
-    const blob = document.createElement('span')
-    blob.className = 'sym-goo'
-    const angle = ((i / gooCount) * 360 + (((i * 37) % 25) - 12)) * (Math.PI / 180)
-    const distance = radius * (0.42 + ((i * 53) % 30) / 100)
-    const highlight = i % 3 === 0 ? option.accent[0] : i % 3 === 1 ? option.accent[1] : option.swatch[2]
-    blob.style.setProperty('--dx', `${Math.round(Math.cos(angle) * distance)}px`)
-    blob.style.setProperty('--dy', `${Math.round(Math.sin(angle) * distance)}px`)
-    blob.style.setProperty('--rot', `${((i * 47) % 80) - 40}deg`)
-    blob.style.setProperty('--r0', `${((i * 31) % 50) - 25}deg`)
-    blob.style.setProperty('--sc', `${(1.1 + ((i * 29) % 5) * 0.18).toFixed(2)}`)
-    blob.style.setProperty('--delay', `${(i % 3) * 16}ms`)
-    blob.style.setProperty('--out-delay', `${(i % 3) * 20}ms`)
-    blob.style.background = `radial-gradient(circle at 38% 34%, ${highlight}cc 0%, ${option.swatch[1]} 48%, ${option.themeColor} 100%)`
-    overlay.appendChild(blob)
+  const SVG_NS = 'http://www.w3.org/2000/svg'
+  function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs?: Record<string, string>) {
+    const node = document.createElementNS(SVG_NS, tag)
+    if (attrs) for (const key of Object.keys(attrs)) node.setAttribute(key, attrs[key])
+    return node
   }
 
-  const lashCount = 6
-  for (let i = 0; i < lashCount; i += 1) {
-    const lash = document.createElement('span')
-    lash.className = 'sym-lash'
-    const baseAngle = (i / lashCount) * 360 + (((i * 41) % 27) - 13)
-    const angle = baseAngle * (Math.PI / 180)
-    const distance = radius * (0.5 + ((i * 41) % 20) / 100)
-    const highlight = i % 2 === 0 ? option.accent[0] : option.accent[1]
-    lash.style.setProperty('--dx', `${Math.round(Math.cos(angle) * distance)}px`)
-    lash.style.setProperty('--dy', `${Math.round(Math.sin(angle) * distance)}px`)
-    lash.style.setProperty('--rot', `${Math.round(baseAngle + (((i * 23) % 30) - 15))}deg`)
-    lash.style.setProperty('--delay', `${20 + (i % 3) * 14}ms`)
-    lash.style.setProperty('--out-delay', `${(i % 2) * 25}ms`)
-    lash.style.background = `radial-gradient(ellipse at 30% 50%, ${highlight}ee 0%, ${option.swatch[1]} 46%, ${option.themeColor} 92%)`
-    overlay.appendChild(lash)
+  const svg = el('svg', { class: 'crack-svg', viewBox: `0 0 ${width} ${height}`, width: '100%', height: '100%', focusable: 'false' })
+  const defs = el('defs')
+  const mask = el('mask', { id: 'theme-crack-mask', maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: String(width), height: String(height) })
+  mask.appendChild(el('rect', { x: '0', y: '0', width: String(width), height: String(height), fill: 'black' }))
+  const shardGroup = el('g')
+  mask.appendChild(shardGroup)
+  defs.appendChild(mask)
+  const gradient = el('radialGradient', { id: 'theme-crack-fill', cx: '32%', cy: '18%', r: '110%' })
+  gradient.appendChild(el('stop', { offset: '0%', 'stop-color': option.swatch[1] }))
+  gradient.appendChild(el('stop', { offset: '68%', 'stop-color': option.themeColor }))
+  defs.appendChild(gradient)
+  svg.appendChild(defs)
+  svg.appendChild(el('rect', { x: '0', y: '0', width: '100%', height: '100%', fill: 'url(#theme-crack-fill)', mask: 'url(#theme-crack-mask)' }))
+  const lineGroup = el('g')
+  svg.appendChild(lineGroup)
+
+  let coverSeconds = 0.55
+  for (const shard of shards) {
+    const openDelay = CRACK_OPEN_DELAY + shard.centerDist / CRACK_OPEN_SPEED
+    const openDuration = 0.24 + rand() * 0.08
+    coverSeconds = Math.max(coverSeconds, openDelay + openDuration * 1.08)
+    const poly = el('polygon', {
+      class: 'crack-shard',
+      points: shard.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
+    })
+    poly.style.setProperty('--sd', `${openDelay.toFixed(3)}s`)
+    poly.style.setProperty('--sdur', `${openDuration.toFixed(3)}s`)
+    poly.style.setProperty('--sr', `${shard.tilt.toFixed(1)}deg`)
+    poly.style.setProperty('--ox', `${shard.cx.toFixed(1)}px`)
+    poly.style.setProperty('--oy', `${shard.cy.toFixed(1)}px`)
+    shardGroup.appendChild(poly)
   }
+
+  for (const crack of cracks) {
+    const drawDelay = crack.dStart / CRACK_DRAW_SPEED
+    const drawDuration = Math.max(0.04, crack.len / CRACK_DRAW_SPEED)
+    const fadeDelay = CRACK_OPEN_DELAY + (crack.dStart + crack.len * 0.62) / CRACK_OPEN_SPEED
+    const line = el('path', { class: 'crack-line', d: crack.d, pathLength: '1' })
+    line.style.setProperty('--dd', `${drawDelay.toFixed(3)}s`)
+    line.style.setProperty('--ddur', `${drawDuration.toFixed(3)}s`)
+    line.style.setProperty('--fd', `${fadeDelay.toFixed(3)}s`)
+    lineGroup.appendChild(line)
+  }
+
+  const coverMs = Math.round(Math.min(0.95, Math.max(0.55, coverSeconds + 0.03)) * 1000)
+  const finaleDelay = Math.max(0.2, coverMs / 1000 - 0.21)
+  overlay.style.setProperty('--finale-delay', `${finaleDelay.toFixed(3)}s`)
+  overlay.appendChild(svg)
+
+  const impact = document.createElement('span')
+  impact.className = 'crack-impact'
+  overlay.appendChild(impact)
 
   document.body.appendChild(overlay)
 
-  const coverTimer = window.setTimeout(() => {
-    onCovered()
-    overlay.classList.add('is-revealing')
-  }, COVER_MS)
-  const endTimer = window.setTimeout(() => clearCover?.(), COVER_MS + REVEAL_MS)
-  clearCover = () => {
+  // CSS animations start on the first painted frame of the overlay, so the theme swap
+  // timers wait for that frame too; otherwise the swap can beat the shards and flash.
+  let coverTimer = 0
+  let endTimer = 0
+  let raf1 = 0
+  let raf2 = 0
+  const finish = () => {
+    coverTimer = window.setTimeout(() => {
+      onCovered()
+      overlay.classList.add('is-done')
+    }, coverMs)
+    endTimer = window.setTimeout(() => clearCrackRun?.(), coverMs + CRACK_FADE_MS)
+  }
+  raf1 = window.requestAnimationFrame(() => { raf2 = window.requestAnimationFrame(finish) })
+  clearCrackRun = () => {
+    window.cancelAnimationFrame(raf1)
+    window.cancelAnimationFrame(raf2)
     window.clearTimeout(coverTimer)
     window.clearTimeout(endTimer)
     overlay.remove()
-    clearCover = null
+    clearCrackRun = null
   }
 }
 
@@ -398,7 +595,8 @@ function switchTheme(theme: Theme, animate: boolean, origin: ThemeOrigin | undef
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (!reduce) {
       const option = getThemeOption(theme) ?? THEMES[0]
-      playThemeCover(option, origin, () => {
+      const oldMode = document.documentElement.getAttribute('data-mode')
+      playThemeCracks(option, origin, oldMode, () => {
         commit()
         applyThemeAttributes(theme)
       })

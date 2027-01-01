@@ -5115,9 +5115,9 @@ html[data-mode="light"] .ambient-star {
   }
 }
 
-/* Theme switch: a symbiote-style goo sweep surges out of the clicked swatch, covers the
-   viewport, swaps the palette underneath, then retracts to reveal the new theme. */
-.theme-symbiote {
+/* Theme switch: cracks spider out from the clicked swatch, the screen splits open along
+   them from the impact point and the next theme floods through. */
+.theme-cracks {
   position: fixed;
   inset: 0;
   z-index: 2147483000;
@@ -5125,96 +5125,74 @@ html[data-mode="light"] .ambient-star {
   pointer-events: none;
   contain: strict;
   transform: translateZ(0);
+  opacity: 1;
+  transition: opacity 0.16s ease-out;
+  --crack-ink: rgba(255, 255, 255, 0.92);
 }
-.theme-symbiote span {
+.theme-cracks.is-done {
+  opacity: 0;
+}
+.theme-cracks .crack-finale {
   position: absolute;
-  left: var(--sym-x);
-  top: var(--sym-y);
+  inset: 0;
+  opacity: 0;
+  animation: crack-finale 0.18s linear var(--finale-delay, 0.5s) forwards;
+}
+@keyframes crack-finale {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.theme-cracks .crack-svg {
+  position: absolute;
+  inset: 0;
   display: block;
+  width: 100%;
+  height: 100%;
+}
+.theme-cracks .crack-shard {
+  fill: #fff;
+  transform-box: view-box;
+  transform-origin: var(--ox, 50%) var(--oy, 50%);
+  animation: crack-shard-in var(--sdur, 0.28s) cubic-bezier(0.18, 0.82, 0.28, 1) var(--sd, 0.15s) both;
+}
+@keyframes crack-shard-in {
+  0% { transform: scale(0.03) rotate(var(--sr, -6deg)); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: scale(1.05) rotate(0deg); opacity: 1; }
+}
+.theme-cracks .crack-line {
+  fill: none;
+  stroke: var(--crack-ink);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation:
+    crack-draw var(--ddur, 0.06s) linear var(--dd, 0s) both,
+    crack-fade 0.2s linear var(--fd, 0.4s) forwards;
+}
+@keyframes crack-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes crack-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.theme-cracks .crack-impact {
+  position: absolute;
+  left: var(--crack-x);
+  top: var(--crack-y);
+  width: 340px;
+  height: 340px;
+  margin: -170px 0 0 -170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--crack-spark, rgba(255, 255, 255, 0.85)) 22%, transparent 68%);
+  animation: crack-impact 0.4s ease-out both;
   will-change: transform, opacity;
 }
-.theme-symbiote .sym-veil {
-  width: calc(var(--sym-r) * 2.2);
-  height: calc(var(--sym-r) * 2.2);
-  margin: calc(var(--sym-r) * -1.1) 0 0 calc(var(--sym-r) * -1.1);
-  border-radius: 46% 54% 52% 48% / 51% 49% 51% 49%;
-  animation: sym-veil-in 0.36s cubic-bezier(0.62, 0, 0.36, 1) 20ms both;
-}
-@keyframes sym-veil-in {
-  0% { transform: rotate(-28deg) scale(0); }
-  82% { transform: rotate(6deg) scale(1.06); }
-  100% { transform: rotate(0deg) scale(1.02); }
-}
-.theme-symbiote .sym-goo {
-  width: 36vmax;
-  height: 36vmax;
-  margin: -18vmax 0 0 -18vmax;
-  border-radius: 62% 38% 55% 45% / 43% 57% 43% 57%;
-  animation: sym-goo-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) both;
-}
-.theme-symbiote .sym-goo:nth-child(3n) {
-  border-radius: 41% 59% 36% 64% / 58% 39% 61% 42%;
-}
-.theme-symbiote .sym-goo:nth-child(3n + 1) {
-  border-radius: 55% 45% 67% 33% / 34% 66% 37% 63%;
-}
-@keyframes sym-goo-in {
-  from {
-    transform: translate(0px, 0px) rotate(var(--r0, 0deg)) scale(0.08);
-    opacity: 0;
-  }
-  to {
-    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 30deg)) scale(var(--sc, 1.5));
-    opacity: 1;
-  }
-}
-.theme-symbiote .sym-lash {
-  width: 62vmax;
-  height: 16vmax;
-  margin: -8vmax 0 0 -31vmax;
-  border-radius: 50%;
-  animation: sym-lash-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) both;
-}
-@keyframes sym-lash-in {
-  from {
-    transform: translate(0px, 0px) rotate(calc(var(--rot, 0deg) - 28deg)) scale(0.12);
-    opacity: 0;
-  }
-  to {
-    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)) scale(1);
-    opacity: 0.96;
-  }
-}
-.theme-symbiote.is-revealing .sym-veil {
-  animation: sym-veil-out 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-@keyframes sym-veil-out {
-  from { transform: rotate(0deg) scale(1.02); opacity: 1; }
-  to { transform: rotate(9deg) scale(1.18); opacity: 0; }
-}
-.theme-symbiote.is-revealing .sym-goo {
-  animation: sym-goo-out 0.38s cubic-bezier(0.5, 0, 0.75, 0.3) var(--out-delay, 0ms) both;
-}
-@keyframes sym-goo-out {
-  from {
-    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 30deg)) scale(var(--sc, 1.5));
-    opacity: 1;
-  }
-  to {
-    transform: translate(0px, 0px) rotate(0deg) scale(0.06);
-    opacity: 0;
-  }
-}
-.theme-symbiote.is-revealing .sym-lash {
-  animation: sym-lash-out 0.32s cubic-bezier(0.55, 0, 0.8, 0.25) var(--out-delay, 0ms) both;
-}
-@keyframes sym-lash-out {
-  from {
-    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)) scale(1);
-    opacity: 0.96;
-  }
-  to {
-    transform: translate(0px, 0px) rotate(calc(var(--rot, 0deg) - 22deg)) scale(0.1);
-    opacity: 0;
-  }
+@keyframes crack-impact {
+  0% { transform: scale(0.06); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
 }
