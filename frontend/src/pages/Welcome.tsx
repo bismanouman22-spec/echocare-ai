@@ -66,21 +66,29 @@ const ABOUT_LINKS = [
 const STEPS = [
   {
     picto: 'mic' as const,
+    image: '/images/step-listen.webp',
+    imageAlt: 'Students listening to a lecture in a classroom',
     title: 'Listen',
     text: 'Your teacher speaks into your microphone. EchoCare transcribes the lecture sentence by sentence while the class is happening.',
   },
   {
     picto: 'translate' as const,
+    image: '/images/step-translate.webp',
+    imageAlt: 'Students translating and comparing notes together around laptops',
     title: 'Translate',
     text: 'The moment a sentence finishes, it is translated into your chosen language and shown right beside the original.',
   },
   {
     picto: 'layers' as const,
+    image: '/images/step-understand.webp',
+    imageAlt: 'A student writing down a simple explanation in a notebook',
     title: 'Understand',
     text: 'A short, simple explanation follows every segment. Open your PDF or PowerPoint slides on the right to follow along.',
   },
   {
     picto: 'tools' as const,
+    image: '/images/step-practice.webp',
+    imageAlt: 'A study desk with a laptop, open notebook and revision notes',
     title: 'Practice',
     text: 'EchoCare saves the lecture, writes AI notes and turns it into flashcards, quizzes and revision packs you can keep.',
   },
@@ -251,7 +259,7 @@ export default function Welcome() {
         <NightToDayScroll />
 
         {/* Stats */}
-        <section className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-20">
+        <section className="relative mx-auto max-w-7xl px-4 pb-16 pt-16 sm:px-6 lg:pb-24 lg:pt-24">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[
               { value: totalLanguages || 25, suffix: '', label: 'Languages supported', hint: 'Urdu, Pashto, Arabic, English & more' },
@@ -276,15 +284,15 @@ export default function Welcome() {
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
+        <section id="how-it-works" className="relative mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div className="max-w-2xl" data-reveal>
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3.5 py-1.5 text-xs font-semibold text-primary-dark">
               <Waves size={12} className="animate-sparkle" /> How it works
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               From spoken lecture to study material in <span className="text-gradient-light">four steps.</span>
             </h2>
-            <p className="mt-3 text-sm leading-7 text-muted">
+            <p className="mt-4 text-[15px] leading-7 text-muted">
               EchoCare runs continuously during your class, so you can stop decoding and start learning.
             </p>
           </div>
@@ -294,23 +302,33 @@ export default function Welcome() {
                 key={step.title}
                 data-reveal="zoom"
                 style={revealDelay(index, 90)}
-                className="card card-hover group relative overflow-hidden p-5"
+                className="card card-hover landing-step-card group relative overflow-hidden"
               >
-                <div className="flex items-center justify-between">
-                  <PictoIcon name={step.picto} size={44} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3" />
-                  <span className="text-3xl font-extrabold text-soft transition-colors duration-300 group-hover:text-lilac">
-                    0{index + 1}
+                <div className="landing-step-media">
+                  <img
+                    src={step.image}
+                    alt={step.imageAlt}
+                    width={720}
+                    height={460}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span className="landing-step-index">0{index + 1}</span>
+                  <span className="landing-step-icon">
+                    <PictoIcon name={step.picto} size={34} />
                   </span>
                 </div>
-                <h3 className="mt-4 text-sm font-bold text-ink">{step.title}</h3>
-                <p className="mt-1.5 text-[12.5px] leading-6 text-muted">{step.text}</p>
+                <div className="p-5">
+                  <h3 className="text-[16px] font-bold tracking-tight text-ink">{step.title}</h3>
+                  <p className="mt-2 text-[13.5px] leading-6 text-muted">{step.text}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
 
         {/* About */}
-        <section id="about" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
+        <section id="about" className="relative mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div
             className="orb -left-24 top-10 h-72 w-72 opacity-30"
             style={{ background: 'radial-gradient(circle, var(--grad-b) 0%, transparent 70%)' }}
@@ -318,18 +336,18 @@ export default function Welcome() {
           />
           <div className="relative grid gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:items-center">
             <div data-reveal>
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3.5 py-1.5 text-xs font-semibold text-primary-dark">
                 <Info size={12} className="animate-sparkle" /> About EchoCare AI
               </p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
                 Built so the language of the lecture never <span className="text-gradient-light">holds a student back.</span>
               </h2>
-              <p className="mt-3 text-sm leading-7 text-muted">
+              <p className="landing-lede mt-4 text-[14.5px] leading-7 text-muted">
                 Millions of students sit in classrooms where the lecture is delivered in a language they cannot fully follow.
                 EchoCare AI listens while the teacher speaks, translates each sentence into the language you learn best,
                 explains it simply and keeps your slides right beside it — so you can focus on understanding instead of decoding.
               </p>
-              <p className="mt-3 text-sm leading-7 text-muted">
+              <p className="landing-lede mt-3 text-[14.5px] leading-7 text-muted">
                 Teachers and administrators run live classes from the <strong className="font-semibold text-ink">Admin Panel</strong>:
                 open a PDF or PowerPoint from your desktop, press start, and every student&apos;s Live Classroom activates,
                 downloads the deck and follows your slides automatically. Clear policies, a private library for every account
@@ -341,7 +359,7 @@ export default function Welcome() {
                   'Teacher-hosted Live Classes with automatic slide sync on every student screen.',
                   'A private library per account: lectures, transcripts, notes, slides, diary and chats.',
                 ].map((point) => (
-                  <li key={point} className="flex items-start gap-2 text-[13px] leading-6 text-muted">
+                  <li key={point} className="flex items-start gap-2 text-[13.5px] leading-6 text-muted">
                     <CheckCircle2 size={15} className="mt-1 shrink-0 text-ok" /> {point}
                   </li>
                 ))}
@@ -357,6 +375,20 @@ export default function Welcome() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2" data-reveal="zoom">
+              <Link to="/about" className="landing-about-photo sm:col-span-2">
+                <img
+                  src="/images/about-students.webp"
+                  alt="A group of students studying together with laptops and notes"
+                  width={1000}
+                  height={560}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="landing-about-photo-caption">
+                  <span className="landing-about-photo-tag">Real classrooms · Real students</span>
+                  <strong>Built for the way students actually study.</strong>
+                </span>
+              </Link>
               {ABOUT_LINKS.map((item, index) => (
                 <Link
                   key={item.label}
@@ -366,14 +398,14 @@ export default function Welcome() {
                   className="card card-hover group relative block overflow-hidden p-5"
                 >
                   <PictoIcon name={item.picto} size={42} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
-                  <h3 className="mt-3.5 flex items-center gap-1.5 text-[14px] font-bold text-ink">
+                  <h3 className="mt-3.5 flex items-center gap-1.5 text-[15px] font-bold text-ink">
                     {item.label}
                     <ArrowRight
                       size={13}
                       className="text-primary opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100"
                     />
                   </h3>
-                  <p className="mt-1.5 text-[12px] leading-5 text-muted">{item.text}</p>
+                  <p className="mt-1.5 text-[12.5px] leading-5 text-muted">{item.text}</p>
                 </Link>
               ))}
             </div>
@@ -381,15 +413,15 @@ export default function Welcome() {
         </section>
 
         {/* Features */}
-        <section id="features" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
+        <section id="features" className="relative mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div className="max-w-2xl" data-reveal>
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3.5 py-1.5 text-xs font-semibold text-primary-dark">
               <Sparkles size={12} className="animate-sparkle" /> Everything in one place
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               One workspace for lectures, notes and <span className="text-gradient-light">wellbeing.</span>
             </h2>
-            <p className="mt-3 text-sm leading-7 text-muted">
+            <p className="mt-4 text-[15px] leading-7 text-muted">
               Built around real transcripts and powered by Gemini — every tool uses the lectures you actually attend.
             </p>
           </div>
@@ -410,15 +442,15 @@ export default function Welcome() {
                   size={44}
                   className="relative transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110"
                 />
-                <h3 className="relative mt-3.5 text-[14px] font-bold text-ink">{feature.title}</h3>
-                <p className="relative mt-1.5 text-[12.5px] leading-6 text-muted">{feature.text}</p>
+                <h3 className="relative mt-3.5 text-[15px] font-bold text-ink">{feature.title}</h3>
+                <p className="relative mt-1.5 text-[13px] leading-6 text-muted">{feature.text}</p>
               </article>
             ))}
           </div>
         </section>
 
         {/* Languages */}
-        <section id="languages" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
+        <section id="languages" className="relative mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div
             data-reveal
             className="hero-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-5 py-9 text-white sm:px-9 sm:py-11"
@@ -484,7 +516,7 @@ export default function Welcome() {
         {/* FAQ */}
         <section id="faq" className="relative mx-auto max-w-3xl scroll-mt-24 px-4 pb-16 sm:px-6 lg:pb-24">
           <div className="text-center" data-reveal>
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3 py-1 text-[11px] font-semibold text-primary-dark">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-soft bg-primary-soft px-3.5 py-1.5 text-xs font-semibold text-primary-dark">
               <MessageSquareText size={12} className="animate-sparkle" /> Frequently asked questions
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
@@ -499,20 +531,20 @@ export default function Welcome() {
                 style={revealDelay(index, 60)}
                 className="faq-item card group overflow-hidden"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left text-sm font-bold text-ink transition hover:bg-lavender/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-bold text-ink transition hover:bg-lavender/60">
                   {faq.q}
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lavender text-primary transition-colors group-open:bg-primary group-open:text-white">
                     <ChevronDown size={15} className="faq-chevron transition-transform duration-300" />
                   </span>
                 </summary>
-                <div className="faq-answer px-5 pb-4 text-[13px] leading-6 text-muted">{faq.a}</div>
+                <div className="faq-answer px-5 pb-4 text-[13.5px] leading-6 text-muted">{faq.a}</div>
               </details>
             ))}
           </div>
         </section>
 
         {/* Final CTA */}
-        <section className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+        <section className="relative mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:pb-24">
           <div
             data-reveal="zoom"
             className="hero-panel shadow-brand-lg relative overflow-hidden rounded-3xl px-6 py-12 text-center text-white sm:px-10"
@@ -550,7 +582,7 @@ export default function Welcome() {
                   Sign in
                 </Link>
               </div>
-              <p className="hero-accent mt-5 text-[11px] opacity-60">
+              <p className="hero-accent mt-5 text-[11px] opacity-80">
                 Already have an account? Jump straight in from the sign-in page.
               </p>
             </div>
