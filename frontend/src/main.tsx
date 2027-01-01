@@ -7,7 +7,6 @@ import { TeacherAuthProvider } from './context/TeacherAuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import App from './App'
 import './index.css'
-import './design-upgrade.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

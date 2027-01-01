@@ -8,7 +8,6 @@ import { useAuth } from './context/AuthContext'
 import { useTeacherAuth } from './context/TeacherAuthContext'
 import { getAdminToken } from './lib/adminApi'
 import { getAdminTeacherToken } from './lib/teacherApi'
-import { useMicroInteractions } from './hooks/useMicroInteractions'
 import { TeacherShell } from './components/teacher/TeacherShell'
 
 const PublicLayout = lazy(() => import('./components/PublicLayout').then((m) => ({ default: m.PublicLayout })))
@@ -148,7 +147,6 @@ function TeacherGuestOnly() {
 }
 
 export default function App() {
-  useMicroInteractions()
   return (
     <AssistantProvider>
       <Suspense fallback={<Splash />}>
