@@ -63,6 +63,7 @@ const PUBLIC_LINKS: NavLinkItem[] = [
 const SETTINGS_LINK: NavLinkItem = { to: '/settings', label: 'Settings', description: 'Theme, languages and preferences', picto: 'settings' }
 
 type MenuId = 'features' | 'learn' | 'tools' | 'more'
+type TabId = 'home' | MenuId
 
 const BUTTON_IDLE = 'text-muted hover:bg-lavender hover:text-ink'
 
@@ -76,13 +77,18 @@ export function SiteNav({
   const { user } = useAuth()
   const location = useLocation()
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null)
+  const [hoveredTab, setHoveredTab] = useState<TabId | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const barRef = useRef<HTMLDivElement | null>(null)
+  const bubbleRef = useRef<HTMLSpanElement | null>(null)
+  const homeRef = useRef<HTMLAnchorElement | null>(null)
   const toggleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({
     features: null,
     learn: null,
     tools: null,
     more: null,
   })
+  const animRef = useRef({ x: 0, w: 0, targetX: 0, targetW: 0, raf: 0, init: false })
 
   useEffect(() => {
     setOpenMenu(null)
@@ -110,7 +116,10 @@ export function SiteNav({
     }
   }, [openMenu])
 
-  const close = () => setOpenMenu(null)
+  const close = () => {
+    setOpenMenu(null)
+    setHoveredTab(null)
+  }
   const toggle = (id: MenuId) => setOpenMenu((current) => (current === id ? null : id))
   const hrefFor = (item: NavLinkItem) => (user || item.public ? item.to : `/login?next=${encodeURIComponent(item.to)}`)
   const adminHref = getAdminToken() ? '/admin' : '/admin/login'
@@ -121,6 +130,85 @@ export function SiteNav({
     [...PUBLIC_LINKS, SETTINGS_LINK].some((item) => isActivePath(item.to)) ||
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/teacher')
+  const routeTab: TabId | null =
+    location.pathname === '/'
+      ? 'home'
+      : moreActive
+        ? 'more'
+        : LEARN_LINKS.some((item) => isActivePath(item.to))
+          ? 'learn'
+          : TOOL_LINKS.some((item) => isActivePath(item.to))
+            ? 'tools'
+            : null
+  const bubbleTarget: TabId | null = hoveredTab ?? openMenu ?? routeTab
+
+  useEffect(() => {
+    const bubble = bubbleRef.current
+    const bar = barRef.current
+    if (!bubble || !bar) return
+    const anim = animRef.current
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    const measure = () => {
+      const el = bubbleTarget === 'home' ? homeRef.current : bubbleTarget ? toggleRefs.current[bubbleTarget] : null
+      if (!el) return false
+      const barRect = bar.getBoundingClientRect()
+      const tabRect = el.getBoundingClientRect()
+      if (tabRect.width < 2) return false
+      anim.targetX = tabRect.left - barRect.left
+      anim.targetW = tabRect.width
+      return true
+    }
+
+    const render = (x: number, w: number, stretch: number, squish: number) => {
+      bubble.style.width = `${Math.max(0, w + stretch).toFixed(2)}px`
+      bubble.style.transform = `translate3d(${(x - stretch / 2).toFixed(2)}px, 0, 0) scaleY(${(1 - squish).toFixed(3)})`
+    }
+
+    const tick = () => {
+      anim.x += (anim.targetX - anim.x) * 0.2
+      anim.w += (anim.targetW - anim.w) * 0.14
+      const delta = anim.targetX - anim.x
+      const stretch = Math.min(22, Math.abs(delta) * 0.4)
+      const squish = Math.min(0.18, Math.abs(delta) * 0.005)
+      render(anim.x, anim.w, stretch, squish)
+      if (Math.abs(anim.targetX - anim.x) < 0.15 && Math.abs(anim.targetW - anim.w) < 0.15) {
+        anim.x = anim.targetX
+        anim.w = anim.targetW
+        render(anim.x, anim.w, 0, 0)
+        anim.raf = 0
+        return
+      }
+      anim.raf = requestAnimationFrame(tick)
+    }
+
+    const sync = () => {
+      if (!bubbleTarget || !measure()) {
+        bubble.style.opacity = '0'
+        return
+      }
+      bubble.dataset.tint = bubbleTarget
+      bubble.style.opacity = '1'
+      if (reduce || !anim.init) {
+        anim.x = anim.targetX
+        anim.w = anim.targetW
+        anim.init = true
+        render(anim.x, anim.w, 0, 0)
+        return
+      }
+      if (!anim.raf) anim.raf = requestAnimationFrame(tick)
+    }
+
+    sync()
+    window.addEventListener('resize', sync)
+    return () => {
+      window.removeEventListener('resize', sync)
+      if (anim.raf) {
+        cancelAnimationFrame(anim.raf)
+        anim.raf = 0
+      }
+    }
+  }, [bubbleTarget, location.pathname, quickLinksClass])
 
   const renderRow = (key: string, to: string, label: string, description: string, picto: PictoName, active?: boolean) => (
     <Link
@@ -149,21 +237,22 @@ export function SiteNav({
 
   const menuButton = (id: MenuId, label: string, Icon: typeof LayoutGrid, extra?: { iconOnlyLabel?: boolean; toggleAttr?: boolean }) => {
     const open = openMenu === id
-    const active = open || (id === 'more' && moreActive)
+    const hot = bubbleTarget === id
     return (
       <button
         ref={(node) => {
           toggleRefs.current[id] = node
         }}
         type="button"
+        data-nav-tab={id}
         onClick={() => toggle(id)}
         aria-expanded={open}
         aria-haspopup="true"
         aria-controls={`site-menu-${id}`}
         aria-label={label}
         {...(extra?.toggleAttr ? { 'data-site-features-toggle': '' } : {})}
-        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition sm:px-3.5 ${
-          active ? 'site-nav-active' : BUTTON_IDLE
+        className={`nav-tab inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition sm:px-3.5 ${
+          hot ? 'is-hot' : BUTTON_IDLE
         }`}
       >
         <Icon size={15} aria-hidden="true" />
@@ -202,20 +291,46 @@ export function SiteNav({
 
   return (
     <div ref={rootRef} className={`relative flex items-center gap-0.5 ${className}`}>
-      <Link
-        to="/"
-        onClick={close}
-        aria-current={location.pathname === '/' ? 'page' : undefined}
-        className={`hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold transition sm:inline-flex ${
-          location.pathname === '/' ? 'site-nav-active' : BUTTON_IDLE
-        }`}
+      <div
+        ref={barRef}
+        className="nav-glass"
+        onPointerMove={(event) => {
+          const tab = (event.target as Element).closest?.('[data-nav-tab]')
+          const id = tab?.getAttribute('data-nav-tab') as TabId | null
+          if (id && id !== hoveredTab) setHoveredTab(id)
+        }}
+        onPointerDown={(event) => {
+          const tab = (event.target as Element).closest?.('[data-nav-tab]')
+          const id = tab?.getAttribute('data-nav-tab') as TabId | null
+          if (id) setHoveredTab(id)
+        }}
+        onPointerLeave={() => setHoveredTab(null)}
+        onFocus={(event) => {
+          const tab = (event.target as Element).closest?.('[data-nav-tab]')
+          const id = tab?.getAttribute('data-nav-tab') as TabId | null
+          if (id) setHoveredTab(id)
+        }}
+        onBlur={(event) => {
+          if (!barRef.current?.contains(event.relatedTarget as Node)) setHoveredTab(null)
+        }}
       >
-        <House size={14} aria-hidden="true" />
-        Home
-      </Link>
+        <span ref={bubbleRef} className="nav-bubble" aria-hidden="true" />
+        <Link
+          ref={homeRef}
+          to="/"
+          data-nav-tab="home"
+          onClick={close}
+          aria-current={location.pathname === '/' ? 'page' : undefined}
+          className={`nav-tab hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold transition sm:inline-flex ${
+            bubbleTarget === 'home' ? 'is-hot' : BUTTON_IDLE
+          }`}
+        >
+          <House size={14} aria-hidden="true" />
+          Home
+        </Link>
 
-      <div className="relative">
-        {menuButton('features', 'Features', LayoutGrid, { iconOnlyLabel: true, toggleAttr: true })}
+        <div className="relative">
+          {menuButton('features', 'Features', LayoutGrid, { iconOnlyLabel: true, toggleAttr: true })}
         {openMenu === 'features' && (
           <div
             id="site-features-menu"
@@ -314,6 +429,7 @@ export function SiteNav({
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   )

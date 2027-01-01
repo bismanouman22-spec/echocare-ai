@@ -3423,16 +3423,83 @@ button:hover > .picto-tile,
   background: color-mix(in srgb, var(--c-primary) 14%, var(--c-surface-solid));
   box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--c-primary) 70%, transparent);
 }
-.site-nav-active {
-  background-image: linear-gradient(120deg, var(--grad-a), var(--grad-b));
-  color: #fff;
-  box-shadow:
-    0 8px 18px -10px color-mix(in srgb, var(--grad-b) 85%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
 .site-nav-menu {
   border-color: color-mix(in srgb, var(--c-primary) 20%, var(--c-soft));
   box-shadow: 0 26px 64px -28px color-mix(in srgb, var(--c-deep) 58%, transparent);
+}
+
+/* Glass tab navigation with a liquid bubble that follows the cursor. */
+.nav-glass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 18%, var(--c-soft));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c-surface-solid) 58%, transparent) 0%,
+    color-mix(in srgb, var(--c-surface) 34%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 26%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--c-deep) 26%, transparent),
+    0 10px 26px -20px color-mix(in srgb, var(--c-deep) 75%, transparent);
+}
+.nav-tab {
+  position: relative;
+  z-index: 1;
+}
+.nav-tab.is-hot {
+  color: #ffffff;
+}
+.nav-bubble {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  z-index: 0;
+  width: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background-color: color-mix(in srgb, var(--nav-tint, var(--c-primary)) 82%, #0a0818);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.05) 46%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 8px 20px -10px color-mix(in srgb, var(--nav-tint, var(--c-primary)) 72%, transparent);
+  transition:
+    opacity 0.22s ease,
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
+  will-change: transform, width;
+}
+.nav-bubble[data-tint="home"] {
+  --nav-tint: var(--c-primary);
+}
+.nav-bubble[data-tint="features"] {
+  --nav-tint: var(--grad-a);
+}
+.nav-bubble[data-tint="learn"] {
+  --nav-tint: color-mix(in srgb, var(--grad-b) 42%, #06b6d4);
+}
+.nav-bubble[data-tint="tools"] {
+  --nav-tint: color-mix(in srgb, var(--grad-c) 52%, #ec4899);
+}
+.nav-bubble[data-tint="more"] {
+  --nav-tint: color-mix(in srgb, var(--grad-a) 28%, #f59e0b);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-bubble {
+    transition: none;
+  }
 }
 
 /* Richer footer surface with soft ambient light. */
@@ -4232,19 +4299,6 @@ html[data-mode="light"] .home-hero-highlight {
 }
 
 /* Clean finish micro-interactions */
-.site-nav-active {
-  animation: nav-pill-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes nav-pill-in {
-  from {
-    transform: scale(0.92);
-    opacity: 0.4;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
 .choice-tile,
 .chip,
 .btn-primary,
