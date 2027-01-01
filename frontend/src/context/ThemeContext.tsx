@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { ReactNode } from 'react'
 import { api } from '../lib/api'
 import type { User } from '../lib/types'
@@ -306,12 +307,14 @@ function readStoredTheme(): Theme | null {
   }
 }
 
-function applyTheme(theme: Theme, animate: boolean) {
+export type ThemeOrigin = { x: number; y: number }
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void | Promise<void>) => { finished: Promise<void> }
+}
+
+function applyThemeAttributes(theme: Theme) {
   const root = document.documentElement
-  if (animate) {
-    root.classList.add('theme-transition')
-    window.setTimeout(() => root.classList.remove('theme-transition'), 450)
-  }
   const option = getThemeOption(theme) ?? THEMES[0]
   root.setAttribute('data-theme', option.id)
   root.setAttribute('data-mode', option.mode)
@@ -319,10 +322,55 @@ function applyTheme(theme: Theme, animate: boolean) {
   if (meta) meta.setAttribute('content', option.themeColor)
 }
 
+function applyTheme(theme: Theme, animate: boolean) {
+  applyThemeAttributes(theme)
+  if (!animate) return
+  const root = document.documentElement
+  root.classList.add('theme-transition')
+  window.setTimeout(() => root.classList.remove('theme-transition'), 450)
+}
+
+function switchTheme(theme: Theme, animate: boolean, origin: ThemeOrigin | undefined, commit: () => void) {
+  const root = document.documentElement
+  if (!animate) {
+    commit()
+    applyThemeAttributes(theme)
+    return
+  }
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const startViewTransition = (document as ViewTransitionDocument).startViewTransition
+  if (!reduce && typeof startViewTransition === 'function') {
+    const width = window.innerWidth
+    const height = window.innerHeight
+    const x = origin ? Math.min(Math.max(origin.x, 0), width) : width / 2
+    const y = origin ? Math.min(Math.max(origin.y, 0), height) : height / 2
+    const radius = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y)))
+    root.style.setProperty('--theme-origin-x', `${Math.round(x)}px`)
+    root.style.setProperty('--theme-origin-y', `${Math.round(y)}px`)
+    root.style.setProperty('--theme-reveal-radius', `${radius}px`)
+    root.classList.add('theme-switching')
+    const done = () => root.classList.remove('theme-switching')
+    try {
+      const transition = startViewTransition.call(document, () => {
+        commit()
+        applyThemeAttributes(theme)
+      })
+      transition.finished.then(done, done)
+      return
+    } catch {
+      done()
+    }
+  }
+  root.classList.add('theme-transition')
+  window.setTimeout(() => root.classList.remove('theme-transition'), 450)
+  commit()
+  applyThemeAttributes(theme)
+}
+
 interface ThemeContextValue {
   theme: Theme
   mode: ThemeMode
-  setTheme: (theme: Theme, options?: { persist?: boolean }) => void
+  setTheme: (theme: Theme, options?: { persist?: boolean; origin?: ThemeOrigin }) => void
   toggleTheme: () => void
 }
 
@@ -341,7 +389,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme])
 
   const setTheme = useCallback(
-    (next: Theme, options?: { persist?: boolean }) => {
+    (next: Theme, options?: { persist?: boolean; origin?: ThemeOrigin }) => {
       if (!isTheme(next)) return
       const persist = options?.persist !== false
       try {
@@ -351,8 +399,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
       if (themeRef.current === next) return
       themeRef.current = next
-      setThemeState(next)
-      applyTheme(next, true)
+      switchTheme(next, true, options?.origin, () => {
+        flushSync(() => setThemeState(next))
+      })
       const current = userRef.current
       if (persist && current) {
         api<User>('/me', {

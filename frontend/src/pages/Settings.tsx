@@ -332,7 +332,15 @@ export default function Settings() {
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => setTheme(option.id)}
+                  onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    setTheme(option.id, {
+                      origin: {
+                        x: event.clientX || rect.left + rect.width / 2,
+                        y: event.clientY || rect.top + rect.height / 2,
+                      },
+                    })
+                  }}
                   aria-pressed={active}
                   className={`group relative cursor-pointer overflow-hidden rounded-2xl border-2 p-3 text-left transition ${
                     active ? 'border-primary bg-primary-soft/50' : 'border-soft hover:border-primary/50 hover:bg-lavender/50'

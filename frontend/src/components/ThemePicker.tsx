@@ -7,11 +7,25 @@ import { PictoIcon } from './PictoIcon'
 const DARK_THEMES = THEMES.filter((option) => option.mode === 'dark')
 const LIGHT_THEMES = THEMES.filter((option) => option.mode === 'light')
 
-function ThemeTile({ option, active, onSelect }: { option: ThemeOption; active: boolean; onSelect: () => void }) {
+function ThemeTile({
+  option,
+  active,
+  onSelect,
+}: {
+  option: ThemeOption
+  active: boolean
+  onSelect: (origin: { x: number; y: number }) => void
+}) {
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        onSelect({
+          x: event.clientX || rect.left + rect.width / 2,
+          y: event.clientY || rect.top + rect.height / 2,
+        })
+      }}
       aria-pressed={active}
       title={option.hint}
       className={`group cursor-pointer rounded-xl border-2 p-1.5 text-left transition ${
@@ -56,7 +70,7 @@ function ThemeGroup({
   mode: 'dark' | 'light'
   options: ThemeOption[]
   current: string
-  onSelect: (id: ThemeOption['id']) => void
+  onSelect: (id: ThemeOption['id'], origin: { x: number; y: number }) => void
 }) {
   return (
     <section>
@@ -68,7 +82,7 @@ function ThemeGroup({
       </div>
       <div className="grid grid-cols-3 gap-2">
         {options.map((option) => (
-          <ThemeTile key={option.id} option={option} active={option.id === current} onSelect={() => onSelect(option.id)} />
+          <ThemeTile key={option.id} option={option} active={option.id === current} onSelect={(origin) => onSelect(option.id, origin)} />
         ))}
       </div>
     </section>
@@ -152,7 +166,7 @@ export function ThemePicker({ className = '' }: { className?: string }) {
               mode="dark"
               options={DARK_THEMES}
               current={theme}
-              onSelect={(id) => setTheme(id)}
+              onSelect={(id, origin) => setTheme(id, { origin })}
             />
             <ThemeGroup
               title="Light themes"
@@ -160,7 +174,7 @@ export function ThemePicker({ className = '' }: { className?: string }) {
               mode="light"
               options={LIGHT_THEMES}
               current={theme}
-              onSelect={(id) => setTheme(id)}
+              onSelect={(id, origin) => setTheme(id, { origin })}
             />
           </div>
           <p className="mt-2.5 border-t border-soft px-0.5 pt-2 text-[10px] leading-4 text-muted">
